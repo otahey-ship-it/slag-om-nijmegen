@@ -52,7 +52,7 @@ const P = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, hex(v)])
 const HU = P({ h: '#5e5e68', H: '#c8c8d2', f: '#e8b890', b: '#2c50b0', B: '#f0cc4a', s: '#6a4422', S: '#f0cc4a', w: '#f0f0f8', W: '#9898a8',
   l: '#5a4030', d: '#24180e', g: '#2e6a24', G: '#4e8e34', t: '#2c50b0', T: '#f0cc4a', k: '#8a5a24', q: '#d8d0b8', p: '#a88850',
   o: '#f0ece0', O: '#cfc6b4', c: '#2c50b0', Y: '#e8c040', L: '#8a5a2a' });
-const HERO = { ...HU, ...P({ b: '#f0cc4a', B: '#b02020', c: '#8a1a1a', S: '#b02020', s: '#f0cc4a', o: '#3a2a20', O: '#5a4434', h: '#d8b050', H: '#fff0a0' }) };
+const HERO = { ...HU, ...P({ b: '#f0cc4a', B: '#b02020', c: '#8a1a1a', S: '#b02020', s: '#f0cc4a', o: '#3a2a20', O: '#5a4434', h: '#432a16', H: '#62402a' }) };
 const OR = P({ g: '#4e8228', G: '#78ac3c', r: '#9a2a1a', m: '#707078', k: '#3a2614', a: '#6a4a2a', A: '#c0c0c8', d: '#24180e',
   f: '#7a5634', e: '#d0d0d8', s: '#7a5a34', L: '#8a5a2a', b: '#6a4a2a', w: '#6a6460', W: '#9a948c', Y: '#e8c040' });
 const GOR = { ...OR, ...P({ r: '#2a2a32', m: '#b0b0b8', g: '#3e6e1e', A: '#e0e0e8' }) };

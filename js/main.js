@@ -5,11 +5,12 @@ import { Game } from './game.js';
 import { Renderer } from './render.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
+import { Intro } from './intro.js';
 
 const screen = document.getElementById('screen');
 const sctx = screen.getContext('2d');
 const buf = canvas(W, H), ctx = buf.getContext('2d');
-const FONT = '"VT323", "Courier New", monospace';
+const FONT = '"Pixelify Sans", "VT323", "Courier New", monospace';
 let scale = 2;
 
 function resize() {
@@ -22,7 +23,7 @@ window.addEventListener('resize', resize);
 resize();
 
 const sound = new Sound();
-let game, rend, ui, mode = 'loading', endT = 0, last = 0;
+let game, rend, ui, intro, mode = 'loading', endT = 0, last = 0;
 
 function newGame() {
   game = new Game();
@@ -35,11 +36,19 @@ function newGame() {
 
 function start() {
   sound.init();
+  sound.setMood('battle');
   mode = 'play';
   rend.centerOn(78 * TILE, 74 * TILE);
   game.msg('Heer Bommel, de orks houden Nijmegen bezet.', '#f0d890');
   game.msg('Bouw een leger op en verwoest hun burcht op het Valkhof.', '#f0d890');
   game.msg('Druk op F1 voor de besturing.', '#a0d890');
+}
+
+function beginIntro() {
+  sound.init();
+  sound.setMood('intro');
+  mode = 'intro';
+  window.__intro = intro;
 }
 
 function pos(e) {
@@ -51,7 +60,8 @@ screen.addEventListener('contextmenu', e => e.preventDefault());
 screen.addEventListener('mousedown', e => {
   e.preventDefault();
   const [x, y] = pos(e);
-  if (mode === 'title') { start(); return; }
+  if (mode === 'title') { beginIntro(); return; }
+  if (mode === 'intro') { intro.next(); return; }
   if (mode === 'end') { if (performance.now() - endT > 1500) { newGame(); start(); } return; }
   if (mode === 'play') ui.onMouseDown(x, y, e.button, e.shiftKey);
 });
@@ -60,7 +70,8 @@ window.addEventListener('mouseup', e => { if (mode === 'play') { const [x, y] = 
 screen.addEventListener('mouseleave', () => { if (ui) ui.mouse.inside = false; });
 screen.addEventListener('mouseenter', () => { if (ui) ui.mouse.inside = true; });
 window.addEventListener('keydown', e => {
-  if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { start(); return; }
+  if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { beginIntro(); return; }
+  if (mode === 'intro') { if (e.key === 'Escape') intro.skip(); else if (e.key === 'Enter' || e.key === ' ') intro.next(); e.preventDefault(); return; }
   if (mode === 'play') ui.onKey(e, true);
 });
 window.addEventListener('keyup', e => { if (mode === 'play') ui.onKey(e, false); });
@@ -95,10 +106,12 @@ function drawEnd() {
 function blitTexts() {
   sctx.textBaseline = 'middle';
   for (const t of rend.texts) {
-    sctx.font = `${Math.round(t.size * scale * 1.15)}px ${FONT}`;
+    const fs = Math.max(11, Math.round(Math.max(t.size, 7.5) * scale));
+    sctx.font = `500 ${fs}px ${FONT}`;
     sctx.textAlign = t.align;
-    const x = t.x * scale, y = t.y * scale, o = Math.max(1, Math.round(scale / 2));
-    sctx.fillStyle = '#000'; sctx.fillText(t.str, x + o, y + o);
+    const x = Math.round(t.x * scale), y = Math.round(t.y * scale);
+    sctx.lineJoin = 'round'; sctx.lineWidth = Math.max(2.5, fs / 5);
+    sctx.strokeStyle = '#000'; sctx.strokeText(t.str, x, y);
     sctx.fillStyle = t.color; sctx.fillText(t.str, x, y);
   }
 }
@@ -106,14 +119,17 @@ function blitTexts() {
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
+  if (mode === 'intro') { intro.update(dt); if (intro.done) start(); }
   if (mode === 'play') {
     if (!ui.paused) game.update(dt);
     ui.update(dt);
     if (game.state !== 'play') { mode = 'end'; endT = performance.now(); }
   }
+  ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   rend.texts = [];
   if (mode === 'title') drawTitle(t);
+  else if (mode === 'intro') intro.draw(ctx);
   else { rend.draw(ui); ui.draw(ctx); if (mode === 'end') drawEnd(); }
   sctx.imageSmoothingEnabled = false;
   sctx.drawImage(buf, 0, 0, screen.width, screen.height);
@@ -128,9 +144,10 @@ function boot() {
   setTimeout(() => {
     buildAll();
     newGame();
+    intro = new Intro((str, x, y, c, sz, al) => rend.text(str, x, y, c, sz, al));
     mode = 'title';
     requestAnimationFrame(loop);
   }, 50);
 }
 
-if (document.fonts && document.fonts.load) document.fonts.load('16px "VT323"').finally(boot); else boot();
+if (document.fonts && document.fonts.load) Promise.allSettled([document.fonts.load('500 16px "Pixelify Sans"'), document.fonts.load('16px "VT323"')]).finally(boot); else boot();

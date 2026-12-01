@@ -4,6 +4,8 @@ Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaa
 
 **Spelen:** https://otahey-ship-it.github.io/slag-om-nijmegen/
 
+Het spel begint met een geanimeerde intro in vier scènes: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, en het leger dat bij zonsopgang klaarstaat. Overslaan kan met **Esc**.
+
 ## Besturing
 
 | Actie | Hoe |
@@ -31,6 +33,7 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 | Bestand | Inhoud |
 | --- | --- |
 | `js/main.js` | Opstarten, game loop, titel- en eindscherm |
+| `js/intro.js` | De intro: vier geanimeerde scènes met verteltekst |
 | `js/game.js` | Units, gebouwen, gevecht, grondstoffen, fog of war |
 | `js/ai.js` | De ork-AI met aanvalsgolven |
 | `js/map.js` | Kaartgeneratie en terrein |

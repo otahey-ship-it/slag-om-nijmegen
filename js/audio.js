@@ -24,12 +24,15 @@ export class Sound {
 
   noise(dur, vol = 0.2, freq = 1000, type = 'bandpass', when = 0) {
     const c = this.ctx, t = c.currentTime + when;
-    const len = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    if (!this.noiseBuf) {
+      this.noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = buf; f.type = type; f.frequency.value = freq;
+    s.buffer = this.noiseBuf; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * 0.5, dur + 0.05);
   }
 
   play(name) {
@@ -57,25 +60,70 @@ export class Sound {
     }
   }
 
-  // eenvoudige middeleeuwse loop in D-dorisch
+  setMood(m) { if (this.mood !== m) { this.mood = m; this.step = 0; } }
+
+  // Muziek: een snelle mars in D-mineur met drums (spel) en een donkere variant (intro).
   startMusic() {
-    const mel = [62, 0, 65, 67, 69, 0, 67, 65, 64, 62, 64, 65, 67, 0, 64, 0, 62, 0, 60, 62, 64, 65, 64, 62, 60, 0, 57, 0, 62, 0, 0, 0];
-    const bass = [38, 38, 41, 41, 36, 36, 33, 38];
     const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-    const step = 0.28;
-    let i = 0, next = this.ctx.currentTime + 0.2;
+    this.mood = this.mood || 'intro'; this.step = 0;
+    let next = this.ctx.currentTime + 0.15;
     const tick = () => {
       if (!this.ctx) return;
-      while (next < this.ctx.currentTime + 0.6) {
-        if (this.on && this.musicOn) {
-          const n = mel[i % mel.length];
-          const when = next - this.ctx.currentTime;
-          if (n) this.tone(hz(n), step * 1.6, 'triangle', 0.05, null, when);
-          if (i % 4 === 0) this.tone(hz(bass[(i / 4) % bass.length]), step * 3.5, 'triangle', 0.06, null, when);
-        }
-        next += step; i++;
+      const M = MOODS[this.mood];
+      while (next < this.ctx.currentTime + 0.5) {
+        const when = Math.max(0, next - this.ctx.currentTime);
+        if (this.on && this.musicOn) this.playStep(M, this.step, when, hz);
+        next += M.step; this.step++;
       }
     };
-    setInterval(tick, 150);
+    setInterval(tick, 100);
+  }
+
+  playStep(M, i, when, hz) {
+    const bar = Math.floor(i / 8), s = i % 8, ch = M.chords[bar % M.chords.length];
+    const r = ch[0], third = ch[1] ? 3 : 4, st = M.step;
+    // bas
+    const bp = M.bass[s];
+    if (bp !== null) this.tone(hz(r - 12 + bp), st * 0.9, 'triangle', 0.11, null, when);
+    // arpeggio
+    if (M.arp) { const a = [12, 12 + third, 19, 12 + third][s % 4]; this.tone(hz(r + a), st * 0.6, 'square', 0.018, null, when); }
+    // melodie
+    const mel = M.mel, k = i % mel.length, tok = mel[k];
+    if (typeof tok === 'number') {
+      let d = 1; while (mel[(k + d) % mel.length] === '-' && d < 16) d++;
+      this.tone(hz(tok), st * d * 0.92, M.lead, M.leadVol, null, when);
+      if (M.lead2) this.tone(hz(tok - 12), st * d * 0.92, 'triangle', M.leadVol * 0.8, null, when);
+    }
+    // drums
+    const last = bar % M.chords.length === M.chords.length - 1;
+    if (M.drums === 'march') {
+      if (s === 0 || s === 4 || s === 5) { this.tone(140, 0.14, 'sine', 0.32, 42, when); }
+      if (s === 2 || s === 6 || (last && s >= 4)) { this.noise(0.11, s === 6 && !last ? 0.2 : 0.14, 1900, 'bandpass', when); this.tone(190, 0.05, 'triangle', 0.06, null, when); }
+      this.noise(0.03, s % 2 ? 0.035 : 0.06, 7500, 'highpass', when);
+    } else {
+      if (s === 0) this.tone(110, 0.5, 'sine', 0.3, 50, when);
+      if (s === 4 && bar % 2) this.tone(98, 0.4, 'sine', 0.22, 45, when);
+      if (last && s >= 5) this.tone(130, 0.2, 'sine', 0.2, 60, when);
+    }
   }
 }
+
+const p = str => str.trim().split(/\s+/).map(t => (t === '-' || t === '.') ? (t === '-' ? '-' : null) : Number(t));
+const MOODS = {
+  battle: {
+    step: 0.17, lead: 'square', leadVol: 0.045, arp: true, drums: 'march',
+    bass: [0, 0, 12, 0, 0, 12, 0, 7],
+    // Dm Dm Bb C Dm Bb Gm A | Dm Bb C A Dm Gm Bb A
+    chords: [[50, 1], [50, 1], [46, 0], [48, 0], [50, 1], [46, 0], [43, 1], [45, 0], [50, 1], [46, 0], [48, 0], [45, 0], [50, 1], [43, 1], [46, 0], [45, 0]],
+    mel: p(`74 - 77 - 81 - 79 77   76 - 77 - 74 - - -   74 - 77 - 82 - 81 79   79 - 77 - 76 - 72 -
+            81 - 81 79 81 - 82 -   81 - 79 - 77 - 74 -   79 - 77 - 76 - 74 -    73 - 76 - 79 - 81 -
+            86 - 85 - 86 - 81 -    82 - 81 - 79 - 77 -   79 - 81 - 79 - 76 -    77 - 76 - 73 - - -
+            74 77 81 86 - 84 82 81 79 82 86 - 84 - 82 -  81 - 79 - 77 - 76 -    73 - - - 76 - 73 -`),
+  },
+  intro: {
+    step: 0.26, lead: 'triangle', leadVol: 0.07, lead2: true, arp: false, drums: 'toms',
+    bass: [0, null, null, null, 0, null, 7, null],
+    chords: [[50, 1], [50, 1], [46, 0], [45, 0]],
+    mel: p(`62 - - - 65 - 64 -   62 - - - - - - -   58 - - - 62 - 60 -   61 - - - - - - -`),
+  },
+};
