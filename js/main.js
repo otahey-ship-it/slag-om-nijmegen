@@ -31,7 +31,7 @@ function newGame() {
   rend = new Renderer(game, ctx);
   ui = new UI(game, rend, sound);
   rend.centerOn(78 * TILE, 74 * TILE);
-  window.__game = game; // handig voor debuggen in de console
+  window.__game = game; window.__rend = rend; // handig voor debuggen in de console
 }
 
 function start() {

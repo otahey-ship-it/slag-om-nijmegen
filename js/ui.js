@@ -138,7 +138,7 @@ export class UI {
   }
 
   onMouseMove(x, y) {
-    this.mouse.x = x; this.mouse.y = y; this.mouse.inside = true;
+    this.mouse.x = x; this.mouse.y = y; this.mouse.inside = x >= 0 && y >= 0 && x < W && y < H;
     if (this.mmDrag) this.r.centerOn((Math.max(0, Math.min(MAPN - 1, x - MM.x))) * TILE, (Math.max(0, Math.min(MAPN - 1, y - MM.y))) * TILE);
     if (this.drag && (Math.abs(x - this.drag.x) > 3 || Math.abs(y - this.drag.y) > 3)) this.dragging = true;
   }
