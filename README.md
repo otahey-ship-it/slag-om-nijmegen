@@ -4,7 +4,7 @@ Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaa
 
 **Spelen:** https://otahey-ship-it.github.io/slag-om-nijmegen/
 
-Het spel begint met een geanimeerde intro in vijf scènes: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, het afscheid van de jonkvrouw en Kees de poes, en het leger dat bij zonsopgang klaarstaat. Overslaan kan met **Esc**.
+Het spel begint met een geanimeerde intro in vijf scènes: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, het afscheid van de jonkvrouw, de kleine Loek en Kees de poes, en het leger dat bij zonsopgang klaarstaat. Overslaan kan met **Esc**.
 
 ## Besturing
 

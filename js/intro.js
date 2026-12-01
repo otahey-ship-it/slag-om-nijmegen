@@ -457,6 +457,59 @@ function makeJonkvrouw() {
   return toCanvas(g);
 }
 
+// ---------------- Loek (3 jaar, blij knaapje met houten zwaard) ----------------
+function makeLoek() {
+  const Wd = 40, Hd = 68, g = grid(Wd, Hd), P = (x, y, c) => { if (x >= 0 && y >= 0 && x < Wd && y < Hd) g[y][x] = C(c); };
+  const fill = (x0, y0, x1, y1, f) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = f(x, y); if (c) P(x, y, c); } };
+  const cx = 18;
+  // houten zwaardje (rechterhand, omhoog)
+  fill(32, 2, 35, 34, (x, y) => (y > 24 ? null : y < 3 && (x === 32 || x === 35) ? null : x === 32 ? '#e0c088' : x === 35 ? '#8a6a3a' : '#c8a060'));
+  fill(29, 25, 38, 27, (x) => (x === 29 || x === 38 ? '#5a3a1e' : '#7a5230'));
+  fill(32, 28, 35, 33, () => '#5a3a1e');
+  // beentjes en laarsjes
+  for (const lx of [12, 20]) { fill(lx, 52, lx + 5, 60, (x) => (x === lx ? '#7a5a3a' : '#5a3a1e')); fill(lx - 1, 60, lx + 6, 65, (x, y) => (y === 60 ? '#8a5a2a' : '#4a2e14')); }
+  // hesje
+  fill(7, 30, 30, 53, (x, y) => {
+    const hw = 9 + (y - 30) * 0.12;
+    if (Math.abs(x - cx) > hw) return null;
+    if (y === 45 || y === 46) return Math.abs(x - cx) <= 1 ? '#fff0a0' : '#5a3a1e';
+    if (y > 50) return '#f0cc4a';
+    if (Math.abs(x - cx) <= 3 && y > 33 && y < 42) return (x === cx || y === 37) ? '#2c50b0' : '#f0cc4a';
+    return x < cx - 5 ? '#4a74d4' : x > cx + 6 ? '#1c3470' : '#2c50b0';
+  });
+  // armpjes: links naar beneden, rechts omhoog naar het zwaard
+  fill(3, 32, 9, 46, (x, y) => (y > 42 ? '#f6cfae' : x < 5 ? '#4a74d4' : '#2c50b0'));
+  fill(26, 26, 33, 36, (x, y) => (y < 31 ? '#f6cfae' : x > 31 ? '#1c3470' : '#2c50b0'));
+  // groot hoofd
+  fill(5, 3, 31, 31, (x, y) => {
+    if (((x - cx) / 11.5) ** 2 + ((y - 17) / 12) ** 2 > 1) return null;
+    return x > cx + 7 ? '#e8b896' : '#f8d4b4';
+  });
+  // oortjes
+  P(6, 17, '#e8b896'); P(6, 18, '#e8b896'); P(30, 17, '#e8b896'); P(30, 18, '#e8b896');
+  // warrig haar
+  fill(4, 0, 32, 14, (x, y) => {
+    const tuft = y < 4 && ((x + 1) % 5 < 2) && Math.abs(x - cx) < 9;
+    const cap = ((x - cx) / 12.5) ** 2 + ((y - 11) / 9) ** 2 <= 1 && y <= 10 + Math.sin(x * 1.3) * 1.5;
+    if (!tuft && !cap) return null;
+    const v = Math.sin(x * 1.2 + y) ;
+    return v > 0.5 ? '#c8945a' : v > -0.3 ? '#a87440' : '#7a5228';
+  });
+  // ogen met glinstering
+  for (const ex of [cx - 5, cx + 4]) { fill(ex, 15, ex + 1, 17, () => '#2a1a10'); P(ex, 15, '#ffffff'); }
+  // blosjes
+  for (const bx of [cx - 9, cx + 7]) { P(bx, 20, '#f09090'); P(bx + 1, 20, '#f09090'); P(bx, 21, '#f8a8a8'); }
+  // grote lach
+  fill(cx - 5, 21, cx + 5, 26, (x, y) => {
+    const dx = Math.abs(x - cx), bottom = 26 - Math.floor(dx * dx / 8);
+    if (y > bottom) return null;
+    if (y === 21) return '#ffffff';
+    if (y >= bottom - 1 && dx < 3) return '#e07080';
+    return '#8a2030';
+  });
+  return toCanvas(g);
+}
+
 // ---------------- Kees de poes (grijs met wit) ----------------
 function makeKees() {
   const g = grid(26, 24), P = (x, y, c) => { if (x >= 0 && y >= 0 && x < 26 && y < 24) g[y][x] = C(c); };
@@ -559,10 +612,11 @@ const SCENES = [
     { t: 'Op zijn Sage Dual Boiler zet hij nog één espresso. Precies 93 graden, perfecte crema.' },
     { s: 'Heer Bommel', t: 'Een ridder trekt niet ten strijde zonder koffie. En niet zonder goud om een leger te betalen.' }] },
   { bg: 'poort', lines: [
-    { t: 'Bij de poort van de burcht wacht de jonkvrouw van Wyler. Kees de poes zit aan haar voeten.' },
+    { t: 'Bij de poort van de burcht wachten de jonkvrouw van Wyler, de kleine Loek en Kees de poes.' },
     { s: 'De jonkvrouw', t: 'Kom heelhuids terug, Bommel. En laat die orks niet aan je espressomachine komen.' },
-    { s: 'Kees', t: 'Miauw.' },
-    { s: 'Heer Bommel', t: 'Pas goed op de burcht, Kees. Tot ik terug ben, ben jij de heer des huizes.' }] },
+    { s: 'Loek', t: 'Papa! Ik ga ook mee! Kijk, ik heb al een zwaard!' },
+    { s: 'Heer Bommel', t: 'Nog even niet, ridder Loek. Jij bewaakt de burcht, samen met mama en Kees.' },
+    { s: 'Kees', t: 'Miauw.' }] },
   { bg: 'dawn', lines: [
     { t: 'Bij het eerste licht verzamelt heel Wyler zich voor het raadhuis.' },
     { s: 'Heer Bommel', t: 'Mannen van Wyler! Vandaag halen we Nijmegen terug!' },
@@ -576,6 +630,7 @@ export class Intro {
     this.bgs = { nijmegen: bake(nijmegenPixel), gorbak: bake(gorbakPixel), burcht: burchtBg(), poort: bake(poortPixel), dawn: bake(dawnPixel) };
     this.jonkvrouw = makeJonkvrouw();
     this.kees = makeKees();
+    this.loek = makeLoek();
     this.bommel = makeBommel();
     this.gorbak = makeGorbak();
     // glinsterplekken op het goud
@@ -731,16 +786,18 @@ export class Intro {
     }
     // schaduwen
     ctx.globalAlpha = 0.35; ctx.fillStyle = '#000';
-    ctx.fillRect(196, 214, 56, 6); ctx.fillRect(300, 214, 64, 6); ctx.fillRect(254, 220, 44, 4);
+    ctx.fillRect(150, 214, 56, 6); ctx.fillRect(318, 214, 64, 6); ctx.fillRect(264, 220, 44, 4); ctx.fillRect(212, 218, 30, 4);
     ctx.globalAlpha = 1;
     const bob = Math.round(Math.sin(t * 1.8));
-    ctx.drawImage(this.jonkvrouw, 194, 80);
-    ctx.drawImage(this.bommel, 296, 66 + bob);
-    drawKees(ctx, this.kees, 246, 172, t, 2);
+    ctx.drawImage(this.jonkvrouw, 148, 80);
+    ctx.drawImage(this.bommel, 314, 66 + bob);
+    const jump = this.line === 2 ? Math.round(Math.abs(Math.sin(t * 7)) * 6) : Math.round(Math.abs(Math.sin(t * 3)) * 1.5);
+    ctx.drawImage(this.loek, 206, 152 - jump);
+    drawKees(ctx, this.kees, 258, 172, t, 2);
     // hartjes als de jonkvrouw praat
-    if (this.line === 1 || this.line === 3) {
+    if (this.line === 1 || this.line === 3 || this.line === 4) {
       for (let k = 0; k < 3; k++) {
-        const ph = (t * 0.45 + k / 3) % 1, hx = 270 + Math.sin(ph * 6 + k) * 8, hy = 100 - ph * 60;
+        const ph = (t * 0.45 + k / 3) % 1, hx = 266 + Math.sin(ph * 6 + k) * 8, hy = 100 - ph * 60;
         if (ph > 0.85) continue;
         ctx.fillStyle = '#e03050';
         for (const [a, b] of [[0, 0], [1, 0], [3, 0], [4, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [3, 2], [2, 3]]) ctx.fillRect(Math.round(hx) + a, Math.round(hy) + b, 1, 1);
