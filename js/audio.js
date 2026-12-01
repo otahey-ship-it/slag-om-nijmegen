@@ -79,50 +79,75 @@ export class Sound {
     setInterval(tick, 100);
   }
 
+  // warme, gefilterde klank (twee licht ontstemde oscillatoren) voor hoorns, strijkers en pads
+  synth(freq, dur, o = {}, when = 0) {
+    const c = this.ctx, t = c.currentTime + when;
+    const { type = 'sawtooth', vol = 0.04, attack = 0.03, release = 0.25, cutoff = 1400, detune = 7, vib = 0 } = o;
+    const f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.frequency.value = cutoff; f.Q.value = 0.7;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setValueAtTime(vol, t + Math.max(attack, dur - release));
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    let lfo = null;
+    if (vib) { lfo = c.createOscillator(); lfo.frequency.value = 5; }
+    for (const d of [-detune, detune]) {
+      const osc = c.createOscillator();
+      osc.type = type; osc.frequency.value = freq; osc.detune.value = d;
+      if (lfo) { const lg = c.createGain(); lg.gain.value = freq * vib; lfo.connect(lg); lg.connect(osc.frequency); }
+      osc.connect(f); osc.start(t); osc.stop(t + dur + 0.05);
+    }
+    if (lfo) { lfo.start(t); lfo.stop(t + dur + 0.05); }
+    f.connect(g); g.connect(this.master);
+  }
+
+  drum(kind, when, vol = 1) {
+    if (kind === 'taiko') { this.tone(90, 0.55, 'sine', 0.42 * vol, 38, when); this.noise(0.18, 0.12 * vol, 220, 'lowpass', when); }
+    else if (kind === 'tom') { this.tone(140, 0.28, 'sine', 0.22 * vol, 70, when); this.noise(0.08, 0.06 * vol, 500, 'lowpass', when); }
+    else if (kind === 'frame') { this.noise(0.09, 0.07 * vol, 900, 'bandpass', when); }
+  }
+
   playStep(M, i, when, hz) {
     const bar = Math.floor(i / 8), s = i % 8, ch = M.chords[bar % M.chords.length];
-    const r = ch[0], third = ch[1] ? 3 : 4, st = M.step;
-    // bas
-    const bp = M.bass[s];
-    if (bp !== null) this.tone(hz(r - 12 + bp), st * 0.9, 'triangle', 0.11, null, when);
-    // arpeggio
-    if (M.arp) { const a = [12, 12 + third, 19, 12 + third][s % 4]; this.tone(hz(r + a), st * 0.6, 'square', 0.018, null, when); }
-    // melodie
+    const r = ch[0], third = ch[1] ? 3 : 4, st = M.step, len = M.chords.length;
+    const lastBar = bar % len === len - 1;
+    // pad / koor: akkoord aan het begin van elke maat
+    if (s === 0) for (const iv of [0, third, 7, 12]) this.synth(hz(r + iv), st * 8, { vol: M.padVol, attack: 0.5, release: 0.6, cutoff: 900, detune: 9 }, when);
+    // strijkers: galopperend ostinato op de grondtoon
+    if (M.gallop && M.gallop[s]) this.synth(hz(r - 12), st * 0.9, { vol: 0.05, attack: 0.01, release: 0.1, cutoff: 700, detune: 5 }, when);
+    // hoornmelodie
     const mel = M.mel, k = i % mel.length, tok = mel[k];
     if (typeof tok === 'number') {
       let d = 1; while (mel[(k + d) % mel.length] === '-' && d < 16) d++;
-      this.tone(hz(tok), st * d * 0.92, M.lead, M.leadVol, null, when);
-      if (M.lead2) this.tone(hz(tok - 12), st * d * 0.92, 'triangle', M.leadVol * 0.8, null, when);
+      this.synth(hz(tok), st * d * 0.95, { vol: M.leadVol, attack: 0.06, release: 0.25, cutoff: 1500, detune: 6, vib: 0.006 }, when);
+      this.synth(hz(tok - 12), st * d * 0.95, { type: 'triangle', vol: M.leadVol * 0.7, attack: 0.06, release: 0.25, cutoff: 1200, detune: 3 }, when);
     }
-    // drums
-    const last = bar % M.chords.length === M.chords.length - 1;
-    if (M.drums === 'march') {
-      if (s === 0 || s === 4 || s === 5) { this.tone(140, 0.14, 'sine', 0.32, 42, when); }
-      if (s === 2 || s === 6 || (last && s >= 4)) { this.noise(0.11, s === 6 && !last ? 0.2 : 0.14, 1900, 'bandpass', when); this.tone(190, 0.05, 'triangle', 0.06, null, when); }
-      this.noise(0.03, s % 2 ? 0.035 : 0.06, 7500, 'highpass', when);
-    } else {
-      if (s === 0) this.tone(110, 0.5, 'sine', 0.3, 50, when);
-      if (s === 4 && bar % 2) this.tone(98, 0.4, 'sine', 0.22, 45, when);
-      if (last && s >= 5) this.tone(130, 0.2, 'sine', 0.2, 60, when);
-    }
+    // oorlogstrommels
+    const pat = M.drums;
+    if (pat.taiko.includes(s)) this.drum('taiko', when, s === 0 ? 1 : 0.75);
+    if (pat.tom.includes(s)) this.drum('tom', when);
+    if (pat.frame.includes(s)) this.drum('frame', when);
+    if (lastBar && pat.roll && s >= 4) this.drum('tom', when, 0.9);
   }
 }
 
-const p = str => str.trim().split(/\s+/).map(t => (t === '-' || t === '.') ? (t === '-' ? '-' : null) : Number(t));
+const p = str => str.trim().split(/\s+/).map(t => (t === '-' ? '-' : t === '.' ? null : Number(t)));
 const MOODS = {
   battle: {
-    step: 0.17, lead: 'square', leadVol: 0.045, arp: true, drums: 'march',
-    bass: [0, 0, 12, 0, 0, 12, 0, 7],
-    // Dm Dm Bb C Dm Bb Gm A | Dm Bb C A Dm Gm Bb A
-    chords: [[50, 1], [50, 1], [46, 0], [48, 0], [50, 1], [46, 0], [43, 1], [45, 0], [50, 1], [46, 0], [48, 0], [45, 0], [50, 1], [43, 1], [46, 0], [45, 0]],
-    mel: p(`74 - 77 - 81 - 79 77   76 - 77 - 74 - - -   74 - 77 - 82 - 81 79   79 - 77 - 76 - 72 -
-            81 - 81 79 81 - 82 -   81 - 79 - 77 - 74 -   79 - 77 - 76 - 74 -    73 - 76 - 79 - 81 -
-            86 - 85 - 86 - 81 -    82 - 81 - 79 - 77 -   79 - 81 - 79 - 76 -    77 - 76 - 73 - - -
-            74 77 81 86 - 84 82 81 79 82 86 - 84 - 82 -  81 - 79 - 77 - 76 -    73 - - - 76 - 73 -`),
+    step: 0.25, leadVol: 0.05, padVol: 0.014,
+    gallop: [1, 0, 1, 1, 1, 0, 1, 1],
+    drums: { taiko: [0, 3, 4], tom: [6, 7], frame: [2, 5], roll: true },
+    // Dm Dm Bb Bb C C A A | Dm F C Gm Dm Bb A A
+    chords: [[50, 1], [50, 1], [46, 0], [46, 0], [48, 0], [48, 0], [45, 0], [45, 0], [50, 1], [53, 0], [48, 0], [43, 1], [50, 1], [46, 0], [45, 0], [45, 0]],
+    mel: p(`62 - - - 65 - - -   69 - - - - - - -   70 - - - 69 - 67 -   65 - - - - - - -
+            67 - - - 69 - 70 -   72 - - - 70 - 69 -   69 - - - - - - -   61 - 64 - 67 - 69 -
+            74 - - - 72 - 69 -   72 - - - 77 - - -   76 - - - 74 - 72 -   70 - - - 67 - - -
+            69 - - - 74 - - -   70 - - - 72 - 70 -   69 - - - - - - -   . . . . . . . .`),
   },
   intro: {
-    step: 0.26, lead: 'triangle', leadVol: 0.07, lead2: true, arp: false, drums: 'toms',
-    bass: [0, null, null, null, 0, null, 7, null],
+    step: 0.32, leadVol: 0.045, padVol: 0.016,
+    gallop: null,
+    drums: { taiko: [0], tom: [6], frame: [], roll: true },
     chords: [[50, 1], [50, 1], [46, 0], [45, 0]],
     mel: p(`62 - - - 65 - 64 -   62 - - - - - - -   58 - - - 62 - 60 -   61 - - - - - - -`),
   },
