@@ -1,7 +1,7 @@
 // Interface in RTS-stijl: bovenbalk met grondstoffen, onderpaneel met knoppen, selectie en minimap.
 import { MAPN, TILE, idx, inMap, h2 } from './util.js';
 import { SW, SH, TOP, PANEL_H, VIEW_TOP, VIEW_BOTTOM, FONT, FONT_TITLE } from './layout.js';
-import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT } from './config.js';
+import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT, ABILITIES } from './config.js';
 import { UNITS_ART, BUILD, ICONS, poly } from './art.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -11,6 +11,9 @@ const INFO = { x: 350, y: PY + 14, w: 650, h: 168 };
 const MM = { cx: 1222, cy: PY + 98, hw: 196, hh: 98 };
 const MS = MM.hw / MAPN;
 const BUILD_KEYS = { farm: 'f', barracks: 'k', lumbermill: 'h', tower: 't', townhall: 'r' };
+const ABILITY_KEYS = ['q', 'e', 'r', 't', 'y', 'u'];
+let PORTRAIT = () => null;
+export function setPortraits(fn) { PORTRAIT = fn; }
 const TRAIN_KEYS = { peasant: 'b', footman: 'v', archer: 'o', knight: 'r', peon: 'p', grunt: 'g', spear: 's', wolf: 'w' };
 
 export class UI {
@@ -78,6 +81,15 @@ export class UI {
         out.push({ icon: 'gather', label: 'Oogsten (goudmijn of boom)', key: 'o', enabled: true, act: () => { this.targeting = 'gather'; } });
         out.push({ icon: 'build', label: 'Bouwen', key: 'b', enabled: true, act: () => { this.menu = 'build'; } });
       }
+      // vaardigheden van de helden in de selectie
+      units.filter(u => u.ability).slice(0, ABILITY_KEYS.length).forEach((u, i) => {
+        const a = u.ability;
+        out.push({ slot: 5 + i, icon: u.stats.ability, label: `${a.name} (${u.name})`, desc: a.text, cdTotal: a.cd, unit: u, key: ABILITY_KEYS[i], enabled: true,
+          act: () => {
+            if (u.abilityCd > 0) { g.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); this.s.play('error'); return; }
+            if (a.target) { this.targeting = 'spell'; this.spellUnit = u; } else g.useAbility(u);
+          } });
+      });
       return out;
     }
     const b = own[0];
@@ -85,7 +97,7 @@ export class UI {
       if (!b.built) return [cancel('Bouw annuleren', () => g.cancelConstruction(b))];
       for (const k of b.stats.trains || []) {
         const s = UNITS[k], ok = !s.req || g.hasBuilding('human', s.req);
-        out.push({ usprite: k, label: `${s.name} trainen`, cost: s.cost, key: TRAIN_KEYS[k], enabled: ok, req: s.req, act: () => { if (g.train(b, k)) this.s.play('click'); else this.s.play('error'); } });
+        out.push({ usprite: k, label: `${s.name} trainen`, cost: g.unitCost(k), key: TRAIN_KEYS[k], enabled: ok, req: s.req, act: () => { if (g.train(b, k)) this.s.play('click'); else this.s.play('error'); } });
       }
       if (b.queue.length) out.push(cancel('Training annuleren', () => g.cancelTrain(b)));
     }
@@ -217,6 +229,11 @@ export class UI {
     if (!units.length) return;
     if (mode === 'move') g.commandMove(units, t.tx, t.ty);
     else if (mode === 'attack') { if (t.enemy) g.commandAttack(units, t.enemy); else g.commandMove(units.filter(u => !u.stats.worker), t.tx, t.ty, true); }
+    else if (mode === 'spell') {
+      const u = this.spellUnit; this.spellUnit = null;
+      if (u && u.alive) { g.useAbility(u, t.tx, t.ty); this.r.markers.push({ tx: t.ftx, ty: t.fty, t: g.time, color: '#ffa040' }); }
+      return;
+    }
     else if (mode === 'gather') {
       if (t.building && t.building.kind === 'goldmine') g.commandGather(units, t.building);
       else if (t.tree) g.commandGather(units, t.tree);
@@ -318,7 +335,7 @@ export class UI {
     for (const b of this.layout(this.buttons())) this.drawButton(o, b);
     this.drawTooltip(o);
     if (this.targeting && this.inView(this.mouse.x, this.mouse.y)) {
-      const { x, y } = this.mouse; o.strokeStyle = this.targeting === 'attack' ? '#ff5040' : '#60ff60'; o.lineWidth = 2;
+      const { x, y } = this.mouse; o.strokeStyle = this.targeting === 'attack' ? '#ff5040' : this.targeting === 'spell' ? '#ffa040' : '#60ff60'; o.lineWidth = 2;
       o.beginPath(); o.arc(x, y, 9, 0, 7); o.moveTo(x - 14, y); o.lineTo(x - 5, y); o.moveTo(x + 5, y); o.lineTo(x + 14, y); o.moveTo(x, y - 14); o.lineTo(x, y - 5); o.moveTo(x, y + 5); o.lineTo(x, y + 14); o.stroke();
     }
     if (this.help) this.drawHelp(o);
@@ -339,7 +356,7 @@ export class UI {
     for (const b of g.buildings) { if (!b.alive || !g.isVisible(b)) continue; o.fillStyle = b.team === 'human' ? '#5a9cff' : b.team === 'orc' ? '#ff4a30' : '#f0d040'; o.fillRect(b.tx, b.ty, b.size, b.size); }
     o.imageSmoothingEnabled = true; o.drawImage(r.fog, 0, 0);
     for (const u of g.units) { if (!u.alive || u.hidden || !g.isVisible(u)) continue; o.fillStyle = u.team === 'human' ? '#a0d0ff' : '#ff6a50'; o.fillRect(u.tx - 0.3, u.ty - 0.3, 1.6, 1.6); }
-    for (const pg of g.pings) { const age = g.time - pg.t; if (age > 3) continue; o.strokeStyle = '#ff3c3c'; o.lineWidth = 0.6; const rr = 2 + (age * 4) % 4; o.strokeRect(pg.x - rr, pg.y - rr, rr * 2, rr * 2); }
+    for (const pg of g.pings) { const age = g.time - pg.t; if (age > 3) continue; o.strokeStyle = pg.color || '#ff3c3c'; o.lineWidth = 0.6; const rr = 2 + (age * 4) % 4; o.strokeRect(pg.x - rr, pg.y - rr, rr * 2, rr * 2); }
     o.restore();
     g.pings = g.pings.filter(pg => g.time - pg.t < 3);
     // camerabeeld
@@ -358,15 +375,21 @@ export class UI {
     if (b.usprite) { const img = UNITS_ART[UNITS[b.usprite].sprite].right[0]; o.drawImage(img, 20, 18, 44, 56, x + 6, y - 2, 44, 56); }
     if (b.bsprite) { const a = BUILD[b.bsprite].img, sc = Math.min((w - 6) / a.width, (h - 4) / a.height) * 1.25; o.drawImage(a, x + (w - a.width * sc) / 2, y + (h - a.height * sc) / 2 - 2, a.width * sc, a.height * sc); }
     o.globalAlpha = 1;
+    if (b.unit && b.unit.abilityCd > 0) {
+      const f = b.unit.abilityCd / b.cdTotal;
+      o.save(); o.beginPath(); o.roundRect(x, y, w, h, 7); o.clip();
+      o.fillStyle = 'rgba(0,0,0,0.62)'; o.beginPath(); o.moveTo(x + w / 2, y + h / 2); o.arc(x + w / 2, y + h / 2, 50, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); o.closePath(); o.fill(); o.restore();
+      this.text(o, String(Math.ceil(b.unit.abilityCd)), x + w / 2, y + h / 2 + 2, { size: 20, align: 'center', bold: true, color: '#fff' });
+    } else if (b.unit) { o.strokeStyle = `rgba(255,220,120,${0.5 + 0.4 * Math.sin(this.g.time * 4)})`; o.lineWidth = 2; o.beginPath(); o.roundRect(x - 1, y - 1, w + 2, h + 2, 8); o.stroke(); }
     if (b.key && b.key !== 'Escape') this.text(o, b.key.toUpperCase(), x + w - 8, y + 10, { size: 13, color: '#ffe9b0', align: 'right', bold: true });
   }
 
   drawTooltip(o) {
     const hb = this.hoverBtn;
     let lines = null;
-    if (hb) { lines = [[hb.label, '#f0cc6a', 19]]; if (hb.cost) lines.push([`Goud ${hb.cost.gold}   Hout ${hb.cost.wood}`, '#e0d4bc', 16]); if (!hb.enabled && hb.req) lines.push([`Vereist: ${BUILDINGS[hb.req].name}`, '#ff9070', 16]); else if (hb.key) lines.push([`Sneltoets: ${hb.key === 'Escape' ? 'Esc' : hb.key.toUpperCase()}`, '#a89878', 15]); }
+    if (hb) { lines = [[hb.label, '#f0cc6a', 19]]; if (hb.cost) lines.push([`Goud ${hb.cost.gold}   Hout ${hb.cost.wood}`, '#e0d4bc', 16]); if (hb.desc) lines.push([hb.desc, '#e0d4bc', 16]); if (hb.cdTotal) lines.push([`Afkoeltijd ${hb.cdTotal} s`, '#a89878', 15]); if (!hb.enabled && hb.req) lines.push([`Vereist: ${BUILDINGS[hb.req].name}`, '#ff9070', 16]); else if (hb.key) lines.push([`Sneltoets: ${hb.key === 'Escape' ? 'Esc' : hb.key.toUpperCase()}`, '#a89878', 15]); }
     else if (this.placing) lines = [['Klik om te bouwen', '#f0cc6a', 19], ['Shift: meer bouwen · rechtsklik: annuleren', '#e0d4bc', 15]];
-    else if (this.targeting) lines = [[{ move: 'Klik waar ze heen moeten', attack: 'Klik op een vijand of een plek', gather: 'Klik op een goudmijn of boom' }[this.targeting], '#f0cc6a', 19]];
+    else if (this.targeting) lines = [[{ move: 'Klik waar ze heen moeten', attack: 'Klik op een vijand of een plek', spell: 'Klik waar de vuurbal moet landen', gather: 'Klik op een goudmijn of boom' }[this.targeting], '#f0cc6a', 19]];
     if (!lines) return;
     const x = 14, h = 16 + lines.length * 24, y = PY - h - 8;
     o.fillStyle = 'rgba(14,10,8,0.88)'; o.beginPath(); o.roundRect(x, y, 330, h, 8); o.fill(); o.strokeStyle = '#a8844a'; o.lineWidth = 1.5; o.stroke();
@@ -395,12 +418,17 @@ export class UI {
     o.fillStyle = e.team === 'human' ? 'rgba(40,60,110,0.95)' : e.team === 'orc' ? 'rgba(110,40,30,0.95)' : 'rgba(80,70,50,0.95)';
     o.beginPath(); o.roundRect(X + 16, Y + 16, 136, 136, 10); o.fill(); o.strokeStyle = '#d0a850'; o.lineWidth = 2; o.stroke();
     o.save(); o.beginPath(); o.roundRect(X + 16, Y + 16, 136, 136, 10); o.clip();
-    if (e.isUnit) { const img = (UNITS_ART[e.sprite] || UNITS_ART[e.stats.sprite]).right[0]; o.drawImage(img, 10, 10, 60, 64, X + 24, Y + 10, 120, 128); }
+    const pf = e.isUnit && e.team === 'human' ? PORTRAIT(e.kind) : null;
+    if (pf) {
+      const [img, [sx, sy, sw, sh]] = pf, sc = 128 / Math.max(sw, sh);
+      const bg = o.createRadialGradient(X + 84, Y + 70, 10, X + 84, Y + 84, 90); bg.addColorStop(0, '#5a4a7a'); bg.addColorStop(1, '#151020'); o.fillStyle = bg; o.fillRect(X + 16, Y + 16, 136, 136);
+      o.imageSmoothingEnabled = false; o.drawImage(img, sx, sy, sw, sh, X + 84 - sw * sc / 2, Y + 20, sw * sc, sh * sc); o.imageSmoothingEnabled = true;
+    } else if (e.isUnit) { const img = (UNITS_ART[e.sprite] || UNITS_ART[e.stats.sprite]).right[0]; o.drawImage(img, 10, 10, 60, 64, X + 24, Y + 10, 120, 128); }
     else { const a = BUILD[e.kind].img, sc = Math.min(128 / a.width, 128 / a.height) * 1.15; o.drawImage(a, X + 84 - a.width * sc / 2, Y + 84 - a.height * sc / 2, a.width * sc, a.height * sc); }
     o.restore();
     const nx = X + 172;
     this.text(o, e.name, nx, Y + 32, { size: 26, color: '#f0cc6a', font: FONT_TITLE, bold: true });
-    this.text(o, e.team === 'human' ? 'Wyler' : e.team === 'orc' ? 'Orks van Gorbak' : 'Neutraal', nx, Y + 60, { size: 16, color: '#bca880' });
+    this.text(o, e.team === 'human' ? (e.stats.hero ? 'Held van Wyler' : 'Wyler') : e.team === 'orc' ? 'Orks van Gorbak' : 'Neutraal', nx, Y + 60, { size: 16, color: '#bca880' });
     if (e.kind !== 'goldmine') {
       const f = Math.max(0, e.hp / e.maxHp);
       o.fillStyle = 'rgba(0,0,0,0.6)'; o.beginPath(); o.roundRect(nx, Y + 76, 300, 16, 8); o.fill();
@@ -410,8 +438,10 @@ export class UI {
     }
     if (e.isUnit) {
       const s = e.stats;
-      this.text(o, `Aanval ${s.dmg}    Pantser ${s.armor}    ${s.ranged ? 'Bereik ' + s.range : 'Snelheid ' + s.speed}`, nx, Y + 116, { size: 17 });
-      if (e.carry) this.text(o, `Draagt ${e.carry.amount} ${e.carry.type === 'gold' ? 'goud' : 'hout'}`, nx, Y + 144, { size: 17, color: '#f0d080' });
+      const bf = e.buffed;
+      this.text(o, `Aanval ${Math.round(s.dmg * e.dmgMul)}    Pantser ${s.armor}    ${s.ranged ? 'Bereik ' + s.range : 'Snelheid ' + +(s.speed * e.speedMul).toFixed(1)}`, nx, Y + 116, { size: 17, color: bf ? '#a0ff90' : '#f0e6d0' });
+      if (e.ability) this.text(o, `Q: ${e.ability.name}${e.abilityCd > 0 ? ` (nog ${Math.ceil(e.abilityCd)} s)` : ' (klaar)'}`, nx, Y + 144, { size: 17, color: e.abilityCd > 0 ? '#a89878' : '#ffe080' });
+      else if (e.carry) this.text(o, `Draagt ${e.carry.amount} ${e.carry.type === 'gold' ? 'goud' : 'hout'}`, nx, Y + 144, { size: 17, color: '#f0d080' });
       else if (e.order) this.text(o, { move: 'Onderweg', attackmove: 'Valt aan onderweg', attack: 'In gevecht', gather: 'Aan het oogsten', build: 'Gaat bouwen' }[e.order.type] || '', nx, Y + 144, { size: 16, color: '#a89878' });
     } else if (e.kind === 'goldmine') this.text(o, `Goud: ${e.gold}`, nx, Y + 100, { size: 20, color: '#f0d040', bold: true });
     else if (!e.built) { this.text(o, `Wordt gebouwd: ${Math.floor(e.progress * 100)}%`, nx, Y + 116, { size: 17 }); this.bar(o, nx, Y + 132, 300, e.progress); }
@@ -441,6 +471,7 @@ export class UI {
       'M lopen · S stoppen · A aanvallen (ook naar een plek)',
       'Ctrl+1..9 groep maken, 1..9 groep kiezen (2x: camera erheen)',
       'Pijltjestoetsen, muis aan de rand of klik op de minimap: camera',
+      'Q: vaardigheid van je held (bij meer helden ook E, R, T)',
       'Spatie: naar je selectie springen · P pauze · N geluid',
     ];
     lines.forEach((l, i) => this.text(o, l, x + 34, y + 90 + i * 32, { size: 19 }));

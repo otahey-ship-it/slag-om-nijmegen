@@ -104,7 +104,7 @@ export class Renderer {
     for (const e of g.selection) {
       if (e.isUnit) {
         if (e.hidden) continue;
-        const [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE), big = e.stats.speed > 3 || e.kind === 'hero' || e.kind === 'gorbak';
+        const [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE), big = e.stats.speed > 3 || e.stats.hero;
         o.strokeStyle = e.team === 'human' ? 'rgba(255,255,255,0.95)' : 'rgba(255,90,70,0.95)'; o.lineWidth = 1.6;
         o.beginPath(); o.ellipse(sx, sy, big ? 18 : 13, big ? 8 : 6, 0, 0, 7); o.stroke();
       } else {
@@ -149,6 +149,18 @@ export class Renderer {
       const [sx, sy] = this.toScreen(p.x / TILE, p.y / TILE), [tx2, ty2] = this.toScreen(p.tx / TILE, p.ty / TILE);
       const ang = Math.atan2(ty2 - sy - (prog < 0.5 ? -20 : 20), tx2 - sx);
       if (p.type === 'arrow') { o.strokeStyle = '#e8dcc0'; o.lineWidth = 1.6; o.beginPath(); o.moveTo(sx, sy - z); o.lineTo(sx - Math.cos(ang) * 12, sy - z - Math.sin(ang) * 12); o.stroke(); }
+      else if (p.type === 'knife') { o.save(); o.translate(sx, sy - z * 0.6); o.rotate(p.spin * 1.5); o.fillStyle = '#e8ecf4'; o.beginPath(); o.moveTo(-6, 0); o.lineTo(4, -2); o.lineTo(7, 0); o.lineTo(4, 2); o.closePath(); o.fill(); o.fillStyle = '#3a2a1a'; o.fillRect(-8, -1.5, 4, 3); o.restore(); }
+      else if (p.type === 'magic' || p.type === 'fireball') {
+        const big = p.type === 'fireball', yy = sy - (big ? z * 1.2 : z * 0.5);
+        o.save(); o.globalCompositeOperation = 'lighter';
+        const r = big ? 16 : 9, gr = o.createRadialGradient(sx, yy, 0, sx, yy, r);
+        gr.addColorStop(0, big ? 'rgba(255,250,200,1)' : 'rgba(240,220,255,1)');
+        gr.addColorStop(0.35, big ? 'rgba(255,160,40,0.9)' : 'rgba(170,110,255,0.85)');
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        o.fillStyle = gr; o.beginPath(); o.arc(sx, yy, r, 0, 7); o.fill();
+        if (!big) { o.fillStyle = 'rgba(200,170,255,0.5)'; for (let i = 0; i < 3; i++) { const a = p.spin + i * 2.1; o.fillRect(sx + Math.cos(a) * 7, yy + Math.sin(a) * 7, 2, 2); } }
+        o.restore();
+      }
       else { o.save(); o.translate(sx, sy - z); o.rotate(p.spin); o.strokeStyle = '#7a5a34'; o.lineWidth = 2; o.beginPath(); o.moveTo(-7, 0); o.lineTo(7, 0); o.stroke(); o.fillStyle = '#d0d0d8'; o.fillRect(5, -3, 4, 6); o.restore(); }
     }
     // deeltjes (x/y van het spel = grondpositie bij ontstaan, verschuiving = hoogte)
@@ -159,6 +171,8 @@ export class Renderer {
       if (p.kind === 'blood') { o.fillStyle = '#b01818'; o.fillRect(x, y, 2, 2); }
       else if (p.kind === 'chip') { o.fillStyle = '#b08050'; o.fillRect(x, y, 2, 2); }
       else if (p.kind === 'smoke') { const r = 5 + (1.6 - p.life) * 8; o.fillStyle = `rgba(110,110,110,${Math.min(0.5, p.life * 0.4)})`; o.beginPath(); o.arc(x, y - 30, r, 0, 7); o.fill(); }
+      else if (p.kind === 'flame') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.5 ? 'rgba(255,230,140,0.9)' : p.life > 0.25 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.5)'; o.beginPath(); o.arc(x, y + 6, 3 + p.life * 6, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
+      else if (p.kind === 'ring') { const k = 1 - p.life / p.max, r = 6 + k * p.r * 1.6; o.globalAlpha = Math.max(0, 1 - k); o.strokeStyle = p.color; o.lineWidth = 3 * (1 - k) + 1; o.beginPath(); o.ellipse(sx, sy, r, r / 2, 0, 0, 7); o.stroke(); o.globalAlpha = 1; }
       else if (p.kind === 'fire') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.8 ? 'rgba(255,230,120,0.9)' : p.life > 0.4 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.6)'; o.beginPath(); o.arc(x, y - 30, 4, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
     }
     // klikmarkeringen
@@ -178,7 +192,7 @@ export class Renderer {
     for (const e of g.selection) {
       if (!e.alive || (e.isUnit && e.hidden) || e.kind === 'goldmine') continue;
       let sx, sy, w;
-      if (e.isUnit) { [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE); sy -= e.kind === 'gorbak' ? 60 : e.stats.speed > 3 || e.kind === 'hero' ? 54 : 44; w = 30; }
+      if (e.isUnit) { [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE); sy -= e.kind === 'gorbak' ? 60 : e.stats.speed > 3 || ['hero', 'koen', 'camel'].includes(e.kind) ? 54 : 44; w = 30; }
       else { [sx, sy] = this.toScreen(e.tx + e.size / 2, e.ty + e.size / 2); sy -= 60 + e.size * 18; w = 60; }
       this.hpBar(o, sx, sy, w, e.hp / e.maxHp, e.team);
     }
@@ -234,6 +248,13 @@ export class Renderer {
     else if (moving) f = 1 + (Math.floor(u.walk * 6) % 2);
     const img = art[u.dir][f], [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE);
     const sc = u.kind === 'gorbak' ? 1.35 : 1;
+    const bf = u.buffed;
+    if (bf) {
+      o.save(); o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.45 + 0.2 * Math.sin(this.g.time * 8);
+      const gr = o.createRadialGradient(sx, sy, 0, sx, sy, 22); gr.addColorStop(0, bf.color); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      o.fillStyle = gr; o.beginPath(); o.ellipse(sx, sy, 22, 11, 0, 0, 7); o.fill(); o.restore();
+    }
+    if (u.stats.hero && u.team === 'human') { o.strokeStyle = 'rgba(255,215,90,0.55)'; o.lineWidth = 1.2; o.beginPath(); o.ellipse(sx, sy, 15, 7, 0, 0, 7); o.stroke(); }
     o.drawImage(img, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
   }
 

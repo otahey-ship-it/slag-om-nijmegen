@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -17,7 +17,12 @@ export class Unit {
     this.carry = null; this.hidden = false; this.alive = true; this.isUnit = true;
     this.walk = 0; this.atkAnim = 0; this.scan = Math.random() * 0.5; this.repath = 0;
     this.guard = null; this.timer = 0; this.chopping = false;
+    this.abilityCd = 0; this.buff = null; this.noFood = false;
   }
+  get ability() { return this.stats.ability ? ABILITIES[this.stats.ability] : null; }
+  get buffed() { return this.buff && this.buff.until > this.game.time ? this.buff : null; }
+  get speedMul() { const b = this.buffed; return b ? b.speed : 1; }
+  get dmgMul() { const b = this.buffed; return b ? b.dmg : 1; }
   get tx() { return Math.floor(this.x / TILE); }
   get ty() { return Math.floor(this.y / TILE); }
   get rect() { return [this.tx, this.ty, 1, 1]; }
@@ -58,6 +63,7 @@ export class Game {
     this.state = 'play'; this.selection = []; this.groups = {};
     this.stats = { trained: 0, lost: 0, killed: 0, gold: 0, wood: 0, built: 0 };
     this.sfx = () => {};
+    this.heroId = 'bommel'; this.friends = []; this.friendT = FRIENDS.first; this.revealUntil = 0; this.goldAcc = 0;
     this.setup();
     this.ai = new OrcAI(this);
     this.updateFog(true);
@@ -98,6 +104,133 @@ export class Game {
     for (const u of this.units) u.guard = [u.x, u.y];
   }
 
+  // ---------- helden ----------
+  // Vervangt heer Bommel door de gekozen held en zet de bonus klaar.
+  chooseHero(id) {
+    const h = HEROES.find(x => x.id === id) || HEROES[0];
+    this.heroId = h.id; this.heroInfo = h;
+    if (h.unit !== 'hero') {
+      const old = this.hero; old.alive = false;
+      this.units = this.units.filter(u => u !== old);
+      this.hero = this.addUnit(h.unit, 'human', old.tx, old.ty);
+      this.hero.guard = [this.hero.x, this.hero.y];
+    }
+    if (h.id === 'bommel') this.players.human.gold += HERO_BONUS.bommelGold;
+    if (h.id === 'arend') this.explore(CITY.x0 + 8, CITY.y0 + 6, CITY.x1 - 6, CITY.y1 - 4, 0.45);
+    this.friends = HEROES.filter(x => x.id !== h.id).map(x => x.id);
+    this.friendT = FRIENDS.first;
+  }
+
+  explore(x0, y0, x1, y1, chance = 1) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMap(x, y) && Math.random() < chance) this.explored[idx(x, y)] = 1;
+    this.exploredDirty = true;
+  }
+
+  get woodTime() { return GATHER.woodTime * (this.heroId === 'knekkenbreut' ? HERO_BONUS.woodTime : 1); }
+  get towerMul() { return this.heroId === 'professor' ? HERO_BONUS.towerDmg : 1; }
+  unitCost(kind, team = 'human') {
+    const c = UNITS[kind].cost;
+    if (team === 'human' && kind === 'knight' && this.heroId === 'koen') return { gold: Math.round(c.gold * HERO_BONUS.knightDiscount), wood: Math.round(c.wood * HERO_BONUS.knightDiscount) };
+    return c;
+  }
+
+  // Een vriend komt te hulp. Ze komen van verschillende kanten de kaart op.
+  friendArrives(id) {
+    const SPOTS = {
+      bommel: { at: [93, 70], text: 'Heer Bommel de Beuker rijdt met getrokken beukhamer uit Wyler binnen!', unit: 'hero' },
+      knekkenbreut: { at: [90, 50], text: 'Heer Knekkenbreut komt uit de Ooijpolder, op zijn gevechtsschoenen!', unit: 'knekkenbreut' },
+      arend: { at: [64, 60], text: 'De Arend glipt ongezien uit Nijmegen en meldt zich.', unit: 'arend' },
+      koen: { at: [94, 80], text: 'Koen uit Aalten arriveert met zijn ridders te paard. "Volg mij, mannen!"', unit: 'koen', escort: ['knight', 'knight', 'knight'] },
+      professor: { at: [46, 76], text: 'De professor verschijnt in een wolk rook. "Ik was precies op tijd, zoals berekend."', unit: 'professor' },
+      wilbo: { at: [80, 94], text: 'Wilbo is terug uit Dubai, met kamelenruiters! "Hallo schatten!"', unit: 'wilbo', escort: ['camel', 'camel', 'camel'] },
+    };
+    const f = SPOTS[id]; if (!f) return;
+    const [x, y] = f.at;
+    const team = [this.addUnit(f.unit, 'human', x, y)];
+    for (const k of f.escort || []) { const u = this.addUnit(k, 'human', x, y); u.noFood = true; team.push(u); }
+    if (id === 'bommel') this.hero2 = team[0];
+    this.commandMove(team, 78, 74);
+    for (const u of team) { this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: 26, life: 0.8, max: 0.8, color: '#ffe080' }); }
+    this.explore(x - 3, y - 3, x + 3, y + 3);
+    this.msg(f.text, '#ffe080');
+    this.pings.push({ x, y, t: this.time, color: '#ffe080' });
+    this.sfx('friend');
+  }
+
+  // ---------- vaardigheden ----------
+  useAbility(u, tx, ty) {
+    const a = u.ability; if (!a || !u.alive) return false;
+    if (u.abilityCd > 0) { if (u.team === 'human') this.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); return false; }
+    if (a.target) {
+      if (tx == null) return false;
+      this.leaveTask(u);
+      u.order = { type: 'cast', tx, ty }; u.path = null; u.guard = null;
+      return true;
+    }
+    this.castAbility(u);
+    return true;
+  }
+
+  castAbility(u, tx, ty) {
+    const id = u.stats.ability, a = ABILITIES[id];
+    u.abilityCd = a.cd; u.atkAnim = 0.3;
+    const quote = { beukslag: 'BEUK!', schoenen: 'Tijd om mijn gevechtsschoenen aan te doen!', verkenning: 'Ik weet precies waar ze zitten.', volgmij: 'Volg mij! Currahee!', vuurbal: 'Ignis... eh, vuurbal!', kamelen: 'Schatjes, kom maar hierheen!' }[id];
+    if (u.team === 'human') this.msg(`${u.name}: ${quote}`, '#ffe8a0');
+    if (id === 'beukslag') {
+      for (const e of this.units) if (e.alive && !e.hidden && e.team === 'orc' && Math.hypot(e.x - u.x, e.y - u.y) <= a.radius * TILE) this.damage(u, e, a.dmg);
+      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: a.radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#fff0c0' });
+      for (let i = 0; i < 14; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'chip', x: u.x + Math.cos(an) * 10, y: u.y + Math.sin(an) * 6, vx: Math.cos(an) * 50, vy: -30 - Math.random() * 40, life: 0.6 }); }
+      this.sfx('collapse');
+    } else if (id === 'schoenen') {
+      u.buff = { until: this.time + a.dur, speed: a.speed, dmg: a.dmgMul, color: '#90d0ff' };
+      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: 20, life: 0.6, max: 0.6, color: '#90d0ff' });
+      this.sfx('spell');
+    } else if (id === 'verkenning') {
+      this.explore(CITY.x0, CITY.y0, CITY.x1, CITY.y1);
+      this.revealUntil = this.time + a.dur;
+      this.updateFog();
+      this.sfx('spell');
+    } else if (id === 'volgmij') {
+      for (const v of this.units) if (v.alive && v.team === u.team && !v.stats.worker && Math.hypot(v.x - u.x, v.y - u.y) <= a.radius * TILE) {
+        v.buff = { until: this.time + a.dur, speed: a.speed, dmg: a.dmgMul, color: '#a0ff90' };
+      }
+      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: a.radius * TILE * 1.4, life: 0.7, max: 0.7, color: '#a0ff90' });
+      this.sfx('ready');
+    } else if (id === 'vuurbal') {
+      const x = tx * TILE + 8, y = ty * TILE + 8;
+      this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: { x, y, alive: true, point: true }, tx: x, ty: y, dmg: a.dmg, type: 'fireball', aoe: a.radius, src: u, speed: 150, spin: 0 });
+      this.sfx('spell');
+    } else if (id === 'kamelen') {
+      for (let i = 0; i < a.count; i++) {
+        const c = this.addUnit('camel', u.team, u.tx + (i - 1), u.ty + 1); c.noFood = true; c.guard = [c.x, c.y];
+        this.particles.push({ kind: 'ring', x: c.x, y: c.y, r: 18, life: 0.6, max: 0.6, color: '#ff9ac8' });
+      }
+      this.sfx('friend');
+    }
+  }
+
+  areaDamage(src, x, y, radius, dmg) {
+    for (const e of this.units) if (e.alive && !e.hidden && e.team === 'orc' && Math.hypot(e.x - x, e.y - y) <= radius * TILE) this.damage(src, e, dmg);
+    for (const b of this.buildings) if (b.alive && b.team === 'orc' && distToRect(x / TILE, y / TILE, b.tx, b.ty, b.size, b.size) <= radius) this.damage(src, b, dmg * 0.6);
+    this.particles.push({ kind: 'ring', x, y, r: radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#ffa040' });
+    for (let i = 0; i < 18; i++) this.particles.push({ kind: 'flame', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 40, life: 0.6 + Math.random() * 0.5 });
+    this.sfx('collapse');
+  }
+
+  doCast(u, o, dt) {
+    const range = u.ability.range;
+    const d = Math.hypot(u.x / TILE - (o.tx + 0.5), u.y / TILE - (o.ty + 0.5));
+    if (d <= range) {
+      u.path = null; u.dir = o.tx * TILE + 8 > u.x ? 'right' : 'left';
+      this.castAbility(u, o.tx, o.ty); u.order = null; u.guard = [u.x, u.y];
+      return;
+    }
+    if (!u.path || u.repath <= 0) {
+      if (!this.setPath(u, inRangeOf(o.tx, o.ty, 1, 1, range - 0.5), o.tx, o.ty)) { u.order = null; return; }
+    }
+    if (this.moveAlong(u, dt) && u.path && u.path.length === 0) u.path = null;
+  }
+
   addUnit(kind, team, tx, ty) {
     let p = this.map.passable(tx, ty) ? [tx, ty] : nearestFree(this.map, tx, ty);
     if (!p) p = [tx, ty];
@@ -130,7 +263,7 @@ export class Game {
   foodCap(team) { let f = 0; for (const b of this.buildings) if (b.team === team && b.built && b.stats.food) f += b.stats.food; return Math.min(f, 99); }
   foodUsed(team) {
     let f = 0;
-    for (const u of this.units) if (u.alive && u.team === team) f += u.stats.food || 0;
+    for (const u of this.units) if (u.alive && u.team === team && !u.noFood) f += u.stats.food || 0;
     for (const b of this.buildings) if (b.team === team) f += b.queue.length;
     return f;
   }
@@ -205,9 +338,10 @@ export class Game {
     const s = UNITS[kind];
     if (b.queue.length >= 5) return false;
     if (s.req && !this.hasBuilding(b.team, s.req)) { if (b.team === 'human') this.msg(`Eerst een ${BUILDINGS[s.req].name.toLowerCase()} bouwen.`, '#ff9070'); return false; }
-    if (!this.canAfford(b.team, s.cost)) { if (b.team === 'human') this.msg('Niet genoeg grondstoffen.', '#ff9070'); return false; }
+    const cost = this.unitCost(kind, b.team);
+    if (!this.canAfford(b.team, cost)) { if (b.team === 'human') this.msg('Niet genoeg grondstoffen.', '#ff9070'); return false; }
     if (this.foodUsed(b.team) + s.food > this.foodCap(b.team)) { if (b.team === 'human') this.msg('Niet genoeg voedsel. Bouw een boerderij.', '#ff9070'); return false; }
-    this.pay(b.team, s.cost);
+    this.pay(b.team, cost);
     b.queue.push(kind);
     return true;
   }
@@ -215,7 +349,7 @@ export class Game {
   cancelTrain(b) {
     if (!b.queue.length) return;
     const k = b.queue.pop();
-    this.pay(b.team, UNITS[k].cost, -1);
+    this.pay(b.team, this.unitCost(k, b.team), -1);
     if (!b.queue.length) b.trainT = 0;
   }
 
@@ -229,6 +363,14 @@ export class Game {
   update(dt) {
     if (this.state !== 'play') return;
     this.time += dt;
+    if (this.heroId === 'wilbo') {
+      this.goldAcc += dt * HERO_BONUS.wilboGold;
+      if (this.goldAcc >= 1) { const g = Math.floor(this.goldAcc); this.goldAcc -= g; this.players.human.gold += g; this.stats.gold += g; }
+    }
+    if (this.friends.length) {
+      this.friendT -= dt;
+      if (this.friendT <= 0) { this.friendT = FRIENDS.every; this.friendArrives(this.friends.shift()); }
+    }
     for (const u of this.units) if (u.alive) this.updateUnit(u, dt);
     this.separate();
     for (const b of this.buildings) if (b.alive) this.updateBuilding(b, dt);
@@ -262,7 +404,7 @@ export class Game {
     if (!this.map.passable(nx, ny)) { u.path = null; return false; }
     const px = nx * TILE + 8, py = ny * TILE + 8;
     const dx = px - u.x, dy = py - u.y, d = Math.hypot(dx, dy);
-    const step = u.stats.speed * TILE * dt;
+    const step = u.stats.speed * u.speedMul * TILE * dt;
     if (Math.abs(dx) > 0.5) u.dir = dx > 0 ? 'right' : 'left';
     u.walk += dt;
     if (d <= step) { u.x = px; u.y = py; u.path.shift(); return u.path.length === 0; }
@@ -272,6 +414,7 @@ export class Game {
 
   updateUnit(u, dt) {
     u.cd -= dt; u.atkAnim -= dt; u.repath -= dt; u.scan -= dt;
+    if (u.abilityCd > 0) u.abilityCd -= dt;
     if (u.hidden && (!u.order || (u.order.stage !== 'inmine' && u.order.type !== 'constructing'))) u.hidden = false;
     const o = u.order;
     if (!o) return this.idle(u, dt);
@@ -295,6 +438,7 @@ export class Game {
       case 'gather': this.doGather(u, o, dt); break;
       case 'build': this.doBuild(u, o, dt); break;
       case 'constructing': break;
+      case 'cast': this.doCast(u, o, dt); break;
     }
   }
 
@@ -338,8 +482,9 @@ export class Game {
       if (Math.abs(t.x - u.x) > 1) u.dir = t.x > u.x ? 'right' : 'left';
       if (u.cd <= 0) {
         u.cd = u.stats.cd; u.atkAnim = 0.2;
-        if (u.stats.ranged) this.shoot(u, t, u.stats.dmg, u.stats.ranged);
-        else { this.damage(u, t, u.stats.dmg); this.sfx('hit'); }
+        const dmg = u.stats.dmg * u.dmgMul;
+        if (u.stats.ranged) this.shoot(u, t, dmg, u.stats.ranged);
+        else { this.damage(u, t, dmg); this.sfx('hit'); }
       }
       return;
     }
@@ -351,8 +496,8 @@ export class Game {
   }
 
   shoot(u, t, dmg, type) {
-    this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: t, tx: t.x, ty: t.y, dmg, type, src: u, speed: type === 'arrow' ? 180 : 140, spin: 0 });
-    this.sfx(type === 'arrow' ? 'arrow' : 'throw');
+    this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: t, tx: t.x, ty: t.y, dmg, type, src: u, speed: type === 'arrow' ? 180 : type === 'magic' ? 160 : 140, spin: 0 });
+    this.sfx(type === 'arrow' ? 'arrow' : type === 'magic' ? 'zap' : 'throw');
   }
 
   damage(src, t, base) {
@@ -385,7 +530,7 @@ export class Game {
       this.sfx('die');
       if (t.team === 'human') this.stats.lost++; else this.stats.killed++;
       if (t === this.gorbak) this.msg('Gorbak Schedelbreker is verslagen!', '#ffe080');
-      if (t === this.hero) this.msg('Heer Bommel is gevallen...', '#ff7060');
+      if (t.stats.hero && t.team === 'human') this.msg(`${t.name} is gevallen...`, '#ff7060');
     } else this.destroyBuilding(t, true, src);
   }
 
@@ -446,7 +591,7 @@ export class Game {
         }
         if (!u.path) { if (!this.setPath(u, adjRect(tx, ty, 1, 1), tx, ty)) { u.order = null; return; } }
         if (this.moveAlong(u, dt)) {
-          if (adjRect(tx, ty, 1, 1)(u.tx, u.ty)) { o.stage = 'chop'; u.timer = GATHER.woodTime; u.path = null; u.dir = tx * TILE + 8 > u.x ? 'right' : 'left'; }
+          if (adjRect(tx, ty, 1, 1)(u.tx, u.ty)) { o.stage = 'chop'; u.timer = this.woodTime; u.path = null; u.dir = tx * TILE + 8 > u.x ? 'right' : 'left'; }
           else { // onbereikbaar: ander bomen proberen
             const t = this.nearestTree(u.tx, u.ty, 6); if (!t) { u.order = null; return; }
             o.tree = t; u.path = null;
@@ -588,7 +733,7 @@ export class Game {
         }
         if (best) {
           b.cd = atk.cd;
-          this.projectiles.push({ x: b.x, y: b.y, ox: b.x, oy: b.y, target: best, tx: best.x, ty: best.y, dmg: atk.dmg, type: atk.ranged, src: b, speed: 170, spin: 0 });
+          this.projectiles.push({ x: b.x, y: b.y, ox: b.x, oy: b.y, target: best, tx: best.x, ty: best.y, dmg: atk.dmg * (b.team === 'human' ? this.towerMul : 1), type: atk.ranged, src: b, speed: 170, spin: 0 });
           this.sfx('arrow');
         } else b.cd = 0.3;
       }
@@ -603,13 +748,15 @@ export class Game {
   // ---------- projectielen & deeltjes ----------
   updateProjectiles(dt) {
     for (const p of this.projectiles) {
-      if (p.target.alive) { p.tx = p.target.x; p.ty = p.target.y; }
+      if (p.target.alive && !p.target.point) { p.tx = p.target.x; p.ty = p.target.y; }
+      if (p.type === 'fireball' && Math.random() < 0.6) this.particles.push({ kind: 'flame', x: p.x, y: p.y, vx: (Math.random() - 0.5) * 10, vy: -10, life: 0.35 });
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
       p.spin += dt * 20;
       p.ang = Math.atan2(dy, dx);
       if (d <= step) {
         p.done = true;
-        if (p.target.alive) this.damage(p.src, p.target, p.dmg);
+        if (p.aoe) this.areaDamage(p.src, p.tx, p.ty, p.aoe, p.dmg);
+        else if (p.target.alive) this.damage(p.src, p.target, p.dmg);
       } else { p.x += dx / d * step; p.y += dy / d * step; }
     }
     this.projectiles = this.projectiles.filter(p => !p.done);
@@ -617,7 +764,7 @@ export class Game {
 
   updateParticles(dt) {
     for (const p of this.particles) {
-      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.life -= dt; p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
       if (p.kind === 'blood' || p.kind === 'chip') p.vy += 160 * dt;
     }
     this.particles = this.particles.filter(p => p.life > 0);
@@ -666,6 +813,7 @@ export class Game {
     };
     for (const u of this.units) if (u.alive && u.team === 'human') mark(u.tx, u.ty, u.stats.sight + 1);
     for (const b of this.buildings) if (b.alive && b.team === 'human') mark(Math.floor(b.x / TILE), Math.floor(b.y / TILE), b.stats.sight + Math.ceil(b.size / 2));
+    if (this.time < this.revealUntil) for (let y = CITY.y0; y <= CITY.y1; y++) for (let x = CITY.x0; x <= CITY.x1; x++) V[y * MAPN + x] = 1;
     if (first) this.exploredDirty = true;
   }
 

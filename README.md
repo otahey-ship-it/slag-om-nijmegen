@@ -1,10 +1,25 @@
 # De Slag om Nijmegen
 
-Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaar is 1247 en de orks van Gorbak Schedelbreker hebben Nijmegen ingenomen. Jij speelt heer Bommel de Beuker: bouw vanuit Wyler een leger op en verwoest de ork-burcht op het Valkhof.
+Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaar is 1247 en de orks van Gorbak Schedelbreker hebben Nijmegen ingenomen. Bouw vanuit Wyler een leger op en verwoest de ork-burcht op het Valkhof.
 
 **Spelen:** https://otahey-ship-it.github.io/slag-om-nijmegen/
 
 Het spel begint met een filmische intro: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, en daarna zijn vrienden die hem te hulp komen: heer Knekkenbreut uit de Ooijpolder, de Arend (spion in Nijmegen), Koen, de koene ridder uit Aalten, de professor uit Beuningen en Wilbo vanuit Dubai. Na het afscheid van de jonkvrouw, de kleine Loek en Kees de poes staan ze bij zonsopgang samen op het plein van Wyler. Overslaan kan met **Esc**.
+
+## Kies je held
+
+Na de intro kies je met wie je speelt. Elke held heeft een eigen vaardigheid (knop **Q**) en een voordeel voor het hele spel. De andere vrienden komen je tijdens het gevecht een voor een te hulp, en die kun je daarna ook zelf besturen.
+
+| Held | Vaardigheid | Voordeel |
+| --- | --- | --- |
+| Heer Bommel de Beuker | Beukslag: raakt alle vijanden om hem heen | +500 goud bij de start |
+| Heer Knekkenbreut | Gevechtsschoenen: tijdelijk sneller en sterker | Boeren hakken 30% sneller hout |
+| De Arend | Verkenning: onthult de stad Nijmegen | De stad is bij de start deels verkend |
+| Koen uit Aalten | Volg mij!: troepen om hem heen worden sneller en sterker | Ridders te paard 25% goedkoper |
+| De professor | Vuurbal: op een plek naar keuze | Wachttorens doen 50% meer schade |
+| Wilbo | Kamelenruiters: drie ruiters uit Dubai | Elke seconde 1 goud uit het buitenland |
+
+Koen neemt drie ridders te paard mee als hij te hulp komt, Wilbo drie kamelenruiters.
 
 ## Besturing
 
@@ -14,6 +29,7 @@ Het spel begint met een filmische intro: Nijmegen in vlammen, Gorbak op het Valk
 | Bevelen | Rechtsklik: lopen, aanvallen, of (met een boer) goud of hout oogsten |
 | Bouwen | Selecteer een boer, druk op **B**, kies een gebouw en klik op de kaart |
 | Aanvallen naar een plek | **A** en dan een klik op de kaart |
+| Vaardigheid | **Q** (met meer helden geselecteerd ook **E**, **R**, **T**) |
 | Groepen | **Ctrl+1..9** opslaan, **1..9** kiezen (twee keer drukken: camera erheen) |
 | Camera | Pijltjestoetsen, muis aan de rand, of klik op de minimap |
 | Overig | **F1** help, **P** pauze, **N** geluid aan/uit, **Esc** annuleren |
@@ -32,7 +48,7 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 
 | Bestand | Inhoud |
 | --- | --- |
-| `js/main.js` | Opstarten, game loop, titel- en eindscherm |
+| `js/main.js` | Opstarten, game loop, titel-, keuze- en eindscherm |
 | `js/intro.js` | De intro: vijf geanimeerde scènes met verteltekst |
 | `js/game.js` | Units, gebouwen, gevecht, grondstoffen, fog of war |
 | `js/ai.js` | De ork-AI met aanvalsgolven |
@@ -41,7 +57,7 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 | `js/art.js` | Isometrische art: grond, bomen, gebouwen, units, iconen |
 | `js/render.js` | Isometrische weergave van de wereld |
 | `js/ui.js` | Bovenbalk, onderpaneel, minimap, knoppen en invoer |
-| `js/cinema.js` | Filmische weergave van de intro en het titelscherm |
+| `js/cinema.js` | Filmische weergave van de intro, het titelscherm en het keuzescherm |
 
 ## Lokaal draaien
 

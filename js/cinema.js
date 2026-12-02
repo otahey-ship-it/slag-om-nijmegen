@@ -1,6 +1,7 @@
 // Filmische weergave van de pixel-art intro: licht, gloed, deeltjes, breedbeeld en dialogen met portretten.
 import { SW, SH, FONT, FONT_TITLE } from './layout.js';
 import { FIRES } from './intro.js';
+import { HEROES, UNITS, ABILITIES } from './config.js';
 
 const Z = SW / 480, BAR = 64;
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -58,7 +59,10 @@ const PORTRAITS = {
   'De professor': i => [i.professor, [12, 0, 36, 44]],
   'Wilbo': i => [i.wilbo, [16, 4, 40, 40]],
 };
-const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060',
+// Pixelportretten uit de intro, voor het keuzescherm en het infopaneel in het spel
+const KIND_NAME = { hero: 'Heer Bommel', knekkenbreut: 'Heer Knekkenbreut', arend: 'De Arend', koen: 'Koen uit Aalten', professor: 'De professor', wilbo: 'Wilbo' };
+export function heroPortrait(intro, kind) { const f = PORTRAITS[KIND_NAME[kind]]; return f ? f(intro) : null; }
+export const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060',
   'Heer Knekkenbreut': '#b8e8a0', 'De Arend': '#c8d0f0', 'Koen uit Aalten': '#90e0a0', 'De professor': '#c8b0ff', 'Wilbo': '#ff9ac8' };
 
 function glowAt(o, x, y, r, rgb, a) {
@@ -188,4 +192,64 @@ export function drawTitle(o, intro, t, blink) {
   if (blink) { o.font = `700 34px ${FONT_TITLE}`; o.fillStyle = '#ffffff'; o.fillText('Klik om te beginnen', SW / 2, 640); }
   o.font = `500 20px ${FONT}`; o.fillStyle = 'rgba(230,210,170,0.8)'; o.fillText('Een real-time strategy game · gebouwd met Claude', SW / 2, SH - BAR / 2);
   o.restore();
+}
+
+// ---------- Kies je held ----------
+const CARD = { w: 218, h: 560, gap: 12, y: 200 };
+export function heroCards() {
+  const x0 = (SW - (HEROES.length * CARD.w + (HEROES.length - 1) * CARD.gap)) / 2;
+  return HEROES.map((h, i) => ({ h, x: x0 + i * (CARD.w + CARD.gap), y: CARD.y, w: CARD.w, h2: CARD.h }));
+}
+
+export function drawSelect(o, intro, t, mx, my) {
+  cinematic(o, intro, t, 'dawn');
+  o.fillStyle = 'rgba(8,6,12,0.62)'; o.fillRect(0, 0, SW, SH);
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle';
+  o.font = `700 60px ${FONT_TITLE}`; o.shadowColor = 'rgba(255,140,50,0.8)'; o.shadowBlur = 28; o.fillStyle = '#ffe2a0'; o.fillText('Kies je held', SW / 2, 108);
+  o.shadowBlur = 8; o.shadowColor = 'rgba(0,0,0,0.9)';
+  o.font = `italic 500 25px ${FONT}`; o.fillStyle = '#f4ead4'; o.fillText('Met wie trek je ten strijde? De anderen komen je tijdens het gevecht te hulp.', SW / 2, 160);
+  o.restore();
+  let hover = null;
+  for (const c of heroCards()) {
+    const { h, x, y, w } = c, H = c.h2, on = mx >= x && mx < x + w && my >= y && my < y + H;
+    if (on) hover = h.id;
+    const u = UNITS[h.unit], a = ABILITIES[u.ability], col = NAME_COLOR[u.name] || (h.id === 'bommel' ? '#f0cc6a' : '#f0cc6a');
+    const lift = on ? -8 : 0;
+    o.save(); o.translate(0, lift);
+    o.fillStyle = on ? 'rgba(40,30,52,0.94)' : 'rgba(18,14,24,0.88)'; o.beginPath(); o.roundRect(x, y, w, H, 16); o.fill();
+    const gg = o.createLinearGradient(0, y, 0, y + H); gg.addColorStop(0, 'rgba(255,255,255,0.10)'); gg.addColorStop(0.4, 'rgba(255,255,255,0)'); o.fillStyle = gg; o.fill();
+    if (on) { o.shadowColor = 'rgba(255,200,100,0.9)'; o.shadowBlur = 24; }
+    o.strokeStyle = on ? '#ffe08a' : 'rgba(208,168,80,0.75)'; o.lineWidth = on ? 3 : 2; o.beginPath(); o.roundRect(x, y, w, H, 16); o.stroke(); o.shadowBlur = 0;
+    // portret
+    const pf = PORTRAITS[u.name] || (h.id === 'bommel' ? PORTRAITS['Heer Bommel'] : null), cx = x + w / 2, cy = y + 96;
+    if (pf) {
+      const [img, [sx, sy, sw, sh]] = pf(intro), sc = 138 / Math.max(sw, sh);
+      o.save(); o.beginPath(); o.arc(cx, cy, 72, 0, 7); o.clip();
+      const bg = o.createRadialGradient(cx, cy - 20, 10, cx, cy, 80); bg.addColorStop(0, '#5a4a7a'); bg.addColorStop(1, '#151020'); o.fillStyle = bg; o.fillRect(cx - 80, cy - 80, 160, 160);
+      o.imageSmoothingEnabled = false; o.drawImage(img, sx, sy, sw, sh, cx - sw * sc / 2, cy - sh * sc / 2 + 2, sw * sc, sh * sc); o.restore();
+      o.strokeStyle = on ? '#ffe08a' : '#e8c46e'; o.lineWidth = 4; o.beginPath(); o.arc(cx, cy, 72, 0, 7); o.stroke();
+    }
+    o.textAlign = 'center'; o.textBaseline = 'middle';
+    let ty = y + 196;
+    o.font = `700 23px ${FONT_TITLE}`; o.fillStyle = col;
+    for (const ln of wrapLines(o, h.name, w - 24)) { o.fillText(ln, cx, ty); ty += 28; }
+    o.font = `italic 500 19px ${FONT}`; o.fillStyle = '#c8b898'; o.fillText('uit ' + h.from, cx, ty); ty += 26;
+    o.fillStyle = 'rgba(208,168,80,0.6)'; o.fillRect(x + 24, ty, w - 48, 1.5); ty += 22;
+    o.font = `700 15px ${FONT_TITLE}`; o.fillStyle = '#bca880'; o.fillText('VAARDIGHEID', cx, ty); ty += 24;
+    o.font = `700 21px ${FONT}`; o.fillStyle = '#ffe080'; o.fillText(a.name, cx, ty); ty += 26;
+    o.font = `500 18px ${FONT}`; o.fillStyle = '#f0e6d0';
+    for (const ln of wrapLines(o, a.text, w - 28)) { o.fillText(ln, cx, ty); ty += 22; }
+    ty += 12;
+    o.font = `700 15px ${FONT_TITLE}`; o.fillStyle = '#bca880'; o.fillText('VOORDEEL', cx, ty); ty += 24;
+    o.font = `500 18px ${FONT}`; o.fillStyle = '#a8e890';
+    for (const ln of wrapLines(o, h.bonus, w - 28)) { o.fillText(ln, cx, ty); ty += 22; }
+    o.font = `500 15px ${FONT}`; o.fillStyle = '#a89878';
+    o.fillText(`Leven ${u.hp} · Aanval ${u.dmg}${u.ranged ? ' · afstand' : ''}`, cx, y + H - 28);
+    o.restore();
+  }
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle';
+  o.font = `500 20px ${FONT}`; o.fillStyle = 'rgba(230,210,170,0.85)'; o.shadowColor = 'rgba(0,0,0,0.9)'; o.shadowBlur = 6;
+  o.fillText('Klik op een held, of druk op 1 t/m 6', SW / 2, SH - 52);
+  o.restore();
+  return hover;
 }

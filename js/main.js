@@ -4,10 +4,11 @@ import { buildAll } from './sprites.js';
 import { buildArt } from './art.js';
 import { Game } from './game.js';
 import { Renderer } from './render.js';
-import { UI } from './ui.js';
+import { UI, setPortraits } from './ui.js';
 import { Sound } from './audio.js';
 import { Intro } from './intro.js';
-import { drawIntro, drawTitle } from './cinema.js';
+import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait } from './cinema.js';
+import { HEROES } from './config.js';
 
 const screen = document.getElementById('screen');
 const ctx = screen.getContext('2d');
@@ -24,7 +25,8 @@ window.addEventListener('resize', resize);
 resize();
 
 const sound = new Sound();
-let game, rend, ui, intro, mode = 'loading', endT = 0, last = 0;
+let game, rend, ui, intro, mode = 'loading', endT = 0, last = 0, selT = 0;
+const mouse = { x: 0, y: 0 };
 
 function newGame() {
   game = new Game();
@@ -41,11 +43,20 @@ function beginIntro() {
   mode = 'intro'; window.__intro = intro;
 }
 
-function start() {
-  sound.init(); sound.setMood('battle');
+function chooseHero() {
+  sound.init(); sound.setMood('intro');
+  mode = 'select'; selT = performance.now();
+}
+
+function start(heroId) {
+  sound.init(); sound.setMood('battle'); sound.play('friend');
+  game.chooseHero(heroId);
   mode = 'play';
   rend.centerOn(78, 75);
-  game.msg('Heer Bommel, de orks houden Nijmegen bezet.', '#f0d890');
+  game.selection = [game.hero];
+  const h = game.heroInfo;
+  game.msg(`${h.name}, de orks houden Nijmegen bezet.`, '#f0d890');
+  game.msg('Je vrienden komen je een voor een te hulp. Gebruik Q voor de vaardigheid van een held.', '#f0d890');
   game.msg('Bouw een leger op en verwoest hun burcht op het Valkhof.', '#f0d890');
   game.msg('Druk op F1 voor de besturing.', '#a8d890');
 }
@@ -60,16 +71,23 @@ screen.addEventListener('mousedown', e => {
   e.preventDefault();
   const [x, y] = pos(e);
   if (mode === 'title') { beginIntro(); return; }
+  if (mode === 'select') {
+    if (performance.now() - selT < 400) return;
+    const c = heroCards().find(c => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h2);
+    if (c) start(c.h.id);
+    return;
+  }
   if (mode === 'intro') { intro.next(); return; }
-  if (mode === 'end') { if (performance.now() - endT > 1500) { newGame(); rend.warmup(); start(); } return; }
+  if (mode === 'end') { if (performance.now() - endT > 1500) { newGame(); rend.warmup(); chooseHero(); } return; }
   if (mode === 'play') ui.onMouseDown(x, y, e.button, e.shiftKey);
 });
-window.addEventListener('mousemove', e => { if (ui) { const [x, y] = pos(e); ui.onMouseMove(x, y); } });
+window.addEventListener('mousemove', e => { const [x, y] = pos(e); mouse.x = x; mouse.y = y; if (ui && mode === 'play') ui.onMouseMove(x, y); });
 window.addEventListener('mouseup', e => { if (mode === 'play') { const [x, y] = pos(e); ui.onMouseUp(x, y, e.button, e.detail >= 2); } });
 screen.addEventListener('mouseleave', () => { if (ui) ui.mouse.inside = false; });
 window.addEventListener('keydown', e => {
   if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { beginIntro(); return; }
   if (mode === 'intro') { if (e.key === 'Escape') intro.skip(); else if (e.key === 'Enter' || e.key === ' ') intro.next(); e.preventDefault(); return; }
+  if (mode === 'select') { const n = parseInt(e.key, 10); if (n >= 1 && n <= HEROES.length) start(HEROES[n - 1].id); return; }
   if (mode === 'play') ui.onKey(e, true);
 });
 window.addEventListener('keyup', e => { if (mode === 'play') ui.onKey(e, false); });
@@ -96,8 +114,10 @@ function loop(t) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.imageSmoothingEnabled = true;
   if (mode === 'title') { drawTitle(ctx, intro, t / 1000, Math.floor(t / 600) % 2 === 0); rend.work(5); }
-  else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) { rend.warmup(); start(); } }
+  else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) { rend.warmup(); chooseHero(); } }
+  else if (mode === 'select') { const hv = drawSelect(ctx, intro, t / 1000, mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else {
+    screen.style.cursor = 'default';
     if (mode === 'play') {
       if (!ui.paused) game.update(dt);
       ui.update(dt);
@@ -125,6 +145,7 @@ function boot() {
     buildAll(); buildArt();
     newGame();
     intro = new Intro(() => {});
+    setPortraits(kind => heroPortrait(intro, kind));
     loading('Het landschap wordt ingekleurd...');
     setTimeout(() => {
       rend.warmup();

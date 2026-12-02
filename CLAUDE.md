@@ -11,7 +11,8 @@ Browser-RTS "De Slag om Nijmegen". Het spel heeft een isometrische stijl (zoals 
 - `js/art.js` tekent de isometrische art (grond, bomen, gebouwen, units, iconen), `js/render.js` zet de wereld neer, `js/ui.js` is de interface.
 - De intro (`js/intro.js`, pixel-art 480x300 met `js/sprites.js`) krijgt licht en effecten via `js/cinema.js`.
 - Drie grondstoffen: hout, voedsel (bevolkingslimiet via boerderijen) en goud.
-- Spelbalans hoort in `js/config.js`.
+- Spelbalans hoort in `js/config.js`, ook de helden (`HEROES`), hun vaardigheden (`ABILITIES`), bonussen (`HERO_BONUS`) en het moment waarop vrienden te hulp komen (`FRIENDS`).
+- Na de intro kiest de speler een held (`drawSelect` in `js/cinema.js`, `Game.chooseHero`). De andere vrienden komen tijdens het spel te hulp (`Game.friendArrives`).
 - Teksten in het spel zijn Nederlands. Ridders praten soms Nijmeegs.
 
 ## Testen

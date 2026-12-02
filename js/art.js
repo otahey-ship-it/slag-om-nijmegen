@@ -384,7 +384,108 @@ function figure(o, x, y, kind, team, frame, carry) {
   }
 }
 
+// Vrienden van heer Bommel: eigen silhouet per held
+function friend(o, x, y, kind, frame) {
+  const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0, atk = frame === 3;
+  const skin = '#e8b890';
+  const big = kind === 'wilbo' ? 1.15 : kind === 'knekkenbreut' ? 1.08 : 1;
+  const torso = (c, w = 12, h = 13) => { const g = o.createLinearGradient(x - 6, 0, x + 6, 0); g.addColorStop(0, shade(c, 0.18)); g.addColorStop(1, shade(c, -0.32)); o.fillStyle = g; o.beginPath(); o.roundRect(x - w / 2 * big, y - 21 * big, w * big, h * big, 3); o.fill(); };
+  const head = () => { o.fillStyle = skin; o.beginPath(); o.arc(x, y - 25 * big, 4.5 * big, 0, 7); o.fill(); };
+  o.lineCap = 'round';
+  if (kind === 'knekkenbreut') {
+    // stevige gevechtsschoenen
+    o.fillStyle = '#3a4a2a'; o.fillRect(x - 4 * big + leg, y - 9 * big, 3, 9 * big); o.fillRect(x + 1 * big - leg, y - 9 * big, 3, 9 * big);
+    o.fillStyle = '#5a3418'; o.fillRect(x - 5 * big + leg, y - 3, 5, 3); o.fillRect(x + 1 * big - leg, y - 3, 5, 3);
+    o.fillStyle = '#e0c060'; o.fillRect(x - 4 * big + leg, y - 4, 4, 1); o.fillRect(x + 1 * big - leg, y - 4, 4, 1);
+    torso('#4e6a32');
+    o.fillStyle = '#6a4424'; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 2);
+    head();
+    o.fillStyle = 'rgba(255,255,255,0.45)'; o.beginPath(); o.arc(x - 1.5, y - 28 * big, 1.6, 0, 7); o.fill(); // kale glans
+    o.fillStyle = '#e8c860'; o.beginPath(); o.moveTo(x - 4, y - 25 * big); o.lineTo(x + 4, y - 25 * big); o.lineTo(x + 2, y - 19 * big); o.lineTo(x - 2, y - 19 * big); o.fill(); // baard
+    o.fillStyle = '#8ad0ff'; o.fillRect(x - 2.5, y - 27 * big, 1.5, 1.2); o.fillRect(x + 1.2, y - 27 * big, 1.5, 1.2);
+    // groot zwaard over de schouder of in de slag
+    const a = atk ? 1.5 : -0.25, hx = x + 6, hy = y - 15 * big, len = 26;
+    o.strokeStyle = '#d8dce4'; o.lineWidth = 3.5; o.beginPath(); o.moveTo(hx, hy); o.lineTo(hx + Math.sin(a) * len, hy - Math.cos(a) * len); o.stroke();
+    o.strokeStyle = '#f0cc4a'; o.lineWidth = 2; o.beginPath(); o.moveTo(hx - Math.cos(a) * 4, hy - Math.sin(a) * 4); o.lineTo(hx + Math.cos(a) * 4, hy + Math.sin(a) * 4); o.stroke();
+  } else if (kind === 'arend') {
+    o.fillStyle = '#26262e'; o.fillRect(x - 4 + leg, y - 9, 3, 9); o.fillRect(x + 1 - leg, y - 9, 3, 9);
+    // mantel
+    o.fillStyle = '#1e2028'; o.beginPath(); o.moveTo(x - 7, y - 21); o.lineTo(x + 7, y - 21); o.lineTo(x + 9, y - 6); o.lineTo(x - 9, y - 6); o.fill();
+    torso('#3a3c48', 10, 12);
+    o.fillStyle = '#8a1c1c'; o.fillRect(x - 5, y - 14, 10, 1.5);
+    head();
+    // kap en masker
+    o.fillStyle = '#26282f'; o.beginPath(); o.moveTo(x - 6, y - 22); o.lineTo(x, y - 33); o.lineTo(x + 6, y - 22); o.lineTo(x + 4, y - 27); o.lineTo(x - 4, y - 27); o.fill();
+    o.fillStyle = '#1a1a20'; o.fillRect(x - 4, y - 24, 8, 3);
+    o.fillStyle = '#ffe080'; o.fillRect(x - 3, y - 27, 1.5, 1); o.fillRect(x + 1.5, y - 27, 1.5, 1);
+    // dolken
+    const a = atk ? 1.6 : 0.6;
+    o.strokeStyle = '#e8ecf4'; o.lineWidth = 1.8; o.beginPath(); o.moveTo(x + 6, y - 14); o.lineTo(x + 6 + Math.sin(a) * 8, y - 14 - Math.cos(a) * 8); o.stroke();
+    o.beginPath(); o.moveTo(x - 6, y - 14); o.lineTo(x - 9, y - 20); o.stroke();
+  } else if (kind === 'professor') {
+    // lange mantel tot op de grond
+    const g = o.createLinearGradient(x - 8, 0, x + 8, 0); g.addColorStop(0, '#5a4ab0'); g.addColorStop(1, '#2a1e60');
+    o.fillStyle = g; o.beginPath(); o.moveTo(x - 5, y - 21); o.lineTo(x + 5, y - 21); o.lineTo(x + 8 + leg * 0.5, y); o.lineTo(x - 8 + leg * 0.5, y); o.fill();
+    o.fillStyle = '#e0c060'; o.fillRect(x - 8, y - 2, 16, 1.5);
+    o.fillStyle = '#c8a040'; o.fillRect(x - 5, y - 15, 10, 1.5);
+    head();
+    o.fillStyle = '#f0f0f0'; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x + 4, y - 24); o.lineTo(x, y - 14); o.fill(); // lange witte baard
+    o.fillStyle = '#20202a'; o.fillRect(x - 3.5, y - 27, 3, 2); o.fillRect(x + 0.5, y - 27, 3, 2); o.fillRect(x - 0.5, y - 26.5, 1, 0.8); // brilletje
+    // punthoed
+    o.fillStyle = '#3a2c8a'; o.beginPath(); o.ellipse(x, y - 29, 8, 2.2, 0, 0, 7); o.fill();
+    o.beginPath(); o.moveTo(x - 5, y - 29); o.lineTo(x + 3, y - 43); o.lineTo(x + 5, y - 29); o.fill();
+    o.fillStyle = '#f0d060'; o.fillRect(x, y - 35, 2, 2);
+    // staf met bol
+    const sx = x + 9, top = atk ? y - 40 : y - 34;
+    o.strokeStyle = '#6a4424'; o.lineWidth = 2; o.beginPath(); o.moveTo(sx, y); o.lineTo(sx, top); o.stroke();
+    const gg = o.createRadialGradient(sx, top - 2, 0, sx, top - 2, atk ? 7 : 4); gg.addColorStop(0, '#ffffff'); gg.addColorStop(0.4, '#c0a0ff'); gg.addColorStop(1, 'rgba(120,80,255,0)');
+    o.fillStyle = gg; o.beginPath(); o.arc(sx, top - 2, atk ? 7 : 4, 0, 7); o.fill();
+  } else if (kind === 'wilbo') {
+    o.fillStyle = '#e8e0d0'; o.fillRect(x - 4 * big + leg, y - 9 * big, 3.5, 9 * big); o.fillRect(x + 1 * big - leg, y - 9 * big, 3.5, 9 * big);
+    o.fillStyle = '#c89040'; o.fillRect(x - 5 * big + leg, y - 2, 5, 2); o.fillRect(x + 1 * big - leg, y - 2, 5, 2);
+    torso('#38b0a8', 14, 13);
+    o.fillStyle = '#f0cc4a'; o.fillRect(x - 7 * big, y - 12 * big, 14 * big, 1.5);
+    head();
+    o.fillStyle = '#2a1a10'; o.beginPath(); o.arc(x, y - 27 * big, 4.8, Math.PI * 0.95, Math.PI * 2.05); o.fill(); // kuif
+    o.fillStyle = '#1a1a1a'; o.fillRect(x - 4, y - 27 * big, 8, 2); // zonnebril
+    o.fillStyle = '#ff9ac8'; o.beginPath(); o.ellipse(x, y - 21 * big, 7, 2.5, 0, 0, 7); o.fill(); // roze sjaal
+    o.fillRect(x + 3, y - 21 * big, 3, 9);
+    // gouden kromzwaard
+    const a = atk ? 1.4 : 0.3, hx = x + 8 * big, hy = y - 14 * big;
+    o.strokeStyle = '#f0d060'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(hx, hy);
+    o.quadraticCurveTo(hx + Math.sin(a) * 10 + 4, hy - Math.cos(a) * 10, hx + Math.sin(a + 0.3) * 17, hy - Math.cos(a + 0.3) * 17); o.stroke();
+  }
+}
+
 function mount(o, x, y, kind, team, frame) {
+  if (kind === 'camel') return camel(o, x, y, frame);
+  if (kind === 'koen') {
+    o.fillStyle = shade('#7a4a2a', -0.2); const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
+    for (const [dx, s] of [[-10, 1], [-6, -1], [6, 1], [10, -1]]) o.fillRect(x + dx + leg * s, y - 10, 3, 10);
+    const g = o.createLinearGradient(0, y - 22, 0, y - 8); g.addColorStop(0, '#8a5a32'); g.addColorStop(1, '#4a2a14');
+    o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 14, 14, 6.5, 0, 0, 7); o.fill();
+    o.beginPath(); o.moveTo(x + 9, y - 17); o.lineTo(x + 14, y - 28); o.lineTo(x + 19, y - 25); o.lineTo(x + 13, y - 14); o.fill(); // hals naar voren
+    o.beginPath(); o.ellipse(x + 18, y - 26, 4.5, 2.6, 0.3, 0, 7); o.fill();
+    o.fillStyle = '#2a1a10'; o.fillRect(x + 11, y - 29, 3, 8); // manen
+    // groen-wit dekkleed van Aalten
+    o.fillStyle = '#f0f0e8'; o.fillRect(x - 9, y - 17, 18, 6); o.fillStyle = '#2e8a3a'; o.fillRect(x - 9, y - 17, 6, 6); o.fillRect(x + 3, y - 17, 6, 6);
+    o.save();
+    const rx = x - 1, ry = y - 14;
+    o.fillStyle = '#3a2a1a'; o.fillRect(rx - 3, ry - 9, 3, 9);
+    const tg = o.createLinearGradient(rx - 6, 0, rx + 6, 0); tg.addColorStop(0, '#4a9a4a'); tg.addColorStop(1, '#1e5a24');
+    o.fillStyle = tg; o.beginPath(); o.roundRect(rx - 6, ry - 21, 12, 13, 3); o.fill();
+    o.fillStyle = '#f0f0e8'; o.fillRect(rx - 1, ry - 21, 2, 13);
+    o.fillStyle = '#e8b890'; o.beginPath(); o.arc(rx, ry - 25, 4.5, 0, 7); o.fill();
+    o.fillStyle = '#6a6a5a'; o.beginPath(); o.arc(rx, ry - 26.5, 5, Math.PI, 0); o.fill(); o.fillRect(rx - 6, ry - 27, 12, 1.5); // helm
+    const a = frame === 3 ? 0.9 : -0.4;
+    o.strokeStyle = '#d8dce4'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(rx + 6, ry - 15); o.lineTo(rx + 6 + Math.sin(a) * 17, ry - 15 - Math.cos(a) * 17); o.stroke();
+    // vaantje op de rug
+    o.strokeStyle = '#5a3a1a'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(rx - 5, ry - 12); o.lineTo(rx - 5, ry - 40); o.stroke();
+    o.fillStyle = '#2e8a3a'; o.beginPath(); o.moveTo(rx - 5, ry - 40); o.lineTo(rx - 16, ry - 36); o.lineTo(rx - 5, ry - 32); o.fill();
+    o.fillStyle = '#f0f0e8'; o.beginPath(); o.moveTo(rx - 5, ry - 37); o.lineTo(rx - 11, ry - 36); o.lineTo(rx - 5, ry - 35); o.fill();
+    o.restore();
+    return;
+  }
   const wolf = kind === 'wolf', hb = wolf ? '#6a6460' : kind === 'hero' ? '#3a2a20' : '#e8e0d0';
   const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
   o.fillStyle = shade(hb, -0.2); for (const [dx, s] of [[-10, 1], [-6, -1], [6, 1], [10, -1]]) o.fillRect(x + dx + leg * s, y - 10, 3, 10);
@@ -399,16 +500,40 @@ function mount(o, x, y, kind, team, frame) {
   if (kind === 'knight') { o.strokeStyle = '#c8a060'; o.lineWidth = 2; const a = frame === 3 ? 1.2 : 0.75; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x - 4 + Math.sin(a) * 30, y - 24 - Math.cos(a) * 30); o.stroke(); }
 }
 
+function camel(o, x, y, frame) {
+  const leg = frame === 1 ? 2.5 : frame === 2 ? -2.5 : 0, hb = '#c89a58';
+  o.fillStyle = shade(hb, -0.25); for (const [dx, s] of [[-10, 1], [-6, -1], [6, 1], [10, -1]]) o.fillRect(x + dx + leg * s, y - 14, 2.5, 14);
+  const g = o.createLinearGradient(0, y - 26, 0, y - 12); g.addColorStop(0, shade(hb, 0.15)); g.addColorStop(1, shade(hb, -0.3));
+  o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 17, 13, 6, 0, 0, 7); o.fill();
+  o.beginPath(); o.ellipse(x - 2, y - 23, 7, 5, 0, 0, 7); o.fill(); // bult
+  o.beginPath(); o.moveTo(x + 9, y - 20); o.quadraticCurveTo(x + 18, y - 18, x + 16, y - 32); o.lineTo(x + 20, y - 32); o.quadraticCurveTo(x + 22, y - 16, x + 12, y - 14); o.fill(); // hals
+  o.beginPath(); o.ellipse(x + 20, y - 32, 4.5, 2.4, 0.2, 0, 7); o.fill();
+  o.fillStyle = '#e0603a'; o.fillRect(x - 8, y - 22, 14, 4); o.fillStyle = '#38b0a8'; o.fillRect(x - 8, y - 19, 14, 1.5);
+  // ruiter met tulband
+  const rx = x - 2, ry = y - 22;
+  const tg = o.createLinearGradient(rx - 5, 0, rx + 5, 0); tg.addColorStop(0, '#f4ece0'); tg.addColorStop(1, '#b8ae9e');
+  o.fillStyle = tg; o.beginPath(); o.roundRect(rx - 5, ry - 13, 10, 11, 3); o.fill();
+  o.fillStyle = TEAM.human; o.fillRect(rx - 5, ry - 6, 10, 2);
+  o.fillStyle = '#c89068'; o.beginPath(); o.arc(rx, ry - 17, 4, 0, 7); o.fill();
+  o.fillStyle = '#f8f4ec'; o.beginPath(); o.ellipse(rx, ry - 20, 5.5, 3.5, 0, 0, 7); o.fill(); o.fillStyle = '#e0603a'; o.fillRect(rx - 1, ry - 23, 2, 2);
+  const a = frame === 3 ? 1.4 : 0.2;
+  o.strokeStyle = '#e8ecf4'; o.lineWidth = 2; o.beginPath(); o.moveTo(rx + 5, ry - 8);
+  o.quadraticCurveTo(rx + 5 + Math.sin(a) * 8 + 3, ry - 8 - Math.cos(a) * 8, rx + 5 + Math.sin(a + 0.3) * 14, ry - 8 - Math.cos(a + 0.3) * 14); o.stroke();
+}
+
 export const UNITS_ART = {};
+const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'];
 function unitCanvas(kind, team, frame, carry) {
   const c = mk(80, 84), o = c.getContext('2d');
-  o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, kind === 'knight' || kind === 'wolf' || kind === 'hero' ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
-  if (kind === 'knight' || kind === 'wolf' || kind === 'hero') mount(o, 40, 66, kind, team, frame); else figure(o, 40, 66, kind, team, frame, carry);
+  o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, MOUNTED.includes(kind) ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
+  if (MOUNTED.includes(kind)) mount(o, 40, 66, kind, team, frame);
+  else if (FRIENDS.includes(kind)) friend(o, 40, 66, kind, frame);
+  else figure(o, 40, 66, kind, team, frame, carry);
   return c;
 }
 function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
 
-const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
+const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
 function buildUnits() {
   for (const [kind, team] of UNIT_LIST) {
     const carries = kind === 'peasant' || kind === 'peon' ? [null, 'gold', 'wood'] : [null];
@@ -432,6 +557,14 @@ function buildIcons() {
   ICONS.gather = icon(o => { o.strokeStyle = '#7a5230'; o.lineWidth = 4; o.beginPath(); o.moveTo(10, 34); o.lineTo(26, 12); o.stroke(); o.strokeStyle = '#c8ccd4'; o.lineWidth = 4; o.beginPath(); o.arc(24, 16, 12, Math.PI * 1.05, Math.PI * 1.75); o.stroke(); const g = o.createRadialGradient(31, 30, 1, 31, 31, 7); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.6, '#e0b030'); g.addColorStop(1, '#8a6010'); o.fillStyle = g; o.beginPath(); o.arc(31, 31, 6, 0, 7); o.fill(); });
   ICONS.build = icon(o => { o.strokeStyle = '#7a5230'; o.lineWidth = 4; o.beginPath(); o.moveTo(12, 34); o.lineTo(24, 16); o.stroke(); o.fillStyle = '#9ca0aa'; o.save(); o.translate(26, 12); o.rotate(0.6); o.fillRect(-10, -5, 20, 10); o.fillStyle = '#c8ccd4'; o.fillRect(-10, -5, 20, 3); o.restore(); });
   ICONS.cancel = icon(o => { o.strokeStyle = '#e04030'; o.lineWidth = 6; o.beginPath(); o.moveTo(9, 9); o.lineTo(31, 31); o.moveTo(31, 9); o.lineTo(9, 31); o.stroke(); });
+  // vaardigheden
+  const glow = (o, c) => { const g = o.createRadialGradient(20, 20, 2, 20, 20, 20); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); o.fillStyle = g; o.fillRect(0, 0, 40, 40); };
+  ICONS.beukslag = icon(o => { glow(o, 'rgba(255,220,120,0.6)'); o.strokeStyle = '#7a5230'; o.lineWidth = 4; o.beginPath(); o.moveTo(10, 34); o.lineTo(24, 14); o.stroke(); o.fillStyle = '#b8bcc6'; o.save(); o.translate(25, 12); o.rotate(0.6); o.fillRect(-9, -6, 18, 12); o.fillStyle = '#e0e4ec'; o.fillRect(-9, -6, 18, 3); o.restore(); o.strokeStyle = '#fff0a0'; o.lineWidth = 2; for (const [a, b, c, d] of [[4, 22, 9, 22], [6, 12, 10, 15], [30, 30, 35, 34]]) { o.beginPath(); o.moveTo(a, b); o.lineTo(c, d); o.stroke(); } });
+  ICONS.schoenen = icon(o => { glow(o, 'rgba(120,200,255,0.5)'); o.fillStyle = '#6a3c18'; o.beginPath(); o.moveTo(10, 8); o.lineTo(20, 8); o.lineTo(21, 24); o.lineTo(34, 27); o.lineTo(34, 33); o.lineTo(8, 33); o.closePath(); o.fill(); o.fillStyle = '#2a1a0a'; o.fillRect(8, 31, 26, 3); o.strokeStyle = '#f0cc4a'; o.lineWidth = 1.5; for (let i = 0; i < 4; i++) { o.beginPath(); o.moveTo(12, 12 + i * 4); o.lineTo(19, 13 + i * 4); o.stroke(); } o.strokeStyle = '#a0e0ff'; o.lineWidth = 2; o.beginPath(); o.moveTo(2, 20); o.lineTo(7, 20); o.moveTo(1, 26); o.lineTo(6, 26); o.stroke(); });
+  ICONS.verkenning = icon(o => { glow(o, 'rgba(255,230,140,0.4)'); o.fillStyle = '#f0ead8'; o.beginPath(); o.ellipse(20, 20, 16, 9, 0, 0, 7); o.fill(); o.fillStyle = '#4a7ac0'; o.beginPath(); o.arc(20, 20, 7, 0, 7); o.fill(); o.fillStyle = '#101018'; o.beginPath(); o.arc(20, 20, 3.5, 0, 7); o.fill(); o.fillStyle = '#fff'; o.fillRect(21, 16, 2, 2); o.strokeStyle = '#2a2a30'; o.lineWidth = 2; o.beginPath(); o.ellipse(20, 20, 16, 9, 0, 0, 7); o.stroke(); });
+  ICONS.volgmij = icon(o => { glow(o, 'rgba(140,255,140,0.45)'); o.strokeStyle = '#5a3a1a'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(12, 36); o.lineTo(12, 5); o.stroke(); o.fillStyle = '#2e8a3a'; o.beginPath(); o.moveTo(12, 5); o.lineTo(34, 11); o.lineTo(12, 19); o.fill(); o.fillStyle = '#f0f0e8'; o.beginPath(); o.moveTo(12, 10); o.lineTo(24, 12); o.lineTo(12, 14); o.fill(); });
+  ICONS.vuurbal = icon(o => { const g = o.createRadialGradient(22, 18, 1, 20, 20, 16); g.addColorStop(0, '#fffad0'); g.addColorStop(0.35, '#ffb030'); g.addColorStop(0.8, '#c02810'); g.addColorStop(1, 'rgba(120,20,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(20, 20, 16, 0, 7); o.fill(); o.fillStyle = 'rgba(255,160,40,0.7)'; o.beginPath(); o.moveTo(8, 30); o.lineTo(2, 38); o.lineTo(14, 32); o.fill(); });
+  ICONS.kamelen = icon(o => { glow(o, 'rgba(255,154,200,0.45)'); o.fillStyle = '#c89a58'; o.beginPath(); o.ellipse(18, 24, 11, 5, 0, 0, 7); o.fill(); o.beginPath(); o.ellipse(16, 18, 6, 5, 0, 0, 7); o.fill(); o.beginPath(); o.moveTo(26, 22); o.quadraticCurveTo(33, 20, 31, 10); o.lineTo(35, 10); o.quadraticCurveTo(37, 24, 28, 26); o.fill(); o.beginPath(); o.ellipse(34, 10, 4, 2.2, 0, 0, 7); o.fill(); o.fillRect(9, 26, 2.5, 10); o.fillRect(14, 26, 2.5, 10); o.fillRect(21, 26, 2.5, 10); o.fillRect(25, 26, 2.5, 10); o.fillStyle = '#ff9ac8'; o.fillRect(10, 20, 14, 3); });
   ICONS.back = icon(o => { o.fillStyle = '#e0c070'; o.strokeStyle = '#4a3010'; o.lineWidth = 2; path(o, [[5, 20], [20, 6], [20, 14], [35, 14], [35, 26], [20, 26], [20, 34]]); o.fill(); o.stroke(); });
 }
 
