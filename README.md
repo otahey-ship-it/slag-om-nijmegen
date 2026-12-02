@@ -14,12 +14,16 @@ Je speelt de missies op volgorde: win je een missie, dan gaat de volgende open. 
 
 | Missie | Wat je doet | Nieuw |
 | --- | --- | --- |
-| 1. Wyler in nood | Bouw het dorp op en sla drie aanvallen af. Bij de laatste golf brandt er een boerderij: rechtsklik er met een boer op om te blussen. | Boer, voetsoldaat, boerderij, kazerne, repareren |
-| 2. De Duivelsberg | Verwoest het orkenkamp op de top en bouw er een wachttoren. Wie op de heuvel staat, schiet 1 vakje verder. | Boogschutter, houtzagerij, wachttoren, hoogteverschil |
-| 3. De kerk van Zyfflich | Verdrijf de orks rond de kerk en breng broeder Anselm veilig naar Wyler. The Wizard of Oss komt erbij. | Priester (geneest, Heilig licht), ork-shamaan met geestwolven |
-| 4. Nacht over de Ooijpolder | Geen basis: steek 's nachts de polder over, mijd de vuurkorven en houd de veersteiger vast tot zonsopgang. | Nacht met minder zicht, wolfrijders op patrouille |
-| 5. De Waalbrug | Sloop de twee torens bij de brug en verover het bruggenhoofd. Daarna kies je: de brug bezetten of opblazen. | Blijde, kruitvaten (boer, Q), een keuze die het beleg verandert |
-| 6. Het beleg van Nijmegen | De grote slag met heldenkeuze. Bezette brug: nog één grote horde over de Waal. Opgeblazen brug: minder aanvoer voor de orks. | Alles samen |
+| 1. Wyler in nood | Bouw het dorp op en sla drie aanvallen af, met als laatste Grutsnor de Brandstichter. Bij de laatste golf brandt er een boerderij: rechtsklik er met een boer op om te blussen. | Boer, voetsoldaat, boerderij, kazerne, repareren |
+| 2. De Duivelsberg | Verwoest het orkenkamp op de top, versla Krakgrom de Bergbaas en bouw er een wachttoren. Wie op de heuvel staat, schiet 1 vakje verder. | Boogschutter, hellebaardier, houtzagerij, wachttoren, hoogteverschil |
+| 3. De kerk van Zyfflich | Verdrijf de orks rond de kerk, versla Zwartveer de Geestenroeper en breng broeder Anselm veilig naar Wyler. The Wizard of Oss komt erbij. | Priester, kruisboogschutter, ork-shamaan met geestwolven |
+| 4. Nacht over de Ooijpolder | Geen basis: steek 's nachts de polder over, mijd de vuurkorven en houd de veersteiger vast tot zonsopgang. Bij zonsopgang komt Huilbek de Wolvenkoning. | Nacht met minder zicht, wolfrijders op patrouille |
+| 5. De Waalbrug | Sloop de twee torens bij de brug, versla Brugwachter IJzerbuik en verover het bruggenhoofd. Daarna kies je: de brug bezetten of opblazen. | Blijde, kruitvaten (boer, Q), stormrammen van de orks, een keuze die het beleg verandert |
+| 6. Het beleg van Nijmegen | De grote slag met heldenkeuze. Gorbak Schedelbreker moet ook verslagen worden. Bezette brug: nog één grote horde over de Waal. Opgeblazen brug: minder aanvoer voor de orks. | Alles samen |
+
+Elke missie heeft een eindbaas met eigen aanvallen (grondslag, strijdkreet, kettingbliksem, geestwolven, versterking roepen). Als een baas in beeld komt, verschijnt onderin zijn levensbalk.
+
+Orks: peon, grunt, speerwerper, wolfrijder, berserker, bergtrol, stormram en shamaan. Ridders: boer, voetsoldaat, boogschutter, kruisboogschutter (schiet door pantser heen), hellebaardier (extra schade tegen grote vijanden), ridder te paard, priester en blijde.
 
 ## Opslaan
 

@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -467,7 +467,8 @@ export class Game {
       if (r) { this.state = r; this.sfx(r === 'won' ? 'win' : 'lose'); }
       return;
     }
-    if (!this.greathall.alive) { this.state = 'won'; this.sfx('win'); }
+    if (!this.greathall.alive && this.gorbak && this.gorbak.alive && !this.gorbakWarned) { this.gorbakWarned = true; this.msg('De burcht is gevallen, maar Gorbak Schedelbreker leeft nog! Versla hem.', '#ffb080'); }
+    if (!this.greathall.alive && !(this.gorbak && this.gorbak.alive)) { this.state = 'won'; this.sfx('win'); }
     else if (!this.buildings.some(b => b.team === 'human' && b.kind === 'townhall' && b.built)) { this.state = 'lost'; this.sfx('lose'); }
   }
 
@@ -514,6 +515,7 @@ export class Game {
     }
     u.cd -= dt; u.atkAnim -= dt; u.repath -= dt; u.scan -= dt;
     if (u.abilityCd > 0) u.abilityCd -= dt;
+    if (u.stats.boss) this.bossAct(u, dt);
     if (u.hidden && (!u.order || (u.order.stage !== 'inmine' && u.order.type !== 'constructing'))) u.hidden = false;
     const o = u.order;
     if (u.team === 'neutral') return; // wacht tot hij bevrijd wordt
@@ -559,7 +561,7 @@ export class Game {
   findEnemy(u, range) {
     let best = null, bd = 1e9;
     const ux = u.x / TILE, uy = u.y / TILE;
-    for (const e of this.units) {
+    if (!u.stats.onlyBuildings) for (const e of this.units) {
       if (!e.alive || e.hidden || e.team === u.team || e.team === 'neutral') continue;
       const d = Math.hypot(e.x / TILE - ux, e.y / TILE - uy);
       if (d <= range && d < bd) { bd = d; best = e; }
@@ -571,6 +573,61 @@ export class Game {
       if (d <= range && d < bd) { bd = d; best = b; }
     }
     return best;
+  }
+
+  // ---------- eindbazen ----------
+  shout(u, text) { this.floaters.push({ x: u.x, y: u.y - 36, text, color: '#ffd040', life: 1.4, big: true }); }
+
+  bossAct(u, dt) {
+    if (!u.bcd) u.bcd = {};
+    if (!u.announced && u.team === 'orc' && this.isVisible(u)) {
+      u.announced = true; this.msg(`${u.name} verschijnt!`, '#ff9040'); this.sfx('alert');
+      this.pings.push({ x: u.x / TILE, y: u.y / TILE, t: this.time });
+    }
+    const foes = (r) => this.units.filter(e => e.alive && !e.hidden && e.team !== u.team && e.team !== 'neutral' && Math.hypot(e.x - u.x, e.y - u.y) <= r * TILE);
+    for (const ab of u.stats.boss) {
+      const B = BOSS[ab];
+      if (B) { u.bcd[ab] = (u.bcd[ab] ?? B.cd * 0.5) - dt; if (u.bcd[ab] > 0) continue; }
+      if (ab === 'stomp') {
+        const near = foes(B.radius); if (!near.length) continue;
+        u.bcd[ab] = B.cd; u.atkAnim = 0.4; this.shout(u, B.text);
+        for (const e of near) {
+          this.damage(u, e, B.dmg);
+          const d = Math.hypot(e.x - u.x, e.y - u.y) || 1, nx = e.x + (e.x - u.x) / d * B.push * TILE, ny = e.y + (e.y - u.y) / d * B.push * TILE;
+          if (e.alive && this.map.passable(Math.floor(nx / TILE), Math.floor(ny / TILE))) { e.x = nx; e.y = ny; e.path = null; }
+        }
+        this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: B.radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#e0c080' });
+        for (let i = 0; i < 16; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'chip', x: u.x + Math.cos(an) * 12, y: u.y + Math.sin(an) * 7, vx: Math.cos(an) * 60, vy: -30 - Math.random() * 40, life: 0.6 }); }
+        this.sfx('collapse');
+      } else if (ab === 'warcry' || ab === 'howl') {
+        if (!foes(u.stats.sight).length) continue;
+        u.bcd[ab] = B.cd; this.shout(u, B.text); this.sfx('alert');
+        for (const v of this.units) if (v.alive && v.team === u.team && Math.hypot(v.x - u.x, v.y - u.y) <= B.radius * TILE) v.buff = { until: this.time + B.dur, speed: B.speed, dmg: B.dmg, color: '#ff5030' };
+        this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: B.radius * TILE * 1.4, life: 0.7, max: 0.7, color: '#ff6040' });
+      } else if (ab === 'chain') {
+        let from = u, hit = [], t = foes(B.range)[0]; if (!t) continue;
+        u.bcd[ab] = B.cd; u.atkAnim = 0.3;
+        for (let j = 0; j < B.jumps && t; j++) {
+          this.projectiles.push({ x: from.x, y: from.y, ox: from.x, oy: from.y, target: t, tx: t.x, ty: t.y, dmg: B.dmg, type: 'bolt', src: u, speed: 600, spin: 0 });
+          hit.push(t); from = t;
+          t = this.units.filter(e => e.alive && !e.hidden && e.team !== u.team && e.team !== 'neutral' && !hit.includes(e) && Math.hypot(e.x - from.x, e.y - from.y) <= 4 * TILE)[0];
+        }
+        this.sfx('zap');
+      } else if (ab === 'heal') {
+        const hurt = this.units.filter(v => v.alive && v.team === u.team && v.hp < v.maxHp && Math.hypot(v.x - u.x, v.y - u.y) <= B.radius * TILE);
+        if (!hurt.length) continue;
+        u.bcd[ab] = B.cd;
+        for (const v of hurt) { const h = Math.min(B.amount, v.maxHp - v.hp); v.hp += h; this.floaters.push({ x: v.x, y: v.y - 10, text: '+' + Math.round(h), color: '#c090ff', life: 0.8 }); }
+        this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: B.radius * TILE * 1.4, life: 0.6, max: 0.6, color: '#c090ff' });
+      } else if (ab === 'call') {
+        const c = u.stats.call;
+        if (u.called || u.hp > u.maxHp * c.at) continue;
+        u.called = true; this.shout(u, 'HELP, JONGENS!');
+        const grp = c.kinds.map((k, i) => this.addUnit(k, u.team, u.tx + (i % 2 ? 1 : -1), u.ty + (i > 1 ? 1 : -1)));
+        for (const v of grp) { this.particles.push({ kind: 'ring', x: v.x, y: v.y, r: 18, life: 0.6, max: 0.6, color: '#ff6040' }); v.guard = [v.x, v.y]; const e = this.findEnemy(v, 8); if (e) v.order = { type: 'attack', target: e }; }
+        this.msg(`${u.name} roept versterking!`, '#ff9070');
+      }
+    }
   }
 
   injuredAlly(u, range) {
@@ -649,8 +706,11 @@ export class Game {
 
   damage(src, t, base) {
     if (!t.alive) return;
-    const armor = t.stats.armor || 0;
+    const ss = src && src.stats;
+    if (ss && ss.vsBig && t.stats.big) base *= ss.vsBig;
+    const armor = Math.max(0, (t.stats.armor || 0) - ((ss && ss.pierce) || 0));
     const dmg = Math.max(1, Math.round((base - armor) * (0.6 + Math.random() * 0.4)));
+    if (ss && ss.boss && ss.boss.includes('fire') && !t.isUnit && t.team === 'human' && t.built && !t.burning) { t.burning = true; this.msg(`${src.name} steekt de ${t.name.toLowerCase()} in brand!`, '#ff7060'); }
     t.hp -= dmg; t.flash = 0.12;
     this.floaters.push({ x: t.x + (Math.random() * 6 - 3), y: t.y - 10, text: '-' + dmg, color: t.team === 'human' ? '#ff6050' : '#ffe080', life: 0.9 });
     if (t.isUnit) for (let i = 0; i < 4; i++) this.particles.push({ kind: 'blood', x: t.x, y: t.y - 4, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 40, life: 0.5 });
@@ -660,7 +720,7 @@ export class Game {
       this.pings.push({ x: t.x / TILE, y: t.y / TILE, t: this.time });
     }
     // terugvechten
-    if (t.isUnit && src && src.alive && !t.stats.worker && (!t.order || t.order.type === 'move' && t.team === 'orc')) {
+    if (t.isUnit && src && src.alive && !t.stats.worker && !t.stats.onlyBuildings && (!t.order || t.order.type === 'move' && t.team === 'orc')) {
       if (!t.order) { t.order = { type: 'attack', target: src, leash: true }; t.path = null; if (!t.guard) t.guard = [t.x, t.y]; }
     }
     if (t.isUnit && t.stats.worker && !t.order && src && src.isUnit) {
@@ -676,7 +736,7 @@ export class Game {
       if (!t.stats.summoned) this.decals.push({ kind: 'corpse', x: t.x, y: t.y, t: this.time });
       this.sfx('die');
       if (t.team === 'human') this.stats.lost++; else this.stats.killed++;
-      if (t === this.gorbak) this.msg('Gorbak Schedelbreker is verslagen!', '#ffe080');
+      if (t.stats.boss) { this.msg(`${t.name} is verslagen!`, '#ffe080'); this.sfx('done'); for (let i = 0; i < 20; i++) this.particles.push({ kind: 'flame', x: t.x + (Math.random() - 0.5) * 24, y: t.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 30, life: 0.6 + Math.random() * 0.5 }); }
       if (t.stats.hero && t.team === 'human') this.msg(`${t.name} is gevallen...`, '#ff7060');
     } else this.destroyBuilding(t, true, src);
   }

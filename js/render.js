@@ -139,7 +139,7 @@ export class Renderer {
     for (const e of g.selection) {
       if (e.isUnit) {
         if (e.hidden) continue;
-        const [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE), big = e.stats.speed > 3 || e.stats.hero;
+        const [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE), big = e.stats.speed > 3 || e.stats.hero || e.stats.big;
         o.strokeStyle = e.team === 'human' ? 'rgba(255,255,255,0.95)' : 'rgba(255,90,70,0.95)'; o.lineWidth = 1.6;
         o.beginPath(); o.ellipse(sx, sy, big ? 18 : 13, big ? 8 : 6, 0, 0, 7); o.stroke();
       } else {
@@ -255,7 +255,7 @@ export class Renderer {
     for (const e of g.selection) {
       if (!e.alive || (e.isUnit && e.hidden) || e.kind === 'goldmine') continue;
       let sx, sy, w;
-      if (e.isUnit) { [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE); sy -= e.kind === 'gorbak' ? 60 : e.stats.speed > 3 || ['hero', 'koen', 'camel'].includes(e.kind) ? 54 : 44; w = 30; }
+      if (e.isUnit) { [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE); sy -= (e.stats.speed > 3 || ['hero', 'koen', 'camel'].includes(e.kind) ? 54 : 44) * (e.stats.scale || 1); w = 30; }
       else { [sx, sy] = this.toScreen(e.tx + e.size / 2, e.ty + e.size / 2); sy -= 60 + e.size * 18; w = 60; }
       this.hpBar(o, sx, sy, w, e.hp / e.maxHp, e.team);
     }
@@ -264,7 +264,9 @@ export class Renderer {
     for (const f of g.floaters) {
       if (fog && !g.visible[idx(Math.floor(f.x / TILE), Math.floor(f.y / TILE))]) continue;
       const [sx, sy] = this.toScreen(f.x / TILE, (f.y + 10) / TILE), lift = (0.9 - f.life) * 40;
+      if (f.big) o.font = 'bold 26px Georgia, serif';
       o.lineWidth = 3; o.strokeStyle = '#000'; o.strokeText(f.text, sx, sy - 40 - lift); o.fillStyle = f.color; o.fillText(f.text, sx, sy - 40 - lift);
+      if (f.big) o.font = 'bold 17px Georgia, serif';
     }
 
     if (ui && ui.placing) this.drawGhost(o, ui);
@@ -310,7 +312,7 @@ export class Renderer {
     else if (u.chopping) f = Math.floor(this.g.time * 4) % 2 ? 3 : 0;
     else if (moving) f = 1 + (Math.floor(u.walk * 6) % 2);
     const img = art[u.dir][f], [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE);
-    const sc = u.kind === 'gorbak' ? 1.35 : 1;
+    const sc = u.stats.scale || 1;
     const bf = u.buffed;
     if (bf) {
       o.save(); o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.45 + 0.2 * Math.sin(this.g.time * 8);

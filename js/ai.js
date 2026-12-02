@@ -57,7 +57,7 @@ export class OrcAI {
     for (const b of g.buildings) {
       if (!b.alive || b.team !== 'orc' || b.kind !== 'orcbarracks' || b.queue.length >= 2) continue;
       const r = Math.random();
-      const kind = this.t > 360 && r < 0.25 ? 'wolf' : r < 0.6 ? 'grunt' : 'spear';
+      const kind = this.t > 600 && r < 0.08 ? 'ram' : this.t > 480 && r < 0.18 ? 'troll' : this.t > 360 && r < 0.32 ? 'wolf' : r < 0.45 ? 'berserker' : r < 0.72 ? 'grunt' : 'spear';
       g.train(b, kind);
     }
   }

@@ -9,7 +9,7 @@ export const MISSIONS = [
     nr: 1, id: 'wyler', title: 'Wyler in nood', place: 'Wyler', at: [78, 74], scene: 'poort',
     teaser: 'Bouw het dorp op en sla drie aanvallen af.',
     briefing: 'Heer Bommel, de orks zijn de Waal over en Nijmegen is gevallen. Hun verkenners zitten al in de bossen van de Duivelsberg, boven Wyler. Verzamel de dorpelingen, bouw het dorp op en houd stand.',
-    goals: ['Bouw een boerderij', 'Bouw een kazerne', 'Train 6 voetsoldaten', 'Overleef 3 aanvalsgolven'],
+    goals: ['Bouw een boerderij', 'Bouw een kazerne', 'Train 6 voetsoldaten', 'Overleef 3 aanvalsgolven', 'Eindbaas: Grutsnor de Brandstichter'],
     win: 'De orks zijn teruggeslagen. Wyler staat nog, en heer Knekkenbreut heeft zich bij je gevoegd.',
     script: () => new WylerScript(),
   },
@@ -17,7 +17,7 @@ export const MISSIONS = [
     nr: 2, id: 'duivelsberg', title: 'De Duivelsberg', place: 'Duivelsberg', at: [56, 34], scene: 'polder',
     teaser: 'Verover het orkenkamp op de stuwwal.',
     briefing: 'Vanaf de Duivelsberg houden de orks het hele dal in de gaten. Zolang zij daar zitten, komen we geen stap verder. Wie boven staat, schiet verder: gebruik dat, en zorg dat het straks onze boogschutters zijn.',
-    goals: ['Vernietig het orkenkamp op de top', 'Bouw een wachttoren op de top', 'Nieuw: boogschutter, houtzagerij en wachttoren'],
+    goals: ['Vernietig het orkenkamp op de top', 'Bouw een wachttoren op de top', 'Eindbaas: Krakgrom de Bergbaas', 'Nieuw: boogschutter, hellebaardier, houtzagerij en wachttoren'],
     win: 'De Duivelsberg is van ons. Vanaf de top zie je in de verte Nijmegen liggen, met rook boven het Valkhof.',
     script: () => new DuivelsbergScript(),
   },
@@ -25,7 +25,7 @@ export const MISSIONS = [
     nr: 3, id: 'zyfflich', title: 'De kerk van Zyfflich', place: 'Zyfflich', at: [80, 20], scene: 'toren',
     teaser: 'Breek het beleg van de dorpskerk.',
     briefing: 'In Zyfflich houden de monniken het nog vol achter dikke muren. Haal ze eruit: hun gebeden zijn sterker dan tien zwaarden. Breng broeder Anselm veilig naar Wyler. Pas op voor de shamaan: hij roept geestwolven op.',
-    goals: ['Verdrijf de orks rond de kerk', 'Breng broeder Anselm naar het raadhuis in Wyler', 'Anselm mag niet sneuvelen', 'Nieuw: priesters die genezen'],
+    goals: ['Verdrijf de orks rond de kerk', 'Breng broeder Anselm naar het raadhuis in Wyler', 'Eindbaas: Zwartveer de Geestenroeper', 'Nieuw: priester en kruisboogschutter'],
     win: 'Broeder Anselm is veilig in Wyler, en de kerk van Zyfflich levert nu priesters.',
     script: () => new ZyfflichScript(),
   },
@@ -33,7 +33,7 @@ export const MISSIONS = [
     nr: 4, id: 'ooijpolder', title: 'Nacht over de Ooijpolder', place: 'Ooij', at: [56, 12], scene: 'daken',
     teaser: 'Steek in het donker de polder over.',
     briefing: 'Over de weg zien ze ons komen. Dus gaan we door de polder, in het donker, langs het meer. Mijd de vuurkorven van hun wachtposten en de wolfrijders op patrouille. Zorg dat de veersteiger van ons is als de zon opkomt.',
-    goals: ['Bereik de veersteiger met minstens 3 units', 'Houd de steiger vast tot zonsopgang', 'Je bouwt in deze missie niets'],
+    goals: ['Bereik de veersteiger met minstens 3 units', 'Houd de steiger vast tot zonsopgang', 'Eindbaas: Huilbek de Wolvenkoning', 'Je bouwt in deze missie niets'],
     win: 'De zon komt op boven de Waal. De veerman staat aan onze kant, en Koen kan zijn ridders laten oversteken.',
     script: () => new OoijScript(),
   },
@@ -41,7 +41,7 @@ export const MISSIONS = [
     nr: 5, id: 'waalbrug', title: 'De Waalbrug', place: 'Waalbrug', at: [21, 7], scene: 'nijmegen',
     teaser: 'Snijd de orks af van hun aanvoer.',
     briefing: 'Zolang die brug staat, komt er elke dag een nieuwe horde bij. Neem het bruggenhoofd in en sloop hun torens. Een blijde schiet ver en breekt muren; boeren kunnen kruitvaten neerzetten. Daarna beslissen wij wat er met de brug gebeurt, niet Gorbak.',
-    goals: ['Vernietig de twee ork-wachttorens bij de brug', 'Verover het bruggenhoofd', 'Kies: de brug bezetten of opblazen', 'Nieuw: blijde, ridder te paard, kruitvaten'],
+    goals: ['Vernietig de twee ork-wachttorens bij de brug', 'Verover het bruggenhoofd', 'Eindbaas: Brugwachter IJzerbuik', 'Kies: de brug bezetten of opblazen', 'Nieuw: blijde, ridder te paard, kruitvaten'],
     win: 'Het bruggenhoofd is van ons. De weg naar het Valkhof ligt open.',
     script: () => new WaalbrugScript(),
   },
@@ -49,7 +49,7 @@ export const MISSIONS = [
     nr: 6, id: 'nijmegen', title: 'Het beleg van Nijmegen', place: 'Nijmegen', at: [22, 27], scene: 'gorbak', skirmish: true,
     teaser: 'De grote slag, met je held en vrienden.',
     briefing: 'Daar ligt ze, de oudste stad van het land. Gorbak Schedelbreker zit op het Valkhof en zijn orks bewaken de muren. Vandaag halen we haar terug.',
-    goals: ['Verwoest de burcht op het Valkhof', 'Houd het raadhuis in Wyler overeind'],
+    goals: ['Verwoest de burcht op het Valkhof', 'Versla Gorbak Schedelbreker', 'Houd het raadhuis in Wyler overeind'],
     win: 'De rode vlag op het Valkhof is gestreken. Nijmegen is vrij!',
   },
 ];
@@ -90,6 +90,7 @@ export class WylerScript {
       { id: 'barracks', text: () => 'Bouw een kazerne', done: g => g.hasBuilding('human', 'barracks') },
       { id: 'footmen', text: g => `Train 6 voetsoldaten (${Math.min(6, g.trainedKinds.footman || 0)}/6)`, done: g => (g.trainedKinds.footman || 0) >= 6 },
       { id: 'waves', text: () => `Overleef 3 aanvalsgolven (${this.cleared}/3)`, done: () => this.cleared >= M.waves.length },
+      { id: 'boss', text: () => 'Versla Grutsnor de Brandstichter (komt met de laatste golf)', done: g => this.wave >= M.waves.length && !g.units.some(u => u.alive && u.kind === 'grutsnor') },
     ];
   }
 
@@ -180,7 +181,7 @@ export class WylerScript {
     const b = farms[0];
     if (!b) return;
     b.hp = Math.min(b.hp, b.maxHp * 0.4); b.burning = true;
-    g.msg('Orkse brandstichters hebben een boerderij in brand gestoken!', '#ff7060');
+    g.msg('Grutsnor de Brandstichter heeft een boerderij in brand gestoken!', '#ff7060');
     g.msg('Selecteer een boer en rechtsklik op de boerderij om te blussen en te repareren.', '#a8d890');
     g.pings.push({ x: b.tx + 1, y: b.ty + 1, t: g.time, color: '#ff9040' }); g.sfx('alert');
   }
@@ -344,11 +345,12 @@ const TOP = [53, 32];
 export class DuivelsbergScript extends Script {
   constructor() {
     super('Missie 2: De Duivelsberg', { x0: 36, y0: 20, x1: 95, y1: 83 },
-      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer'], abilities: [] });
+      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'halberd'], abilities: [] });
     this.hillBonus = MISSION2.hillRange; this.waveN = 0; this.waveT = MISSION2.firstWave;
     const camp = g => g.buildings.filter(b => b.alive && b.team === 'orc').length;
     this.objectives = [
       { text: g => `Vernietig het orkenkamp op de top (${camp(g)} gebouwen over)`, done: g => camp(g) === 0 },
+      { text: () => 'Versla Krakgrom de Bergbaas', done: g => !g.units.some(u => u.alive && u.kind === 'krakgrom') },
       { text: () => 'Bouw een wachttoren op de top', done: g => g.buildings.some(b => b.alive && b.team === 'human' && b.kind === 'tower' && b.built && this.near(b, TOP[0], TOP[1], 9)) },
     ];
   }
@@ -361,6 +363,7 @@ export class DuivelsbergScript extends Script {
     this.wylerBase(['barracks']);
     this.units('peasant', 'human', [[74, 77], [75, 78], [77, 78], [79, 77], [73, 79]]);
     this.units('footman', 'human', [[72, 72], [72, 74], [71, 73], [73, 73]]);
+    this.units('halberd', 'human', [[70, 74], [70, 75]]);
     g.hero = this.units('hero', 'human', [[74, 70]])[0];
     this.units('knekkenbreut', 'human', [[75, 69]]);
     // kamp op de top en smalle paden omhoog
@@ -372,13 +375,16 @@ export class DuivelsbergScript extends Script {
     this.place('orcbarracks', 'orc', 48, 28); this.place('pigfarm', 'orc', 56, 28);
     for (const [x, y] of [[51, 35], [56, 33]]) this.place('orctower', 'orc', x, y);
     this.units('spear', 'orc', [[57, 39], [59, 44], [47, 37], [45, 41], [64, 38], [67, 41]]);
-    this.units('grunt', 'orc', [[52, 31], [54, 30], [50, 32], [55, 35]]);
+    this.units('grunt', 'orc', [[52, 31], [54, 30], [50, 32]]);
+    this.units('berserker', 'orc', [[55, 35]]);
+    this.units('krakgrom', 'orc', [[53, 30]]);
   }
 
   tick(dt) {
     const g = this.g, M = MISSION2;
     this.once('start', () => {
       this.msg('Het orkenkamp ligt op de top van de Duivelsberg. Smalle paden voeren omhoog door het bos.');
+      this.tip('Hellebaardiers (kazerne, E) doen extra schade aan grote vijanden zoals trollen, wolven en bazen.');
       this.tip('Wie op de heuvel staat, schiet 1 vakje verder: dat geldt voor hun speerwerpers, en straks ook voor jouw boogschutters en torens.');
       this.later(30, 'tipMill');
     });
@@ -387,7 +393,8 @@ export class DuivelsbergScript extends Script {
       this.waveT -= dt;
       if (this.waveT <= 0) {
         const n = M.waveSize[Math.min(this.waveN, M.waveSize.length - 1)];
-        const kinds = Array.from({ length: n }, (_, i) => i % 3 === 2 ? 'spear' : 'grunt');
+        const kinds = Array.from({ length: n }, (_, i) => i % 3 === 2 ? 'spear' : i % 4 === 1 ? 'berserker' : 'grunt');
+        if (this.waveN >= 4) kinds.push('troll');
         this.wave(kinds, bar.tx + 1, bar.ty + 4);
         this.waveN++; this.waveT = M.waveEvery;
         this.msg('Er dalen orks af van de Duivelsberg!', '#ff9070'); g.sfx('alert');
@@ -409,10 +416,11 @@ const CHURCH = [80, 17];
 export class ZyfflichScript extends Script {
   constructor() {
     super('Missie 3: De kerk van Zyfflich', { x0: 44, y0: 10, x1: 95, y1: 83 },
-      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'priest'], abilities: ['heilig'] });
+      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'priest', 'crossbow', 'halberd'], abilities: ['heilig'] });
     this.freed = false; this.chaseT = 0;
     this.objectives = [
       { text: () => 'Verdrijf de orks rond de kerk', done: () => this.freed },
+      { text: () => 'Versla Zwartveer de Geestenroeper', done: g => !g.units.some(u => u.alive && u.kind === 'zwartveer') },
       { text: () => 'Breng broeder Anselm naar het raadhuis', done: g => this.freed && this.anselm && this.anselm.alive && g.townhall && this.near(this.anselm, g.townhall.tx + 2, g.townhall.ty + 2, 6) },
     ];
   }
@@ -425,14 +433,17 @@ export class ZyfflichScript extends Script {
     this.units('peasant', 'human', [[74, 77], [75, 78], [77, 78], [79, 77]]);
     this.units('footman', 'human', [[72, 72], [72, 74], [71, 73], [73, 73]]);
     this.units('archer', 'human', [[73, 71], [71, 71], [70, 72]]);
+    this.units('halberd', 'human', [[70, 74], [70, 75]]);
     g.hero = this.units('hero', 'human', [[74, 70]])[0];
     this.units('knekkenbreut', 'human', [[75, 69]]);
     this.church = this.place('church', 'neutral', CHURCH[0], CHURCH[1]);
     this.anselm = this.units('anselm', 'neutral', [[CHURCH[0] + 1, CHURCH[1] + 4]])[0];
     this.place('orctower', 'orc', 73, 19);
-    this.units('grunt', 'orc', [[76, 21], [84, 21], [79, 23], [85, 17], [76, 16], [82, 24], [78, 25], [86, 19]]);
-    this.units('spear', 'orc', [[80, 25], [86, 22], [74, 23], [83, 26]]);
-    this.units('shaman', 'orc', [[81, 26], [75, 18]]);
+    this.units('grunt', 'orc', [[76, 21], [84, 21], [79, 23], [85, 17], [82, 24], [86, 19]]);
+    this.units('spear', 'orc', [[80, 25], [86, 22], [74, 23]]);
+    this.units('shaman', 'orc', [[75, 18]]);
+    this.units('berserker', 'orc', [[83, 23]]);
+    this.units('zwartveer', 'orc', [[81, 26]]);
     g.explore(CHURCH[0] - 2, CHURCH[1] - 2, CHURCH[0] + 4, CHURCH[1] + 4);
   }
 
@@ -444,14 +455,14 @@ export class ZyfflichScript extends Script {
       g.pings.push({ x: CHURCH[0] + 1, y: CHURCH[1] + 1, t: g.time, color: '#ffe080' });
     });
     if (!this.freed) {
-      const besiegers = this.orcs().filter(u => !u.stats.summoned && this.near(u, CHURCH[0] + 1.5, CHURCH[1] + 1.5, 10));
+      const besiegers = this.orcs().filter(u => !u.stats.summoned && u.kind !== 'zwartveer' && this.near(u, CHURCH[0] + 1.5, CHURCH[1] + 1.5, 10));
       if (!besiegers.length) this.liberate();
     } else {
       if (!this.anselm.alive) return;
       this.chaseT -= dt;
       if (this.chaseT <= 0) {
         this.chaseT = M.chaseEvery;
-        this.wave(['grunt', 'grunt', 'grunt', 'spear', 'wolf', ...(this.t > 300 ? ['shaman'] : [])], 60, 11, this.anselm);
+        this.wave(['grunt', 'berserker', 'grunt', 'spear', 'wolf', ...(this.t > 300 ? ['shaman'] : [])], 60, 11, this.anselm);
         this.msg('Orks uit het noorden zitten achter broeder Anselm aan!', '#ff9070'); g.sfx('alert');
       }
     }
@@ -488,6 +499,7 @@ export class OoijScript extends Script {
     this.phase = 'cross'; this.holdT = 0; this.dawn = false; this.alarms = {}; this.patrols = [];
     this.objectives = [
       { text: g => `Bereik de veersteiger met 3 units (${this.atDock()}/3)`, done: () => this.phase !== 'cross' },
+      { text: g => this.dawn ? 'Versla Huilbek de Wolvenkoning' : 'Versla Huilbek de Wolvenkoning (komt bij zonsopgang)', done: g => this.dawn && !g.units.some(u => u.alive && u.kind === 'huilbek') },
       { text: () => `Houd de steiger vast tot zonsopgang${this.phase === 'hold' ? ` (${Math.max(0, Math.ceil(MISSION4.hold - this.holdT))} s)` : ''}`, done: () => this.phase === 'done' },
     ];
   }
@@ -503,6 +515,7 @@ export class OoijScript extends Script {
     this.units('footman', 'human', [[86, 55], [86, 56], [85, 57]]);
     this.units('archer', 'human', [[88, 58], [87, 58], [89, 58]]);
     this.units('priest', 'human', [[90, 58]]);
+    this.units('halberd', 'human', [[85, 56], [84, 57]]);
     for (const u of g.units) u.noFood = true;
     const dock = this.place('dock', 'neutral', 50, 6);
     this.dockAt = [dock.tx + 1, dock.ty + 2.5];
@@ -511,7 +524,7 @@ export class OoijScript extends Script {
     for (const [x, y] of [[69, 17], [58, 13], [62, 27], [48, 18], [83, 25]]) {
       const b = this.place('orctower', 'orc', x, y); if (b) b.brazier = true;
       this.units('spear', 'orc', [[x + 2, y + 2], [x - 1, y + 2], [x + 2, y - 1]]);
-      this.units('grunt', 'orc', [[x + 3, y], [x - 1, y]]);
+      this.units('grunt', 'orc', [[x + 3, y]]);
     }
     // wolfrijders op patrouille
     const P = [[[66, 30], [66, 16], [80, 15], [88, 24]], [[58, 20], [46, 14], [55, 9], [62, 16]], [[84, 44], [70, 46], [62, 36], [72, 42]], [[44, 26], [52, 24], [58, 30]]];
@@ -555,13 +568,13 @@ export class OoijScript extends Script {
     this.msg('Alles wat ze hebben, komt op de steiger af!', '#ff7060'); g.sfx('alert');
     const dock = { x: this.dockAt[0] * TILE, y: this.dockAt[1] * TILE, alive: true };
     for (const u of this.orcs()) { this.attackers.add(u); g.commandMove([u], Math.floor(this.dockAt[0]), Math.floor(this.dockAt[1]) + 1, true); }
-    this.wave(['grunt', 'grunt', 'grunt', 'grunt', 'spear', 'spear', 'spear', 'wolf', 'wolf', 'shaman'], 38, 16);
+    this.wave(['grunt', 'grunt', 'berserker', 'spear', 'spear', 'wolf', 'wolf', 'shaman', 'huilbek'], 38, 16);
     this.later(45, 'secondWave');
     this.patrols = [];
   }
   secondWave() {
     if (this.phase !== 'hold') return;
-    this.wave(['grunt', 'grunt', 'grunt', 'wolf', 'wolf', 'wolf', 'spear', 'spear'], 40, 9);
+    this.wave(['grunt', 'troll', 'berserker', 'wolf', 'spear'], 40, 9);
     this.msg('Nog meer orks langs de Waal!', '#ff7060'); this.g.sfx('alert');
   }
   focus() { return this.dawn ? this.humans().find(u => this.near(u, this.dockAt[0], this.dockAt[1], 8)) || null : null; }
@@ -586,10 +599,11 @@ const HEAD = [21, 9];
 export class WaalbrugScript extends Script {
   constructor() {
     super('Missie 5: De Waalbrug', { x0: 14, y0: 0, x1: 69, y1: 55 },
-      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'knight', 'catapult'], abilities: ['heilig', 'kruitvat'] });
+      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'knight', 'catapult', 'crossbow', 'halberd'], abilities: ['heilig', 'kruitvat'] });
     this.reinfT = 0; this.reinfN = 0; this.chosen = null; this.towers = [];
     this.objectives = [
       { text: () => `Vernietig de ork-wachttorens bij de brug (${this.towers.filter(b => b.alive).length} over)`, done: () => this.towers.every(b => !b.alive) },
+      { text: () => 'Versla Brugwachter IJzerbuik', done: g => !g.units.some(u => u.alive && u.kind === 'ijzerbuik') },
       { text: () => 'Verover het bruggenhoofd (geen orks meer bij de brug)', done: () => this.flags.head },
       { text: () => 'Kies wat er met de brug gebeurt', done: () => !!this.chosen },
     ];
@@ -617,6 +631,7 @@ export class WaalbrugScript extends Script {
     this.units('grunt', 'orc', [[20, 10], [22, 10], [21, 9], [19, 9], [23, 9], [24, 9]]);
     this.units('spear', 'orc', [[18, 10], [25, 10], [24, 11], [17, 11]]);
     this.units('shaman', 'orc', [[21, 11]]);
+    this.units('ijzerbuik', 'orc', [[21, 10]]);
     this.units('grunt', 'orc', [[36, 27], [36, 28]]);
     this.reinfT = M.reinforceFirst; this.garT = M.garrisonEvery;
     for (let y = 44; y < 56; y++) for (let x = 44; x < 64; x++) g.explored[idx(x, y)] = 1;
@@ -636,7 +651,8 @@ export class WaalbrugScript extends Script {
       if (this.reinfT <= 0) {
         this.reinfT = M.reinforceEvery;
         const n = M.reinforceStart + Math.floor(this.reinfN++ / 2);
-        this.wave(Array.from({ length: n }, (_, i) => i % 4 === 3 ? 'wolf' : i % 3 === 2 ? 'spear' : 'grunt'), 20, 1, this.nearestHuman(21, 6, false));
+        this.wave(Array.from({ length: n }, (_, i) => i % 4 === 3 ? 'wolf' : i % 3 === 2 ? 'spear' : i % 2 ? 'berserker' : 'grunt').concat(this.reinfN % 3 === 2 ? ['troll'] : []), 20, 1, this.nearestHuman(21, 6, false));
+        if (this.reinfN % 3 === 2) { this.wave(['ram'], 20, 3, this.nearestHuman(21, 6, true)); this.msg('Er rijdt een stormram over de brug, recht op je gebouwen af!', '#ff7060'); }
         this.msg('Er trekt ork-versterking over de Waalbrug!', '#ff9070'); g.sfx('alert');
       }
     }

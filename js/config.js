@@ -8,6 +8,8 @@ export const UNITS = {
   peasant: { name: 'Boer', hp: 30, armor: 0, dmg: 3, range: 1, sight: 4, speed: 2.2, cd: 1.2, cost: { gold: 400, wood: 0 }, time: 10, food: 1, worker: true, sprite: 'peasant', voice: 'human', ability: 'kruitvat' },
   footman: { name: 'Voetsoldaat', hp: 60, armor: 2, dmg: 8, range: 1, sight: 4, speed: 2.2, cd: 1.0, cost: { gold: 600, wood: 0 }, time: 12, food: 1, sprite: 'footman', voice: 'human' },
   archer:  { name: 'Boogschutter', hp: 40, armor: 0, dmg: 6, range: 4.5, sight: 6, speed: 2.2, cd: 1.4, cost: { gold: 500, wood: 50 }, time: 12, food: 1, ranged: 'arrow', req: 'lumbermill', sprite: 'archer', voice: 'human' },
+  crossbow: { name: 'Kruisboogschutter', hp: 45, armor: 1, dmg: 11, range: 5.5, sight: 7, speed: 2.0, cd: 2.2, cost: { gold: 600, wood: 100 }, time: 14, food: 1, ranged: 'arrow', pierce: 3, req: 'lumbermill', sprite: 'crossbow', voice: 'human' },
+  halberd:  { name: 'Hellebaardier', hp: 80, armor: 3, dmg: 10, range: 1, sight: 4, speed: 2.0, cd: 1.2, cost: { gold: 650, wood: 50 }, time: 14, food: 1, vsBig: 1.8, sprite: 'halberd', voice: 'human' },
   knight:  { name: 'Ridder te paard', hp: 100, armor: 4, dmg: 10, range: 1, sight: 5, speed: 3.2, cd: 1.1, cost: { gold: 800, wood: 100 }, time: 16, food: 1, req: 'lumbermill', sprite: 'knight', voice: 'human' },
   hero:    { name: 'Heer Bommel', hp: 240, armor: 5, dmg: 14, range: 1, sight: 6, speed: 3.0, cd: 1.0, food: 0, sprite: 'hero', hero: true, voice: 'hero', ability: 'beukslag' },
   // Vrienden van heer Bommel (helden)
@@ -24,17 +26,26 @@ export const UNITS = {
   peon:    { name: 'Peon', hp: 30, armor: 0, dmg: 3, range: 1, sight: 4, speed: 2.2, cd: 1.2, cost: { gold: 400, wood: 0 }, time: 10, food: 1, worker: true, sprite: 'peon', voice: 'orc' },
   grunt:   { name: 'Grunt', hp: 65, armor: 2, dmg: 8, range: 1, sight: 4, speed: 2.2, cd: 1.0, cost: { gold: 600, wood: 0 }, time: 12, food: 1, sprite: 'grunt', voice: 'orc' },
   spear:   { name: 'Speerwerper', hp: 40, armor: 0, dmg: 6, range: 4, sight: 6, speed: 2.2, cd: 1.5, cost: { gold: 500, wood: 50 }, time: 12, food: 1, ranged: 'spear', sprite: 'spear', voice: 'orc' },
-  wolf:    { name: 'Wolfrijder', hp: 95, armor: 3, dmg: 10, range: 1, sight: 5, speed: 3.4, cd: 1.1, cost: { gold: 800, wood: 100 }, time: 16, food: 1, sprite: 'wolf', voice: 'orc' },
+  wolf:    { name: 'Wolfrijder', hp: 95, armor: 3, dmg: 10, range: 1, sight: 5, speed: 3.4, cd: 1.1, cost: { gold: 800, wood: 100 }, time: 16, food: 1, big: true, sprite: 'wolf', voice: 'orc' },
+  berserker: { name: 'Berserker', hp: 55, armor: 0, dmg: 12, range: 1, sight: 5, speed: 2.8, cd: 0.8, cost: { gold: 650, wood: 0 }, time: 13, food: 1, sprite: 'berserker', voice: 'orc' },
+  troll:   { name: 'Bergtrol', hp: 220, armor: 3, dmg: 18, range: 1, sight: 5, speed: 1.6, cd: 1.8, cost: { gold: 1000, wood: 100 }, time: 20, food: 2, siege: 1.5, big: true, scale: 1.35, sprite: 'troll', voice: 'orc' },
+  ram:     { name: 'Stormram', hp: 200, armor: 5, dmg: 40, range: 1, sight: 4, speed: 1.3, cd: 3.0, cost: { gold: 900, wood: 300 }, time: 22, food: 1, siege: 2.5, onlyBuildings: true, big: true, sprite: 'ram', voice: 'orc' },
+  // Eindbazen
+  grutsnor: { name: 'Grutsnor de Brandstichter', hp: 260, armor: 3, dmg: 14, range: 1, sight: 6, speed: 2.4, cd: 1.0, food: 0, big: true, scale: 1.3, boss: ['fire', 'warcry'], sprite: 'grutsnor', voice: 'orc' },
+  krakgrom: { name: 'Krakgrom de Bergbaas', hp: 420, armor: 4, dmg: 17, range: 1, sight: 6, speed: 1.8, cd: 1.6, food: 0, big: true, scale: 1.55, siege: 1.5, boss: ['stomp'], sprite: 'krakgrom', voice: 'orc' },
+  zwartveer: { name: 'Zwartveer de Geestenroeper', hp: 300, armor: 1, dmg: 12, range: 6, sight: 7, speed: 2.0, cd: 1.8, food: 0, ranged: 'bolt', big: true, scale: 1.3, summon: { kind: 'spiritwolf', count: 2, cd: 24, life: 25 }, boss: ['chain', 'heal'], sprite: 'zwartveer', voice: 'orc' },
+  huilbek: { name: 'Huilbek de Wolvenkoning', hp: 380, armor: 3, dmg: 14, range: 1, sight: 7, speed: 3.6, cd: 1.0, food: 0, big: true, scale: 1.35, boss: ['howl', 'stomp'], sprite: 'huilbek', voice: 'orc' },
+  ijzerbuik: { name: 'Brugwachter IJzerbuik', hp: 520, armor: 7, dmg: 17, range: 1, sight: 6, speed: 1.8, cd: 1.5, food: 0, big: true, scale: 1.5, boss: ['stomp', 'call'], call: { at: 0.5, kinds: ['grunt', 'grunt', 'berserker', 'spear'] }, sprite: 'ijzerbuik', voice: 'orc' },
   shaman:  { name: 'Shamaan', hp: 90, armor: 1, dmg: 11, range: 5, sight: 7, speed: 2.0, cd: 2.0, food: 1, ranged: 'bolt', summon: { kind: 'spiritwolf', count: 2, cd: 26, life: 30 }, sprite: 'shaman', voice: 'orc' },
-  spiritwolf: { name: 'Geestwolf', hp: 55, armor: 1, dmg: 7, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, summoned: true, sprite: 'spiritwolf', voice: 'orc' },
-  gorbak:  { name: 'Gorbak Schedelbreker', hp: 420, armor: 6, dmg: 18, range: 1, sight: 6, speed: 2.4, cd: 1.2, food: 0, sprite: 'gorbak', hero: true, voice: 'orc' },
+  spiritwolf: { name: 'Geestwolf', hp: 55, armor: 1, dmg: 7, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, summoned: true, big: true, sprite: 'spiritwolf', voice: 'orc' },
+  gorbak:  { name: 'Gorbak Schedelbreker', hp: 600, armor: 6, dmg: 18, range: 1, sight: 6, speed: 2.4, cd: 1.2, food: 0, big: true, scale: 1.35, boss: ['stomp', 'warcry', 'call'], call: { at: 0.25, kinds: ['grunt', 'grunt', 'berserker'] }, sprite: 'gorbak', hero: true, voice: 'orc' },
 };
 
 export const BUILDINGS = {
   // Ridders
   townhall:   { name: 'Raadhuis', size: 4, hp: 1200, armor: 5, cost: { gold: 1200, wood: 800 }, time: 60, food: 4, trains: ['peasant'], dropoff: ['gold', 'wood'], sight: 6 },
   farm:       { name: 'Boerderij', size: 2, hp: 400, armor: 2, cost: { gold: 500, wood: 250 }, time: 20, food: 4, sight: 3 },
-  barracks:   { name: 'Kazerne', size: 3, hp: 800, armor: 3, cost: { gold: 700, wood: 450 }, time: 30, trains: ['footman', 'archer', 'knight', 'catapult'], sight: 4 },
+  barracks:   { name: 'Kazerne', size: 3, hp: 800, armor: 3, cost: { gold: 700, wood: 450 }, time: 30, trains: ['footman', 'archer', 'crossbow', 'halberd', 'knight', 'catapult'], sight: 4 },
   church:     { name: 'Kerk van Zyfflich', size: 3, hp: 1000, armor: 5, cost: { gold: 0, wood: 0 }, time: 1, trains: ['priest'], sight: 5 },
   dock:       { name: 'Veersteiger', size: 2, hp: 1, armor: 99, cost: { gold: 0, wood: 0 }, time: 1, sight: 0, neutral: true },
   lumbermill: { name: 'Houtzagerij', size: 3, hp: 600, armor: 2, cost: { gold: 600, wood: 450 }, time: 25, dropoff: ['wood'], sight: 4 },
@@ -42,7 +53,7 @@ export const BUILDINGS = {
   // Orks
   greathall:   { name: 'Burcht op het Valkhof', size: 4, cost: { gold: 1200, wood: 800 }, time: 60, hp: 2200, armor: 6, trains: ['peon'], dropoff: ['gold', 'wood'], food: 6, sight: 6 },
   pigfarm:     { name: 'Varkenskot', size: 2, cost: { gold: 500, wood: 250 }, time: 20, hp: 400, armor: 2, food: 4, sight: 3 },
-  orcbarracks: { name: 'Ork-kazerne', size: 3, cost: { gold: 700, wood: 450 }, time: 30, hp: 800, armor: 3, trains: ['grunt', 'spear', 'wolf'], sight: 4 },
+  orcbarracks: { name: 'Ork-kazerne', size: 3, cost: { gold: 700, wood: 450 }, time: 30, hp: 800, armor: 3, trains: ['grunt', 'spear', 'wolf', 'berserker', 'troll', 'ram'], sight: 4 },
   orctower:    { name: 'Ork-uitkijk', size: 2, cost: { gold: 550, wood: 200 }, time: 25, hp: 500, armor: 5, attack: { dmg: 7, range: 6, cd: 1.6, ranged: 'spear' }, sight: 7 },
   // Neutraal
   goldmine:    { name: 'Goudmijn', size: 3, cost: { gold: 0, wood: 0 }, time: 1, hp: 1, armor: 99, sight: 0, neutral: true },
@@ -81,9 +92,18 @@ export const MISSION1 = {
   spawn: [47, 47],
   waves: [
     { at: 150, units: ['grunt', 'grunt'] },
-    { at: 300, units: ['grunt', 'grunt', 'grunt'] },
-    { at: 450, units: ['grunt', 'grunt', 'grunt', 'grunt', 'grunt'], burn: 8, friend: 25 },
+    { at: 300, units: ['grunt', 'berserker', 'grunt'] },
+    { at: 450, units: ['grunt', 'grunt', 'berserker', 'grunt', 'grutsnor'], burn: 8, friend: 25 },
   ],
+};
+
+// Aanvallen van eindbazen (cd = afkoeltijd)
+export const BOSS = {
+  stomp:  { cd: 11, radius: 2.2, dmg: 18, push: 1.6, text: 'GRONDSLAG!' },
+  warcry: { cd: 20, radius: 6, dur: 7, speed: 1.25, dmg: 1.2, text: 'WAAAGH!' },
+  howl:   { cd: 20, radius: 8, dur: 7, speed: 1.3, dmg: 1.25, text: 'AWOEEE!' },
+  chain:  { cd: 9, dmg: 15, jumps: 3, range: 6 },
+  heal:   { cd: 9, amount: 20, radius: 5 },
 };
 
 // Missie 2: De Duivelsberg

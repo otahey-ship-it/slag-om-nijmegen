@@ -13,7 +13,7 @@ const BUILD_KEYS = { farm: 'f', barracks: 'k', lumbermill: 'h', tower: 't', town
 const ABILITY_KEYS = ['q', 'e', 'r', 't', 'y', 'u'];
 let PORTRAIT = () => null;
 export function setPortraits(fn) { PORTRAIT = fn; }
-const TRAIN_KEYS = { peasant: 'b', footman: 'v', archer: 'o', knight: 'r', peon: 'p', grunt: 'g', spear: 's', wolf: 'w' };
+const TRAIN_KEYS = { peasant: 'b', footman: 'v', archer: 'o', crossbow: 'x', halberd: 'e', knight: 'r', catapult: 'c', priest: 'p', peon: 'p', grunt: 'g', spear: 's', wolf: 'w' };
 
 export class UI {
   constructor(game, rend, sound) {
@@ -346,6 +346,7 @@ export class UI {
     const st = g.ai.status || `golf ${g.ai.wave}, volgende over ${Math.max(0, Math.ceil(g.ai.waveT))} s`;
     this.text(o, `${mm}:${ss}  ·  ${st}`, 880, 23, { size: 16, color: '#d8c8a8' });
     if (g.script) this.drawObjectives(o);
+    this.drawBossBar(o);
     this.text(o, 'F1 help · P pauze · N geluid', SW - 16, 23, { size: 15, color: '#bca880', align: 'right' });
     // knop Opslaan
     const sb = this.saveBtn = { x: SW - 318, y: 8, w: 104, h: 28 }, hov = this.mouse.x >= sb.x && this.mouse.x < sb.x + sb.w && this.mouse.y >= sb.y && this.mouse.y < sb.y + sb.h;
@@ -370,6 +371,18 @@ export class UI {
       this.text(o, 'Pauze', SW / 2, 360, { size: 54, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
       this.text(o, 'Druk op P om verder te spelen', SW / 2, 410, { size: 22, align: 'center' });
     }
+  }
+
+  // levensbalk van een eindbaas die in beeld is geweest
+  drawBossBar(o) {
+    const b = this.g.units.find(u => u.alive && u.stats.boss && u.announced);
+    if (!b) return;
+    const w = 460, x = (SW - w) / 2, y = VIEW_BOTTOM - 66, f = Math.max(0, b.hp / b.maxHp);
+    o.fillStyle = 'rgba(14,6,4,0.8)'; o.beginPath(); o.roundRect(x - 10, y, w + 20, 52, 9); o.fill(); o.strokeStyle = '#b0281c'; o.lineWidth = 1.5; o.stroke();
+    this.text(o, b.name, SW / 2, y + 15, { size: 18, color: '#ffb080', align: 'center', font: FONT_TITLE, bold: true });
+    o.fillStyle = '#2a0a06'; o.fillRect(x, y + 28, w, 14);
+    const gr = o.createLinearGradient(0, y + 28, 0, y + 42); gr.addColorStop(0, '#ff5030'); gr.addColorStop(1, '#8a1408');
+    o.fillStyle = gr; o.fillRect(x, y + 28, w * f, 14); o.strokeStyle = 'rgba(255,200,150,0.5)'; o.lineWidth = 1; o.strokeRect(x, y + 28, w, 14);
   }
 
   drawObjectives(o) {

@@ -25,6 +25,8 @@ Zes missies staan in `js/missions.js` (`MISSIONS`). Een missie met `script` krij
 
 Missie-effecten op `Game`: `darkness` en `sightMul` (nacht), `orcDmgMul`/`wolfDmgMul`, `bombs` (kruitvaten), `choice` (keuzevenster, pauzeert het spel), `camGoal` (camera), `mapDirty` (grond opnieuw tekenen). Een script kan `hill(x, y)` + `hillBonus` hebben voor extra bereik op de heuvel. Neutrale units (zoals Anselm voor zijn bevrijding) doen niets.
 
+Eindbazen: units met `boss: [...]` in `UNITS` (aanvallen in `BOSS` in config, uitgevoerd in `Game.bossAct`): `stomp`, `warcry`, `howl`, `chain`, `heal`, `fire` (steekt gebouwen in brand), `call` (versterking bij een HP-grens). `scale` maakt een unit groter, `big` markeert grote doelen voor de hellebaardier (`vsBig`), `pierce` negeert pantser, `onlyBuildings` (stormram) valt alleen gebouwen aan.
+
 Flow: titel → intro → campagnekaart (`drawCampaign`) → briefing (`drawBriefing`) → spel (bij missie 6 eerst heldenkeuze) → eindscherm → terug naar de kaart. Voortgang staat in localStorage (`loadProgress`, `saveWin`).
 
 Opslaan (`js/save.js`): units, gebouwen, AI/missiescript en kaartdata gaan als JSON in localStorage; verwijzingen tussen units en gebouwen worden `{ $e: id }`. Bewaar in een missiescript dus alleen data (geplande gebeurtenissen als methodenaam via `later(sec, 'methode')`, geen closures). Nieuwe velden op `Game` die bewaard moeten blijven, horen in `GAME_FIELDS` of `GAME_REFS`.

@@ -367,22 +367,32 @@ const TEAM = { human: '#2c58c0', orc: '#b0281c' };
 function figure(o, x, y, kind, team, frame, carry) {
   const orc = team === 'orc', tc = TEAM[team];
   const villager = kind === 'peasant' || kind === 'peon';
-  const skin = orc ? '#6a9a34' : '#e8b890', big = kind === 'gorbak' ? 1.25 : orc ? 1.12 : 1;
+  const skin = orc ? (kind === 'ijzerbuik' ? '#5a7a3a' : '#6a9a34') : '#e8b890', big = kind === 'gorbak' ? 1.25 : orc ? 1.12 : 1;
   const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
   // benen
   o.fillStyle = '#3a2a1a'; o.fillRect(x - 4 * big + leg, y - 9 * big, 3, 9 * big); o.fillRect(x + 1 * big - leg, y - 9 * big, 3, 9 * big);
   // lijf
-  const body = villager ? (orc ? '#7a5634' : '#9a7a4a') : kind === 'hero' ? '#f0cc4a' : kind === 'gorbak' ? '#2a2a32' : tc;
+  const body = villager ? (orc ? '#7a5634' : '#9a7a4a') : kind === 'hero' ? '#f0cc4a' : kind === 'gorbak' ? '#2a2a32'
+    : kind === 'berserker' ? '#6a9a34' : kind === 'grutsnor' ? '#5a2a1a' : kind === 'ijzerbuik' ? '#8a8e98' : kind === 'huilrider' ? '#2a2228'
+    : kind === 'crossbow' ? '#5a6a8a' : tc;
   const g = o.createLinearGradient(x - 6, 0, x + 6, 0); g.addColorStop(0, shade(body, 0.18)); g.addColorStop(1, shade(body, -0.32));
   o.fillStyle = g; o.beginPath(); o.roundRect(x - 6 * big, y - 21 * big, 12 * big, 13 * big, 3); o.fill();
   if (villager) { o.fillStyle = tc; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 2); }
   if (kind === 'hero') { o.fillStyle = TEAM.human; o.fillRect(x - 2, y - 20, 4, 11); }
+  if (kind === 'berserker') { o.fillStyle = '#b02010'; o.fillRect(x - 5, y - 18, 3, 1.5); o.fillRect(x + 2, y - 15, 3, 1.5); o.fillStyle = '#4a2a14'; o.fillRect(x - 7, y - 11, 14, 3); }
+  if (kind === 'ijzerbuik') { o.strokeStyle = '#4a4e58'; o.lineWidth = 1; for (let i = 0; i < 3; i++) { o.beginPath(); o.moveTo(x - 7, y - 19 + i * 4); o.lineTo(x + 7, y - 19 + i * 4); o.stroke(); } }
+  if (kind === 'crossbow' || kind === 'halberd') { o.fillStyle = TEAM.human; o.fillRect(x - 6, y - 15, 12, 2); }
   // hoofd
   o.fillStyle = skin; o.beginPath(); o.arc(x, y - 25 * big, 4.5 * big, 0, 7); o.fill();
+  if (kind === 'grutsnor') { o.fillStyle = '#c01810'; o.fillRect(x - 5, y - 29 * big, 10, 3); o.fillRect(x + 4, y - 28 * big, 4, 2); }
+  if (kind === 'ijzerbuik') { o.fillStyle = '#6a6e78'; o.beginPath(); o.arc(x, y - 27 * big, 5.6, Math.PI * 0.95, Math.PI * 2.05); o.fill(); o.fillStyle = '#e8dcb8'; for (const dx of [-6, 6]) { o.beginPath(); o.moveTo(x + dx, y - 27 * big); o.lineTo(x + dx * 1.6, y - 34 * big); o.lineTo(x + dx * 0.7, y - 26 * big); o.fill(); } }
+  if (kind === 'huilrider') { o.fillStyle = '#e8dcc0'; for (const dx of [-4, 0, 4]) { o.beginPath(); o.moveTo(x + dx - 1.5, y - 28 * big); o.lineTo(x + dx, y - 34 * big); o.lineTo(x + dx + 1.5, y - 28 * big); o.fill(); } }
   if (orc) { o.fillStyle = '#f4ecd0'; o.fillRect(x - 3, y - 23 * big, 1.5, 2.5); o.fillRect(x + 2, y - 23 * big, 1.5, 2.5); o.fillStyle = '#ff3010'; o.fillRect(x + 1, y - 26 * big, 1.5, 1.5); }
   else if (villager) { o.fillStyle = '#7a5a2a'; o.beginPath(); o.ellipse(x, y - 28, 6.5, 2.5, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 29, 3.5, Math.PI, 0); o.fill(); }
   else if (kind === 'hero') { o.fillStyle = '#4a2e16'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI * 0.9, Math.PI * 2.1); o.fill(); }
   else if (kind === 'archer') { o.fillStyle = '#2e6a24'; o.beginPath(); o.arc(x, y - 26, 5, Math.PI, 0); o.fill(); }
+  else if (kind === 'crossbow') { o.fillStyle = '#8a8e98'; o.beginPath(); o.ellipse(x, y - 28, 7.5, 2, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 28, 4.6, Math.PI, 0); o.fill(); }
+  else if (kind === 'halberd') { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); o.fillStyle = '#b02020'; o.fillRect(x - 1, y - 34, 2, 4); }
   else { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); }
   if (kind === 'gorbak') { o.fillStyle = '#e8dcb8'; for (const dx of [-7, 7]) { o.beginPath(); o.moveTo(x + dx, y - 22 * big); o.lineTo(x + dx * 1.5, y - 32 * big); o.lineTo(x + dx * 0.6, y - 22 * big); o.fill(); } }
   // wapens
@@ -395,6 +405,39 @@ function figure(o, x, y, kind, team, frame, carry) {
     o.beginPath(); o.moveTo(hx, hy); o.lineTo(hx + Math.sin(0.35 + a) * len, hy - Math.cos(0.35 + a) * len); o.stroke();
     if (kind === 'hero' || kind === 'gorbak') { const ex = hx + Math.sin(0.35 + a) * len, ey = hy - Math.cos(0.35 + a) * len; o.fillStyle = '#9ca0aa'; o.fillRect(ex - 5, ey - 4, 10, 7); }
     if (kind !== 'gorbak') { o.fillStyle = kind === 'hero' ? '#b02020' : tc; o.beginPath(); o.ellipse(x - 7 * big, y - 15 * big, 4, 6, 0, 0, 7); o.fill(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.stroke(); }
+  }
+  if (kind === 'berserker') {
+    for (const [dx, sgn] of [[7, 1], [-7, -1]]) {
+      const a = (atk ? 1.1 : 0.3) * sgn, hx = x + dx * big, hy = y - 14 * big;
+      o.strokeStyle = '#6a4424'; o.lineWidth = 2; o.beginPath(); o.moveTo(hx, hy); o.lineTo(hx + Math.sin(a) * 12, hy - Math.cos(a) * 12); o.stroke();
+      o.fillStyle = '#c8ccd4'; o.beginPath(); o.arc(hx + Math.sin(a) * 12, hy - Math.cos(a) * 12, 3.5, 0, 7); o.fill();
+    }
+  }
+  if (kind === 'grutsnor') {
+    const a = atk ? 1.0 : 0.2, hx = x + 8 * big, hy = y - 14 * big, ex = hx + Math.sin(a) * 15, ey = hy - Math.cos(a) * 15;
+    o.strokeStyle = '#5a3a1a'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(hx, hy); o.lineTo(ex, ey); o.stroke();
+    const fg = o.createRadialGradient(ex, ey - 3, 0, ex, ey - 3, 7); fg.addColorStop(0, '#fff4a0'); fg.addColorStop(0.5, '#ff9020'); fg.addColorStop(1, 'rgba(200,40,0,0)');
+    o.fillStyle = fg; o.beginPath(); o.arc(ex, ey - 3, 7, 0, 7); o.fill();
+    o.strokeStyle = '#c8ccd4'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(x - 7 * big, y - 14 * big); o.lineTo(x - 7 * big - 6, y - 28 * big); o.stroke();
+  }
+  if (kind === 'ijzerbuik') {
+    o.fillStyle = '#5a5e68'; o.beginPath(); o.roundRect(x - 13, y - 24, 9, 16, 3); o.fill(); o.strokeStyle = '#b02a1e'; o.lineWidth = 2; o.stroke();
+    const a = atk ? 1.0 : 0.25, hx = x + 8 * big, hy = y - 14 * big, ex = hx + Math.sin(a) * 15, ey = hy - Math.cos(a) * 15;
+    o.strokeStyle = '#4a3220'; o.lineWidth = 3; o.beginPath(); o.moveTo(hx, hy); o.lineTo(ex, ey); o.stroke();
+    o.fillStyle = '#6a6e78'; o.beginPath(); o.arc(ex, ey, 5, 0, 7); o.fill(); o.fillStyle = '#c8ccd4'; for (let i = 0; i < 6; i++) { const b = i * 1.05; o.fillRect(ex + Math.cos(b) * 5 - 1, ey + Math.sin(b) * 5 - 1, 2, 2); }
+  }
+  if (kind === 'huilrider') { o.strokeStyle = '#d0d0d8'; o.lineWidth = 3; const a = atk ? 1.0 : 0.3; o.beginPath(); o.moveTo(x + 7, y - 14); o.lineTo(x + 7 + Math.sin(a) * 17, y - 14 - Math.cos(a) * 17); o.stroke(); }
+  if (kind === 'crossbow') {
+    const cx2 = x + 7, cy2 = y - 16;
+    o.strokeStyle = '#6a4424'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(cx2 - 3, cy2 + 2); o.lineTo(cx2 + 9, cy2 - 1); o.stroke();
+    o.strokeStyle = '#8a8e98'; o.lineWidth = 1.8; o.beginPath(); o.arc(cx2 + 7, cy2 - 1, 5, -1.9, 1.9 - Math.PI * 2 + Math.PI * 2, false); o.stroke();
+    if (!atk) { o.strokeStyle = '#e8e0c8'; o.lineWidth = 1; o.beginPath(); o.moveTo(cx2, cy2 + 1); o.lineTo(cx2 + 11, cy2 - 1.5); o.stroke(); }
+  }
+  if (kind === 'halberd') {
+    const a = atk ? 0.9 : 0.12, bx = x + 7, by = y - 4, tx2 = bx + Math.sin(a) * 34, ty2 = by - Math.cos(a) * 34;
+    o.strokeStyle = '#6a4424'; o.lineWidth = 2; o.beginPath(); o.moveTo(bx, by); o.lineTo(tx2, ty2); o.stroke();
+    o.save(); o.translate(tx2, ty2); o.rotate(a); o.fillStyle = '#c8ccd4'; o.beginPath(); o.moveTo(0, 4); o.lineTo(7, 1); o.lineTo(7, 9); o.closePath(); o.fill(); o.beginPath(); o.moveTo(-1, 0); o.lineTo(0, -6); o.lineTo(1, 0); o.fill(); o.restore();
+    o.fillStyle = TEAM.human; o.beginPath(); o.ellipse(x - 7, y - 15, 4, 6, 0, 0, 7); o.fill();
   }
   if (kind === 'archer') { o.strokeStyle = '#7a5230'; o.lineWidth = 2; o.beginPath(); o.arc(x + 8, y - 16, 8, -1.2, 1.2); o.stroke(); o.strokeStyle = '#e8e0c8'; o.lineWidth = 1; o.beginPath(); o.moveTo(x + 8 + Math.cos(-1.2) * 8, y - 16 + Math.sin(-1.2) * 8); o.lineTo(x + (atk ? 2 : 8 + Math.cos(1.2) * 8 * 0.3), y - 16); o.lineTo(x + 8 + Math.cos(1.2) * 8, y - 16 + Math.sin(1.2) * 8); o.stroke(); }
   if (kind === 'spear') { o.strokeStyle = '#7a5a34'; o.lineWidth = 2; const a = atk ? -0.6 : 0.2; o.beginPath(); o.moveTo(x + 6, y - 8); o.lineTo(x + 6 + Math.sin(a) * 26, y - 8 - Math.cos(a) * 26); o.stroke(); o.fillStyle = '#d0d0d8'; const tx2 = x + 6 + Math.sin(a) * 26, ty2 = y - 8 - Math.cos(a) * 26; o.beginPath(); o.moveTo(tx2, ty2 - 4); o.lineTo(tx2 + 3, ty2 + 2); o.lineTo(tx2 - 3, ty2 + 2); o.fill(); }
@@ -410,8 +453,8 @@ function figure(o, x, y, kind, team, frame, carry) {
 // Priester, broeder Anselm en de ork-shamaan: lange gewaden
 function robed(o, x, y, kind, frame) {
   const leg = frame === 1 ? 1.5 : frame === 2 ? -1.5 : 0, atk = frame === 3;
-  const orc = kind === 'shaman', big = orc ? 1.12 : 1;
-  const robe = kind === 'anselm' ? '#ece4d4' : orc ? '#5a2a22' : '#7a5a3a';
+  const orc = kind === 'shaman' || kind === 'zwartveer', big = orc ? 1.12 : 1, zv = kind === 'zwartveer';
+  const robe = kind === 'anselm' ? '#ece4d4' : zv ? '#2a1a30' : orc ? '#5a2a22' : '#7a5a3a';
   const g = o.createLinearGradient(x - 8, 0, x + 8, 0); g.addColorStop(0, shade(robe, 0.15)); g.addColorStop(1, shade(robe, -0.35));
   o.fillStyle = g; o.beginPath(); o.moveTo(x - 5 * big, y - 21 * big); o.lineTo(x + 5 * big, y - 21 * big); o.lineTo(x + 8 * big + leg * 0.5, y); o.lineTo(x - 8 * big + leg * 0.5, y); o.fill();
   o.fillStyle = kind === 'anselm' ? '#d8b040' : orc ? '#c8b890' : '#c8a060'; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 1.6); // koord / riem
@@ -422,7 +465,7 @@ function robed(o, x, y, kind, frame) {
     o.fillStyle = '#f4ecd0'; o.fillRect(x - 3, y - 23 * big, 1.5, 2.5); o.fillRect(x + 2, y - 23 * big, 1.5, 2.5);
     o.fillStyle = '#ff3010'; o.fillRect(x + 1, y - 26 * big, 1.5, 1.5);
     // veren
-    for (const [dx, c] of [[-4, '#d84020'], [0, '#f0d060'], [4, '#2a2a2a']]) { o.strokeStyle = c; o.lineWidth = 2; o.beginPath(); o.moveTo(x + dx * 0.6, y - 29 * big); o.lineTo(x + dx, y - 37 * big); o.stroke(); }
+    for (const [dx, c] of zv ? [[-5, '#101010'], [-2, '#2a2a2a'], [2, '#101010'], [5, '#3a1a4a']] : [[-4, '#d84020'], [0, '#f0d060'], [4, '#2a2a2a']]) { o.strokeStyle = c; o.lineWidth = 2; o.beginPath(); o.moveTo(x + dx * 0.6, y - 29 * big); o.lineTo(x + dx, y - 37 * big); o.stroke(); }
   } else {
     o.fillStyle = '#e8b890'; o.beginPath(); o.arc(x, y - 25, 4.5, 0, 7); o.fill();
     o.fillStyle = shade(robe, -0.15); o.beginPath(); o.arc(x, y - 26, 5.4, Math.PI * 1.0, Math.PI * 2.0); o.fill(); // kap
@@ -433,11 +476,39 @@ function robed(o, x, y, kind, frame) {
   o.strokeStyle = orc ? '#4a3220' : '#8a6a3a'; o.lineWidth = 2; o.beginPath(); o.moveTo(sx, y); o.lineTo(sx, top); o.stroke();
   if (orc) {
     o.fillStyle = '#e8dcc0'; o.beginPath(); o.arc(sx, top - 3, 3.6, 0, 7); o.fill(); o.fillStyle = '#1a1a1a'; o.fillRect(sx - 2, top - 4, 1.5, 1.5); o.fillRect(sx + 0.5, top - 4, 1.5, 1.5);
-    const gg = o.createRadialGradient(sx, top - 3, 0, sx, top - 3, atk ? 9 : 6); gg.addColorStop(0, 'rgba(160,255,240,0.8)'); gg.addColorStop(1, 'rgba(60,200,220,0)'); o.fillStyle = gg; o.beginPath(); o.arc(sx, top - 3, atk ? 9 : 6, 0, 7); o.fill();
+    const gg = o.createRadialGradient(sx, top - 3, 0, sx, top - 3, atk ? 9 : 6); gg.addColorStop(0, zv ? 'rgba(220,160,255,0.9)' : 'rgba(160,255,240,0.8)'); gg.addColorStop(1, zv ? 'rgba(140,60,220,0)' : 'rgba(60,200,220,0)'); o.fillStyle = gg; o.beginPath(); o.arc(sx, top - 3, atk ? 9 : 6, 0, 7); o.fill();
   } else {
     const gg = o.createRadialGradient(sx, top - 2, 0, sx, top - 2, atk ? 8 : 5); gg.addColorStop(0, '#fffbe0'); gg.addColorStop(0.5, '#f0c850'); gg.addColorStop(1, 'rgba(240,200,80,0)');
     o.fillStyle = gg; o.beginPath(); o.arc(sx, top - 2, atk ? 8 : 5, 0, 7); o.fill();
   }
+}
+
+// Bergtrol en Krakgrom: grote, zware lijven met een knots
+function brute(o, x, y, kind, frame) {
+  const boss = kind === 'krakgrom', leg = frame === 1 ? 2 : frame === 2 ? -2 : 0, atk = frame === 3;
+  const skin = boss ? '#7a7a5a' : '#6a7a8a';
+  o.fillStyle = shade(skin, -0.25); o.fillRect(x - 6 + leg, y - 11, 5, 11); o.fillRect(x + 1 - leg, y - 11, 5, 11);
+  const g = o.createLinearGradient(x - 10, 0, x + 10, 0); g.addColorStop(0, shade(skin, 0.15)); g.addColorStop(1, shade(skin, -0.35));
+  o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 20, 10, 11, 0, 0, 7); o.fill();
+  o.fillStyle = boss ? '#3a2a1a' : '#5a4a2a'; o.fillRect(x - 9, y - 13, 18, 5);
+  o.fillStyle = skin; o.beginPath(); o.arc(x + 2, y - 32, 5, 0, 7); o.fill();
+  o.fillStyle = '#f4ecd0'; o.fillRect(x, y - 30, 1.5, 2.5); o.fillRect(x + 4, y - 30, 1.5, 2.5); o.fillStyle = '#ffd030'; o.fillRect(x + 3, y - 34, 1.5, 1.5);
+  if (boss) { o.fillStyle = '#e8dcc0'; o.beginPath(); o.arc(x + 2, y - 35, 5.5, Math.PI, 0); o.fill(); o.fillStyle = '#1a1a1a'; o.fillRect(x - 1, y - 37, 2, 2); o.fillRect(x + 3, y - 37, 2, 2); }
+  const a = atk ? 1.3 : 0.15, hx = x + 9, hy = y - 22, len = boss ? 22 : 18, ex = hx + Math.sin(a) * len, ey = hy - Math.cos(a) * len;
+  o.strokeStyle = '#5a3a1a'; o.lineWidth = boss ? 5 : 4; o.beginPath(); o.moveTo(hx, hy); o.lineTo(ex, ey); o.stroke();
+  o.fillStyle = '#4a3220'; o.beginPath(); o.ellipse(ex, ey, boss ? 6 : 5, boss ? 8 : 6, a, 0, 7); o.fill();
+  if (boss) { o.fillStyle = '#c8ccd4'; for (let i = 0; i < 5; i++) { const b = i * 1.25; o.fillRect(ex + Math.cos(b) * 6 - 1, ey + Math.sin(b) * 7 - 1, 2.5, 2.5); } }
+}
+
+// Stormram van de orks
+function ramArt(o, x, y, frame) {
+  const roll = frame === 1 ? 0.4 : frame === 2 ? -0.4 : 0, hit = frame === 3 ? 5 : 0;
+  for (const wx of [-12, 0, 12]) { o.fillStyle = '#3a2410'; o.beginPath(); o.arc(x + wx, y - 4, 4.5, 0, 7); o.fill(); o.strokeStyle = '#7a5a34'; o.lineWidth = 1; o.beginPath(); o.moveTo(x + wx + Math.cos(roll) * 4, y - 4 + Math.sin(roll) * 4); o.lineTo(x + wx - Math.cos(roll) * 4, y - 4 - Math.sin(roll) * 4); o.stroke(); }
+  o.fillStyle = '#5a3a1c'; o.fillRect(x - 18, y - 12, 36, 6);
+  o.fillStyle = '#6e4e30'; o.beginPath(); o.moveTo(x - 18, y - 12); o.lineTo(x - 10, y - 26); o.lineTo(x + 10, y - 26); o.lineTo(x + 18, y - 12); o.fill();
+  o.strokeStyle = '#3a2414'; o.lineWidth = 1; for (let i = -14; i <= 14; i += 5) { o.beginPath(); o.moveTo(x + i, y - 12); o.lineTo(x + i * 0.6, y - 26); o.stroke(); }
+  o.fillStyle = '#4a3220'; o.fillRect(x - 8 + hit, y - 18, 30, 6); o.fillStyle = '#5a5e68'; o.beginPath(); o.arc(x + 22 + hit, y - 15, 5, 0, 7); o.fill();
+  o.fillStyle = '#b0281c'; o.fillRect(x - 6, y - 30, 3, 6); o.beginPath(); o.moveTo(x - 3, y - 30); o.lineTo(x + 6, y - 28); o.lineTo(x - 3, y - 25); o.fill();
 }
 
 // De blijde: een houten werpmachine op wielen
@@ -557,16 +628,17 @@ function mount(o, x, y, kind, team, frame) {
     o.restore();
     return;
   }
-  const wolf = kind === 'wolf', hb = wolf ? '#6a6460' : kind === 'hero' ? '#3a2a20' : '#e8e0d0';
+  const wolf = kind === 'wolf' || kind === 'huilbek', hb = kind === 'huilbek' ? '#d8d8dc' : wolf ? '#6a6460' : kind === 'hero' ? '#3a2a20' : '#e8e0d0';
   const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
   o.fillStyle = shade(hb, -0.2); for (const [dx, s] of [[-10, 1], [-6, -1], [6, 1], [10, -1]]) o.fillRect(x + dx + leg * s, y - 10, 3, 10);
   const g = o.createLinearGradient(0, y - 22, 0, y - 8); g.addColorStop(0, shade(hb, 0.1)); g.addColorStop(1, shade(hb, -0.3));
   o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 14, 14, 6.5, 0, 0, 7); o.fill();
   o.beginPath(); o.ellipse(x + 13, y - 20, 4, 6, 0.5, 0, 7); o.fill();
-  if (wolf) { o.fillStyle = '#4a4440'; o.beginPath(); o.moveTo(x + 13, y - 26); o.lineTo(x + 11, y - 31); o.lineTo(x + 16, y - 27); o.fill(); }
+  if (wolf) { o.fillStyle = kind === 'huilbek' ? '#a8a8b0' : '#4a4440'; o.beginPath(); o.moveTo(x + 13, y - 26); o.lineTo(x + 11, y - 31); o.lineTo(x + 16, y - 27); o.fill(); }
+  if (kind === 'huilbek') { o.fillStyle = '#ff3020'; o.fillRect(x + 14, y - 22, 2, 1.5); o.fillStyle = '#5a1a14'; o.fillRect(x - 9, y - 17, 18, 5); }
   else { o.fillStyle = kind === 'hero' ? '#b02020' : TEAM[team]; o.fillRect(x - 9, y - 17, 18, 6); o.fillStyle = '#f0cc4a'; o.fillRect(x - 9, y - 12, 18, 1.5); }
   // ruiter
-  const rk = wolf ? 'grunt' : kind === 'hero' ? 'hero' : 'footman';
+  const rk = kind === 'huilbek' ? 'huilrider' : wolf ? 'grunt' : kind === 'hero' ? 'hero' : 'footman';
   o.save(); figure(o, x - 1, y - 14, rk, team, frame === 3 ? 3 : 0); o.restore();
   if (kind === 'knight') { o.strokeStyle = '#c8a060'; o.lineWidth = 2; const a = frame === 3 ? 1.2 : 0.75; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x - 4 + Math.sin(a) * 30, y - 24 - Math.cos(a) * 30); o.stroke(); }
 }
@@ -593,7 +665,7 @@ function camel(o, x, y, frame) {
 }
 
 export const UNITS_ART = {};
-const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'], ROBED = ['priest', 'anselm', 'shaman'];
+const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel', 'huilbek'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'], ROBED = ['priest', 'anselm', 'shaman', 'zwartveer'];
 function unitCanvas(kind, team, frame, carry) {
   const c = mk(80, 84), o = c.getContext('2d');
   o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, MOUNTED.includes(kind) ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
@@ -601,12 +673,14 @@ function unitCanvas(kind, team, frame, carry) {
   else if (FRIENDS.includes(kind)) friend(o, 40, 66, kind, frame);
   else if (ROBED.includes(kind)) robed(o, 40, 66, kind, frame);
   else if (kind === 'catapult') siege(o, 40, 66, frame);
+  else if (kind === 'troll' || kind === 'krakgrom') brute(o, 40, 66, kind, frame);
+  else if (kind === 'ram') ramArt(o, 40, 66, frame);
   else figure(o, 40, 66, kind, team, frame, carry);
   return c;
 }
 function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
 
-const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['priest', 'human'], ['anselm', 'human'], ['catapult', 'human'], ['shaman', 'orc'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
+const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['priest', 'human'], ['anselm', 'human'], ['catapult', 'human'], ['shaman', 'orc'], ['crossbow', 'human'], ['halberd', 'human'], ['berserker', 'orc'], ['troll', 'orc'], ['ram', 'orc'], ['grutsnor', 'orc'], ['krakgrom', 'orc'], ['zwartveer', 'orc'], ['huilbek', 'orc'], ['ijzerbuik', 'orc'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
 function buildUnits() {
   for (const [kind, team] of UNIT_LIST) {
     const carries = kind === 'peasant' || kind === 'peon' ? [null, 'gold', 'wood'] : [null];
