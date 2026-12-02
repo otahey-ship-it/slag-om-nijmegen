@@ -611,11 +611,14 @@ function makeKnekkenbreut() {
   ell(cx, 22, 12, 14, (x, y) => skinAt((x - cx) / 12 + (y < 12 ? -0.4 : 0)));
   P(cx - 5, 11, '#ffffff'); P(cx - 4, 11, '#ffffff'); P(cx - 4, 12, '#ffe8d0');
   P(cx - 12, 21, SKIN[2]); P(cx - 12, 22, SKIN[2]); P(cx + 12, 21, SKIN[3]); P(cx + 12, 22, SKIN[3]);
-  // stoppelbaard
-  fill(cx - 10, 27, cx + 10, 37, (x, y) => { const d = Math.abs(x - cx); if (y < 30 && d < 7) return null; if (y > 36 - Math.floor(d / 4)) return null; return h2(x, y) > 0.35 ? '#4a3420' : '#6a4a30'; });
-  fill(cx - 3, 31, cx + 3, 31, () => '#8a3a30');
+  // blonde baard en snor
+  const blond = (x, y) => { const v = h2(x * 3, y * 5); return v > 0.66 ? '#f4dc8a' : v > 0.3 ? '#e0c060' : '#c09a3a'; };
+  fill(cx - 11, 26, cx + 11, 42, (x, y) => { const d = Math.abs(x - cx); if (y < 29 && d < 8) return null; if (y > 41 - Math.floor(d / 3)) return null; return blond(x, y); });
+  fill(cx - 7, 28, cx + 7, 30, (x, y) => (Math.abs(x - cx) < 1 && y === 28 ? null : blond(x, y)));
+  fill(cx - 8, 31, cx - 7, 33, () => '#c09a3a'); fill(cx + 7, 31, cx + 8, 33, () => '#c09a3a');
+  fill(cx - 3, 32, cx + 3, 32, () => '#8a3a30');
   // lichtblauwe ogen en wenkbrauwen
-  for (const ex of [cx - 5, cx + 4]) { fill(ex - 1, 20, ex + 2, 21, (x, y) => (x === ex || x === ex + 1 ? (y === 20 ? '#8ad8ff' : '#4aa8e8') : '#ffffff')); fill(ex - 2, 17, ex + 2, 17, () => '#4a3420'); }
+  for (const ex of [cx - 5, cx + 4]) { fill(ex - 1, 20, ex + 2, 21, (x, y) => (x === ex || x === ex + 1 ? (y === 20 ? '#8ad8ff' : '#4aa8e8') : '#ffffff')); fill(ex - 2, 17, ex + 2, 17, () => '#d0a848'); }
   fill(cx, 22, cx, 26, () => SKIN[2]);
   return toCanvas(g);
 }
@@ -718,13 +721,21 @@ function makeWilbo() {
   // gouden ketting
   for (let a = 0; a < 20; a++) P(cx + Math.cos(Math.PI * a / 19) * 12, 48 + Math.sin(Math.PI * a / 19) * 10, '#f0cc4a');
   ell(cx, 58, 3, 3, () => '#ffe070');
-  // bovenarmen in wijde mouwen
-  fill(8, 48, 22, 76, (x, y) => (x < 11 ? '#ffffff' : '#ecebe4')); fill(50, 48, 64, 76, (x, y) => (x > 61 ? '#b0aea4' : '#c8c6bc'));
-  // gekruiste onderarmen: de linker schuin omhoog, de rechter eroverheen
-  fill(12, 60, 60, 82, (x, y) => { const c = 76 - (x - 12) * 0.25; if (Math.abs(y - c) > 4.5) return null; return y < c - 2 ? SKIN[1] : y > c + 2 ? SKIN[3] : SKIN[2]; });
-  fill(12, 58, 60, 82, (x, y) => { const c = 64 + (x - 12) * 0.25; if (Math.abs(y - c) > 4.5) return null; return y < c - 2 ? SKIN[0] : y > c + 2 ? SKIN[2] : SKIN[1]; });
-  ell(58, 77, 5, 4, () => SKIN[2]); ell(14, 76, 5, 4, () => SKIN[1]);
-  ell(58, 64, 5, 4, () => SKIN[1]); ell(14, 64, 5, 4, () => SKIN[0]);
+  // linkerarm: hand in de zij
+  fill(2, 48, 18, 70, (x, y) => { const c = 14 - (y - 48) * 0.45; return Math.abs(x - c) <= 6 ? (x < c - 3 ? '#ffffff' : '#ecebe4') : null; });
+  fill(2, 68, 20, 90, (x, y) => { const c = 4 + (y - 68) * 0.55; return Math.abs(x - c) <= 4.5 ? (y > 84 ? SKIN[1] : x < c ? '#ffffff' : '#ecebe4') : null; });
+  ell(17, 90, 5, 4, () => SKIN[2]);
+  // rechterarm omhoog met cocktail
+  fill(52, 46, 70, 66, (x, y) => { const c = 58 + (y - 46) * 0.4; return Math.abs(x - c) <= 6 ? (x > c + 3 ? '#b0aea4' : '#c8c6bc') : null; });
+  fill(54, 28, 70, 64, (x, y) => { const c = 66 - (64 - y) * 0.1; return Math.abs(x - c) <= 4 && y > 40 ? (y < 46 ? SKIN[1] : '#c8c6bc') : null; });
+  ell(65, 38, 4, 4, () => SKIN[1]);
+  fill(60, 22, 70, 34, (x, y) => { const hw = 5 - (y - 22) * 0.35; if (Math.abs(x - 65) > hw) return null; return y < 25 ? '#ffffff' : y < 30 ? '#ff70a8' : '#f0a0c8'; });
+  fill(65, 34, 65, 38, () => '#d8d8e0');
+  fill(66, 12, 67, 23, () => '#f0f0f0'); fill(62, 10, 72, 13, (x, y) => (y === 13 && Math.abs(x - 67) > 4 ? null : (x + y) % 3 ? '#ffd040' : '#40c0f0'));
+  P(61, 22, '#ffe060'); P(60, 21, '#ffe060');
+  // roze zijden sjaal
+  fill(cx - 14, 40, cx + 14, 50, (x, y) => (Math.abs(x - cx) > 14 - (y - 40) * 0.6 ? null : (x + y) % 5 === 0 ? '#ff9ac8' : y < 44 ? '#ff70a8' : '#e04888'));
+  fill(cx + 4, 48, cx + 10, 66, (x, y) => (Math.abs(x - cx - 7 - Math.sin(y * 0.4)) > 2.5 ? null : y > 62 ? '#ffb0d0' : '#e04888'));
   // nek, hoofd, korte haren, baardje en zonnebril
   fill(cx - 7, 36, cx + 7, 46, x => skinAt((x - cx) / 8));
   ell(cx, 24, 13, 14, (x, y) => skinAt((x - cx) / 13));
@@ -848,19 +859,22 @@ const SCENES = [
     { t: 'Die nacht vliegen er vijf postduiven uit de burcht van Wyler.' }] },
   { bg: 'polder', lines: [
     { t: 'De eerste duif vindt heer Knekkenbreut, diep in de wildernis van de Ooijpolder, waar hij al maanden ondergedoken leeft.' },
-    { s: 'Heer Knekkenbreut', t: 'Orks in Nijmegen? Dan wordt het eindelijk tijd om dit zwaard weer eens te gebruiken.' }] },
+    { s: 'Heer Knekkenbreut', t: 'Orks in Nijmegen? Dan is het tijd om mijn gevechtsschoenen aan te trekken.' },
+    { s: 'Heer Knekkenbreut', t: 'Even kijken... wandelschoenen, moerasschoenen, klimschoenen... ah, daar zijn ze. Paar nummer zeventien.' }] },
   { bg: 'daken', lines: [
     { t: 'De tweede duif landt op de daken van Nijmegen, bij de Arend: een spion die ongezien tussen de orks leeft.' },
     { s: 'De Arend', t: 'Ik weet waar hun wachtposten staan en wanneer ze wisselen. Wacht op mijn teken, Bommel.' }] },
   { bg: 'aalten', lines: [
-    { t: 'In Aalten zadelt de koene ridder zijn paard.' },
-    { s: 'De ridder uit Aalten', t: 'Mijn ridders te paard staan klaar. Wij rijden dag en nacht door naar Wyler.' }] },
+    { t: 'In Aalten zadelt Koen, de koene ridder, zijn paard. Hij ziet zichzelf graag als de leider van het hele gezelschap.' },
+    { s: 'Koen uit Aalten', t: 'Ridders, opstijgen! Een echte leider rijdt voorop. Net als Captain Winters.' },
+    { s: 'Koen uit Aalten', t: 'Bommel, mijn ridders te paard komen eraan. Laat het leiderschap verder maar aan mij over.' }] },
   { bg: 'toren', lines: [
     { t: 'In zijn toren in Beuningen bladert de professor door zijn spreukenboeken.' },
     { s: 'De professor', t: 'Eigenlijk heb je dit helemaal verkeerd aangepakt, Bommel. Maar goed: zonder mijn toverspreuken win je het nooit.' }] },
   { bg: 'dubai', lines: [
-    { t: 'De laatste duif vliegt helemaal naar Dubai, naar Wilbo: stevig, sterk en altijd in het buitenland.' },
-    { s: 'Wilbo', t: 'Bommel, ouwe reus! Ik stuur je mijn exotische troepen op kamelen. Die zijn nog nooit verslagen.' }] },
+    { t: 'De laatste duif vliegt helemaal naar Dubai, naar Wilbo: stevig, sterk, altijd in het buitenland en altijd tot in de puntjes verzorgd.' },
+    { s: 'Wilbo', t: 'Bommel, schat! Natuurlijk help ik. Ik stuur je mijn exotische troepen op kamelen, in bijpassende outfits uiteraard.' },
+    { s: 'Wilbo', t: 'En zeg tegen die orks: met zulke kapsels zou ik me ook verstoppen in Nijmegen.' }] },
   { bg: 'poort', lines: [
     { t: 'Bij de poort van de burcht wachten de jonkvrouw van Wyler, de kleine Loek en Kees de poes.' },
     { s: 'De jonkvrouw', t: 'Kom heelhuids terug, Bommel. En laat die orks niet aan je espressomachine komen.' },
@@ -1082,6 +1096,9 @@ export class Intro {
     }
     // schuilhut van takken
     for (let i = 0; i < 26; i++) { const x0 = 60 + i * 2; for (let k = 0; k < 30 - Math.abs(i - 13) * 2; k++) px(ctx, x0 + k * 0.3, 210 - k, 1, 1, i % 3 ? '#4a3420' : '#3a2614'); }
+    // zijn verzameling schoenen
+    const shoeCols = ['#5a3a1e', '#2a2a2a', '#4a5a2a', '#7a4a2a', '#8a2a2a', '#3a3a5a', '#6a5a3a'];
+    for (let i = 0; i < 7; i++) for (const dx of [0, 7]) { const x = 14 + i * 17 + dx, y = 216, c = shoeCols[i]; px(ctx, x, y - 6, 4, 6, c); px(ctx, x, y - 1, 7, 2, c); px(ctx, x, y + 1, 7, 1, '#1a1008'); px(ctx, x + 1, y - 5, 2, 1, '#c8b080'); }
     // kampvuur
     px(ctx, 158, 210, 26, 4, '#3a2410'); px(ctx, 162, 207, 18, 3, '#5a3a1e');
     flame(ctx, 171, 208, 7, t, 3, 1.3);
