@@ -51,7 +51,8 @@ function unb64(str, Type) {
 const ENTITY_SKIP = ['game', 'stats'];
 const AI_SKIP = ['g', 'objectives', 'bounds', 'tech', 'title'];
 const GAME_REFS = ['hero', 'hero2', 'townhall', 'greathall', 'gorbak', 'orcMine'];
-const GAME_FIELDS = ['time', 'players', 'stats', 'trainedKinds', 'heroId', 'friends', 'friendT', 'revealUntil', 'goldAcc', 'state', 'groups'];
+const GAME_FIELDS = ['time', 'players', 'stats', 'trainedKinds', 'heroId', 'friends', 'friendT', 'revealUntil', 'goldAcc', 'state', 'groups',
+  'darkness', 'sightMul', 'orcDmgMul', 'wolfDmgMul', 'bombs', 'choice', 'bridge', 'orcIncome'];
 
 export function serialize(game, missionId) {
   const m = game.map;
@@ -68,7 +69,7 @@ export function serialize(game, missionId) {
 
 export function restore(data) {
   const mission = MISSIONS.find(x => x.id === data.mission) || MISSIONS[5];
-  const g = new Game({ mission: mission.script ? mission.script() : null });
+  const g = new Game({ mission: mission.script ? mission.script() : null, bridge: data.game.bridge || null });
   const byId = new Map();
   const make = (raw, Cls, table) => {
     const e = Object.create(Cls.prototype);

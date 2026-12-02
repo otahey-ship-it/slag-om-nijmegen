@@ -25,6 +25,7 @@ const BLUE = '#3c5aa0', RED = '#7a2e1c', FLAG_H = '#2c58c0', FLAG_O = '#b02a1e';
 export const CHUNK_W = 512, CHUNK_H = 256, ORIGIN_X = MAPN * TW;
 
 let NOISE = null, TCOL = null;
+export function resetGround() { TCOL = null; }
 function prepGround(map) {
   if (!NOISE) { NOISE = new Float32Array(128 * 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) NOISE[y * 128 + x] = vn(x, y, 6) * 0.55 + R(x, y) * 0.45; }
   TCOL = new Float32Array(MAPN * MAPN * 3);
@@ -268,13 +269,35 @@ const PAINT = {
     poly(o, pts.map(([x, y]) => P(x - 0.1, y - 0.1, z)), '#6e4e30', '#3a2414', 2);
     gable(o, P, 0.3, 0.3, 1.4, 1.4, z + 12, 18, { wall: '#5a3e26', roof: RED, walls: { plank: true }, spikes: true, flag: FLAG_O });
   },
+  church: (o, P) => {
+    gable(o, P, 0, 0.9, 3, 2.1, 34, 26, { wall: '#c8c0b0', roof: '#5a5c6e', walls: { stone: true, door: true, windows: true } });
+    towerRound(o, P, 0.75, 0.7, 15, 84, '#bab2a2', '#4a4c5e', null);
+    const t = P(0.75, 0.7, 84 + 15 * 2.2); o.strokeStyle = '#f0cc4a'; o.lineWidth = 2; o.beginPath(); o.moveTo(t[0], t[1]); o.lineTo(t[0], t[1] - 12); o.moveTo(t[0] - 4, t[1] - 8); o.lineTo(t[0] + 4, t[1] - 8); o.stroke();
+    const w = P(0.75, 0.7, 62); o.fillStyle = '#e8c860'; o.beginPath(); o.arc(w[0] + 6, w[1], 3, 0, 7); o.fill();
+  },
+  dock: (o, P) => {
+    // boot van de veerman
+    const bt = P(1.1, -0.9, 0);
+    o.fillStyle = '#5a3a1c'; o.beginPath(); o.ellipse(bt[0], bt[1], 34, 11, -0.46, 0, Math.PI); o.lineTo(bt[0] - 30, bt[1] + 13); o.fill();
+    o.fillStyle = '#7a5230'; o.beginPath(); o.ellipse(bt[0], bt[1] - 2, 34, 10, -0.46, 0, 7); o.fill();
+    o.fillStyle = '#4a2e16'; o.beginPath(); o.ellipse(bt[0], bt[1] - 2, 28, 7, -0.46, 0, 7); o.fill();
+    // steiger van planken
+    const deck = [P(0, 0, 6), P(2, 0, 6), P(2, 2, 6), P(0, 2, 6)];
+    for (const [x, y] of [[0.1, 0.1], [1.9, 0.1], [0.1, 1.9], [1.9, 1.9]]) { const a = P(x, y, 0), b = P(x, y, 8); o.strokeStyle = '#3a2414'; o.lineWidth = 4; o.beginPath(); o.moveTo(...a); o.lineTo(...b); o.stroke(); }
+    poly(o, deck, '#9a7040', '#3a2414', 2);
+    o.save(); path(o, deck); o.clip(); o.strokeStyle = 'rgba(40,24,10,0.5)'; o.lineWidth = 1; for (let i = 0; i <= 10; i++) { const a = P(i / 5, 0, 6), b = P(i / 5, 2, 6); o.beginPath(); o.moveTo(...a); o.lineTo(...b); o.stroke(); } o.restore();
+    // lantaarnpaal
+    const l = P(1.8, 1.8, 6); o.strokeStyle = '#2a1a0a'; o.lineWidth = 3; o.beginPath(); o.moveTo(...l); o.lineTo(l[0], l[1] - 44); o.lineTo(l[0] + 10, l[1] - 44); o.stroke();
+    const gg = o.createRadialGradient(l[0] + 10, l[1] - 38, 1, l[0] + 10, l[1] - 38, 16); gg.addColorStop(0, 'rgba(255,230,150,1)'); gg.addColorStop(1, 'rgba(255,180,60,0)');
+    o.fillStyle = gg; o.beginPath(); o.arc(l[0] + 10, l[1] - 38, 16, 0, 7); o.fill();
+  },
   goldmine: (o, P) => {
     boulders(o, P, 0, 0, 10, true);
     const e = P(1.5, 2.9); poly(o, [[e[0] - 14, e[1]], [e[0] + 14, e[1]], [e[0] + 12, e[1] - 22], [e[0] - 12, e[1] - 22]], '#0e0a06', '#7a5230', 4);
   },
 };
 
-const SIZES = { townhall: 4, farm: 2, barracks: 3, lumbermill: 3, tower: 2, greathall: 4, pigfarm: 2, orcbarracks: 3, orctower: 2, goldmine: 3 };
+const SIZES = { townhall: 4, farm: 2, barracks: 3, lumbermill: 3, tower: 2, greathall: 4, pigfarm: 2, orcbarracks: 3, orctower: 2, goldmine: 3, church: 3, dock: 2 };
 export const BUILD = {};
 
 function buildingCanvas(s, paint) {
@@ -382,6 +405,54 @@ function figure(o, x, y, kind, team, frame, carry) {
     if (carry === 'gold') { const gg = o.createRadialGradient(x - 8, y - 22, 1, x - 7, y - 20, 6); gg.addColorStop(0, '#fff6b0'); gg.addColorStop(0.5, '#e0b030'); gg.addColorStop(1, '#8a6010'); o.fillStyle = gg; o.beginPath(); o.arc(x - 7, y - 20, 5.5, 0, 7); o.fill(); }
     if (carry === 'wood') { o.fillStyle = '#8a5a2a'; o.save(); o.translate(x, y - 24); o.rotate(-0.35); o.fillRect(-12, -2.5, 24, 5); o.fillStyle = '#d8b080'; o.beginPath(); o.arc(12, 0, 2.6, 0, 7); o.fill(); o.restore(); }
   }
+}
+
+// Priester, broeder Anselm en de ork-shamaan: lange gewaden
+function robed(o, x, y, kind, frame) {
+  const leg = frame === 1 ? 1.5 : frame === 2 ? -1.5 : 0, atk = frame === 3;
+  const orc = kind === 'shaman', big = orc ? 1.12 : 1;
+  const robe = kind === 'anselm' ? '#ece4d4' : orc ? '#5a2a22' : '#7a5a3a';
+  const g = o.createLinearGradient(x - 8, 0, x + 8, 0); g.addColorStop(0, shade(robe, 0.15)); g.addColorStop(1, shade(robe, -0.35));
+  o.fillStyle = g; o.beginPath(); o.moveTo(x - 5 * big, y - 21 * big); o.lineTo(x + 5 * big, y - 21 * big); o.lineTo(x + 8 * big + leg * 0.5, y); o.lineTo(x - 8 * big + leg * 0.5, y); o.fill();
+  o.fillStyle = kind === 'anselm' ? '#d8b040' : orc ? '#c8b890' : '#c8a060'; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 1.6); // koord / riem
+  if (kind === 'anselm') { o.fillStyle = '#d8b040'; o.fillRect(x - 1, y - 20, 2, 18); }
+  if (orc) {
+    o.fillStyle = '#4a3a2a'; o.beginPath(); o.ellipse(x, y - 21 * big, 8, 3, 0, 0, 7); o.fill(); // bontkraag
+    o.fillStyle = '#6a9a34'; o.beginPath(); o.arc(x, y - 25 * big, 4.6 * big, 0, 7); o.fill();
+    o.fillStyle = '#f4ecd0'; o.fillRect(x - 3, y - 23 * big, 1.5, 2.5); o.fillRect(x + 2, y - 23 * big, 1.5, 2.5);
+    o.fillStyle = '#ff3010'; o.fillRect(x + 1, y - 26 * big, 1.5, 1.5);
+    // veren
+    for (const [dx, c] of [[-4, '#d84020'], [0, '#f0d060'], [4, '#2a2a2a']]) { o.strokeStyle = c; o.lineWidth = 2; o.beginPath(); o.moveTo(x + dx * 0.6, y - 29 * big); o.lineTo(x + dx, y - 37 * big); o.stroke(); }
+  } else {
+    o.fillStyle = '#e8b890'; o.beginPath(); o.arc(x, y - 25, 4.5, 0, 7); o.fill();
+    o.fillStyle = shade(robe, -0.15); o.beginPath(); o.arc(x, y - 26, 5.4, Math.PI * 1.0, Math.PI * 2.0); o.fill(); // kap
+    o.fillRect(x - 5.4, y - 26, 1.8, 5); o.fillRect(x + 3.6, y - 26, 1.8, 5);
+  }
+  // staf
+  const sx = x + 9, top = atk ? y - 38 : y - 33;
+  o.strokeStyle = orc ? '#4a3220' : '#8a6a3a'; o.lineWidth = 2; o.beginPath(); o.moveTo(sx, y); o.lineTo(sx, top); o.stroke();
+  if (orc) {
+    o.fillStyle = '#e8dcc0'; o.beginPath(); o.arc(sx, top - 3, 3.6, 0, 7); o.fill(); o.fillStyle = '#1a1a1a'; o.fillRect(sx - 2, top - 4, 1.5, 1.5); o.fillRect(sx + 0.5, top - 4, 1.5, 1.5);
+    const gg = o.createRadialGradient(sx, top - 3, 0, sx, top - 3, atk ? 9 : 6); gg.addColorStop(0, 'rgba(160,255,240,0.8)'); gg.addColorStop(1, 'rgba(60,200,220,0)'); o.fillStyle = gg; o.beginPath(); o.arc(sx, top - 3, atk ? 9 : 6, 0, 7); o.fill();
+  } else {
+    const gg = o.createRadialGradient(sx, top - 2, 0, sx, top - 2, atk ? 8 : 5); gg.addColorStop(0, '#fffbe0'); gg.addColorStop(0.5, '#f0c850'); gg.addColorStop(1, 'rgba(240,200,80,0)');
+    o.fillStyle = gg; o.beginPath(); o.arc(sx, top - 2, atk ? 8 : 5, 0, 7); o.fill();
+  }
+}
+
+// De blijde: een houten werpmachine op wielen
+function siege(o, x, y, frame) {
+  const roll = frame === 1 ? 0.4 : frame === 2 ? -0.4 : 0;
+  o.fillStyle = '#5a3a1c'; o.fillRect(x - 16, y - 10, 32, 5);
+  for (const wx of [-11, 11]) { o.fillStyle = '#3a2410'; o.beginPath(); o.arc(x + wx, y - 4, 5, 0, 7); o.fill(); o.strokeStyle = '#8a6a3a'; o.lineWidth = 1; o.beginPath(); o.moveTo(x + wx + Math.cos(roll) * 5, y - 4 + Math.sin(roll) * 5); o.lineTo(x + wx - Math.cos(roll) * 5, y - 4 - Math.sin(roll) * 5); o.stroke(); }
+  o.strokeStyle = '#6a4424'; o.lineWidth = 3; o.beginPath(); o.moveTo(x - 8, y - 9); o.lineTo(x, y - 26); o.lineTo(x + 8, y - 9); o.stroke();
+  const a = frame === 3 ? -1.1 : 0.9, px = x, py = y - 24;
+  o.strokeStyle = '#7a5230'; o.lineWidth = 3; o.beginPath(); o.moveTo(px - Math.cos(a) * 8, py + Math.sin(a) * 8); o.lineTo(px + Math.cos(a) * 20, py - Math.sin(a) * 20); o.stroke();
+  const ex = px + Math.cos(a) * 20, ey = py - Math.sin(a) * 20;
+  o.fillStyle = '#4a3a2a'; o.beginPath(); o.arc(ex, ey, 3.5, 0, 7); o.fill();
+  if (frame !== 3) { o.fillStyle = '#8a8274'; o.beginPath(); o.arc(ex, ey - 2, 3, 0, 7); o.fill(); }
+  o.fillStyle = '#4a4a52'; o.fillRect(px - Math.cos(a) * 8 - 4, py + Math.sin(a) * 8, 8, 7); // contragewicht
+  o.fillStyle = TEAM.human; o.fillRect(x - 15, y - 12, 5, 3);
 }
 
 // Vrienden van heer Bommel: eigen silhouet per held
@@ -522,18 +593,20 @@ function camel(o, x, y, frame) {
 }
 
 export const UNITS_ART = {};
-const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'];
+const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'], ROBED = ['priest', 'anselm', 'shaman'];
 function unitCanvas(kind, team, frame, carry) {
   const c = mk(80, 84), o = c.getContext('2d');
   o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, MOUNTED.includes(kind) ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
   if (MOUNTED.includes(kind)) mount(o, 40, 66, kind, team, frame);
   else if (FRIENDS.includes(kind)) friend(o, 40, 66, kind, frame);
+  else if (ROBED.includes(kind)) robed(o, 40, 66, kind, frame);
+  else if (kind === 'catapult') siege(o, 40, 66, frame);
   else figure(o, 40, 66, kind, team, frame, carry);
   return c;
 }
 function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
 
-const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
+const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['priest', 'human'], ['anselm', 'human'], ['catapult', 'human'], ['shaman', 'orc'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
 function buildUnits() {
   for (const [kind, team] of UNIT_LIST) {
     const carries = kind === 'peasant' || kind === 'peon' ? [null, 'gold', 'wood'] : [null];
@@ -543,6 +616,10 @@ function buildUnits() {
       UNITS_ART[key] = { right, left: right.map(flipped), ax: 40, ay: 66 };
     }
   }
+  // geestwolven: doorschijnende, blauw oplichtende wolfrijders
+  const ghost = src => { const c = mk(src.width, src.height), o = c.getContext('2d'); o.globalAlpha = 0.78; o.drawImage(src, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-atop'; o.fillStyle = 'rgba(110,230,255,0.6)'; o.fillRect(0, 0, c.width, c.height); return c; };
+  const w = UNITS_ART.wolf;
+  UNITS_ART.spiritwolf = { right: w.right.map(ghost), left: w.left.map(ghost), ax: 40, ay: 66 };
 }
 
 // ======================================================================
@@ -565,6 +642,8 @@ function buildIcons() {
   ICONS.volgmij = icon(o => { glow(o, 'rgba(140,255,140,0.45)'); o.strokeStyle = '#5a3a1a'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(12, 36); o.lineTo(12, 5); o.stroke(); o.fillStyle = '#2e8a3a'; o.beginPath(); o.moveTo(12, 5); o.lineTo(34, 11); o.lineTo(12, 19); o.fill(); o.fillStyle = '#f0f0e8'; o.beginPath(); o.moveTo(12, 10); o.lineTo(24, 12); o.lineTo(12, 14); o.fill(); });
   ICONS.vuurbal = icon(o => { const g = o.createRadialGradient(22, 18, 1, 20, 20, 16); g.addColorStop(0, '#fffad0'); g.addColorStop(0.35, '#ffb030'); g.addColorStop(0.8, '#c02810'); g.addColorStop(1, 'rgba(120,20,0,0)'); o.fillStyle = g; o.beginPath(); o.arc(20, 20, 16, 0, 7); o.fill(); o.fillStyle = 'rgba(255,160,40,0.7)'; o.beginPath(); o.moveTo(8, 30); o.lineTo(2, 38); o.lineTo(14, 32); o.fill(); });
   ICONS.kamelen = icon(o => { glow(o, 'rgba(255,154,200,0.45)'); o.fillStyle = '#c89a58'; o.beginPath(); o.ellipse(18, 24, 11, 5, 0, 0, 7); o.fill(); o.beginPath(); o.ellipse(16, 18, 6, 5, 0, 0, 7); o.fill(); o.beginPath(); o.moveTo(26, 22); o.quadraticCurveTo(33, 20, 31, 10); o.lineTo(35, 10); o.quadraticCurveTo(37, 24, 28, 26); o.fill(); o.beginPath(); o.ellipse(34, 10, 4, 2.2, 0, 0, 7); o.fill(); o.fillRect(9, 26, 2.5, 10); o.fillRect(14, 26, 2.5, 10); o.fillRect(21, 26, 2.5, 10); o.fillRect(25, 26, 2.5, 10); o.fillStyle = '#ff9ac8'; o.fillRect(10, 20, 14, 3); });
+  ICONS.heilig = icon(o => { glow(o, 'rgba(255,240,170,0.7)'); o.strokeStyle = '#fff6c8'; o.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; o.beginPath(); o.moveTo(20 + Math.cos(a) * 9, 20 + Math.sin(a) * 9); o.lineTo(20 + Math.cos(a) * 17, 20 + Math.sin(a) * 17); o.stroke(); } o.fillStyle = '#fff2b0'; o.beginPath(); o.arc(20, 20, 7, 0, 7); o.fill(); });
+  ICONS.kruitvat = icon(o => { o.fillStyle = '#6a4424'; o.beginPath(); o.ellipse(19, 24, 11, 13, 0, 0, 7); o.fill(); o.strokeStyle = '#2a1a0a'; o.lineWidth = 2; for (const y of [16, 24, 32]) { o.beginPath(); o.ellipse(19, y, 10.5, 2.5, 0, 0, 7); o.stroke(); } o.strokeStyle = '#c8b890'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(22, 11); o.quadraticCurveTo(28, 4, 32, 7); o.stroke(); o.fillStyle = '#ffd040'; o.beginPath(); o.arc(32, 7, 3, 0, 7); o.fill(); o.fillStyle = '#ff6020'; o.beginPath(); o.arc(32, 7, 1.5, 0, 7); o.fill(); });
   ICONS.back = icon(o => { o.fillStyle = '#e0c070'; o.strokeStyle = '#4a3010'; o.lineWidth = 2; path(o, [[5, 20], [20, 6], [20, 14], [35, 14], [35, 26], [20, 26], [20, 34]]); o.fill(); o.stroke(); });
 }
 

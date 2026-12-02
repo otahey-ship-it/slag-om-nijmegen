@@ -81,12 +81,19 @@ export class UI {
         out.push({ icon: 'build', label: 'Bouwen', key: 'b', enabled: true, act: () => { this.menu = 'build'; } });
       }
       // vaardigheden van de helden in de selectie
-      units.filter(u => u.ability).slice(0, ABILITY_KEYS.length).forEach((u, i) => {
+      // één knop per soort vaardigheid (bij gewone units: de eerste die klaar is)
+      const byAb = [];
+      for (const u of units) {
+        if (!u.ability || !g.abilityAllowed(u)) continue;
+        const k = u.stats.hero ? 'h' + u.id : u.stats.ability, e = byAb.find(x => x.k === k);
+        if (!e) byAb.push({ k, u }); else if (e.u.abilityCd > 0 && u.abilityCd <= 0) e.u = u;
+      }
+      byAb.slice(0, ABILITY_KEYS.length).forEach(({ u }, i) => {
         const a = u.ability;
-        out.push({ slot: 5 + i, icon: u.stats.ability, label: `${a.name} (${u.name})`, desc: a.text, cdTotal: a.cd, unit: u, key: ABILITY_KEYS[i], enabled: true,
+        out.push({ slot: 5 + i, icon: u.stats.ability, label: u.stats.hero ? `${a.name} (${u.name})` : a.name, desc: a.text, cdTotal: a.cd, unit: u, key: ABILITY_KEYS[i], enabled: true,
           act: () => {
             if (u.abilityCd > 0) { g.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); this.s.play('error'); return; }
-            if (a.target) { this.targeting = 'spell'; this.spellUnit = u; } else g.useAbility(u);
+            if (a.target) { this.targeting = 'spell'; this.spellUnit = u; this.spellText = u.stats.ability === 'kruitvat' ? 'Klik waar het kruitvat moet komen' : 'Klik waar de vuurbal moet landen'; } else g.useAbility(u);
           } });
       });
       return out;
@@ -120,6 +127,11 @@ export class UI {
 
   onMouseDown(x, y, button, shift) {
     this.s.init();
+    if (this.g.choice) {
+      const c = this.choiceRects && this.choiceRects.find(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+      if (c && button === 0) { this.s.play('click'); this.g.script.choose(c.id); this.g.choice = null; }
+      return;
+    }
     const sb = this.saveBtn;
     if (button === 0 && sb && x >= sb.x && x < sb.x + sb.w && y >= sb.y && y < sb.y + sb.h) { if (this.onSave) this.onSave(); return; }
     if (button === 2) {
@@ -321,7 +333,7 @@ export class UI {
     // bovenbalk
     o.drawImage(this.topBg, 0, 0);
     const fu = g.foodUsed('human'), fc = g.foodCap('human');
-    const res = [['wood', 'Hout', Math.floor(p.wood), '#f0e6d0'], ['food', 'Voedsel', `${fu}/${fc}`, fu >= fc ? '#ff8a70' : '#f0e6d0'], ['gold', 'Goud', Math.floor(p.gold), '#f0e6d0']];
+    const res = [['wood', 'Hout', Math.floor(p.wood), '#f0e6d0'], ['food', 'Voedsel', `${fu}/${fc}`, fu >= fc && (fc > 0 || fu > 0) ? '#ff8a70' : '#f0e6d0'], ['gold', 'Goud', Math.floor(p.gold), '#f0e6d0']];
     res.forEach(([k, label, v, col], i) => {
       const x = 16 + i * 168;
       o.fillStyle = 'rgba(0,0,0,0.35)'; o.beginPath(); o.roundRect(x, 7, 152, 30, 7); o.fill(); o.strokeStyle = 'rgba(208,168,80,0.45)'; o.lineWidth = 1; o.stroke();
@@ -352,6 +364,7 @@ export class UI {
       o.beginPath(); o.arc(x, y, 9, 0, 7); o.moveTo(x - 14, y); o.lineTo(x - 5, y); o.moveTo(x + 5, y); o.lineTo(x + 14, y); o.moveTo(x, y - 14); o.lineTo(x, y - 5); o.moveTo(x, y + 5); o.lineTo(x, y + 14); o.stroke();
     }
     if (this.help) this.drawHelp(o);
+    if (g.choice) this.drawChoice(o);
     if (this.paused) {
       o.fillStyle = 'rgba(0,0,0,0.5)'; o.fillRect(0, VIEW_TOP, SW, VIEW_BOTTOM - VIEW_TOP);
       this.text(o, 'Pauze', SW / 2, 360, { size: 54, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
@@ -360,7 +373,9 @@ export class UI {
   }
 
   drawObjectives(o) {
-    const g = this.g, list = g.script.objectives, w = 330, h = 52 + list.length * 30, x = SW - w - 14, y = VIEW_TOP + 14;
+    const g = this.g, list = g.script.objectives, h = 52 + list.length * 30;
+    o.font = `500 18px ${FONT}`;
+    const w = Math.min(560, Math.max(330, ...list.map(ob => o.measureText(ob.text(g)).width + 62))), x = SW - w - 14, y = VIEW_TOP + 14;
     o.fillStyle = 'rgba(14,10,8,0.72)'; o.beginPath(); o.roundRect(x, y, w, h, 10); o.fill(); o.strokeStyle = 'rgba(208,168,80,0.7)'; o.lineWidth = 1.5; o.stroke();
     this.text(o, 'Doelen', x + 16, y + 22, { size: 20, color: '#f0cc6a', font: FONT_TITLE, bold: true });
     list.forEach((ob, i) => {
@@ -415,7 +430,7 @@ export class UI {
     let lines = null;
     if (hb) { lines = [[hb.label, '#f0cc6a', 19]]; if (hb.cost) lines.push([`Goud ${hb.cost.gold}   Hout ${hb.cost.wood}`, '#e0d4bc', 16]); if (hb.desc) lines.push([hb.desc, '#e0d4bc', 16]); if (hb.cdTotal) lines.push([`Afkoeltijd ${hb.cdTotal} s`, '#a89878', 15]); if (!hb.enabled && hb.req) lines.push([`Vereist: ${BUILDINGS[hb.req].name}`, '#ff9070', 16]); else if (hb.key) lines.push([`Sneltoets: ${hb.key === 'Escape' ? 'Esc' : hb.key.toUpperCase()}`, '#a89878', 15]); }
     else if (this.placing) lines = [['Klik om te bouwen', '#f0cc6a', 19], ['Shift: meer bouwen · rechtsklik: annuleren', '#e0d4bc', 15]];
-    else if (this.targeting) lines = [[{ move: 'Klik waar ze heen moeten', attack: 'Klik op een vijand of een plek', spell: 'Klik waar de vuurbal moet landen', gather: 'Klik op een goudmijn of boom' }[this.targeting], '#f0cc6a', 19]];
+    else if (this.targeting) lines = [[{ move: 'Klik waar ze heen moeten', attack: 'Klik op een vijand of een plek', spell: this.spellText || 'Klik op een plek', gather: 'Klik op een goudmijn of boom' }[this.targeting], '#f0cc6a', 19]];
     if (!lines) return;
     const x = 14, h = 16 + lines.length * 24, y = PY - h - 8;
     o.fillStyle = 'rgba(14,10,8,0.88)'; o.beginPath(); o.roundRect(x, y, 330, h, 8); o.fill(); o.strokeStyle = '#a8844a'; o.lineWidth = 1.5; o.stroke();
@@ -483,6 +498,23 @@ export class UI {
   bar(o, x, y, w, f) {
     o.fillStyle = 'rgba(0,0,0,0.6)'; o.beginPath(); o.roundRect(x, y, w, 10, 5); o.fill();
     o.fillStyle = '#e0b850'; o.beginPath(); o.roundRect(x, y, Math.max(6, w * Math.min(1, f)), 10, 5); o.fill();
+  }
+
+  // keuzevenster van een missie (bijvoorbeeld de Waalbrug)
+  drawChoice(o) {
+    const c = this.g.choice, w = 900, h = 330, x = (SW - w) / 2, y = 190;
+    o.fillStyle = 'rgba(0,0,0,0.55)'; o.fillRect(0, 0, SW, SH);
+    o.fillStyle = 'rgba(22,16,12,0.96)'; o.beginPath(); o.roundRect(x, y, w, h, 14); o.fill(); o.strokeStyle = '#d0a850'; o.lineWidth = 2; o.stroke();
+    this.text(o, c.title, SW / 2, y + 44, { size: 34, color: '#ffe2a0', align: 'center', font: FONT_TITLE, bold: true });
+    this.text(o, c.text, SW / 2, y + 92, { size: 21, color: '#f0e6d0', align: 'center' });
+    this.choiceRects = c.options.map((op, i) => ({ id: op.id, x: x + 40 + i * 420, y: y + 130, w: 400, h: 160 }));
+    c.options.forEach((op, i) => {
+      const r = this.choiceRects[i], on = this.mouse.x >= r.x && this.mouse.x < r.x + r.w && this.mouse.y >= r.y && this.mouse.y < r.y + r.h;
+      o.fillStyle = on ? 'rgba(120,40,24,0.95)' : 'rgba(70,28,18,0.9)'; o.beginPath(); o.roundRect(r.x, r.y, r.w, r.h, 10); o.fill();
+      o.strokeStyle = on ? '#ffe08a' : 'rgba(208,168,80,0.6)'; o.lineWidth = on ? 3 : 1.5; o.stroke();
+      this.text(o, op.label, r.x + r.w / 2, r.y + 36, { size: 28, color: '#fff0d0', align: 'center', font: FONT_TITLE, bold: true });
+      op.desc.forEach((ln, k) => this.text(o, ln, r.x + r.w / 2, r.y + 78 + k * 26, { size: 18, color: '#e8d8b8', align: 'center' }));
+    });
   }
 
   drawHelp(o) {

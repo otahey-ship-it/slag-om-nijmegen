@@ -8,7 +8,7 @@ import { UI, setPortraits } from './ui.js';
 import { Sound } from './audio.js';
 import { Intro } from './intro.js';
 import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, continueAt, drawBriefing, briefingWords } from './cinema.js';
-import { MISSIONS, loadProgress, saveWin } from './missions.js';
+import { MISSIONS, loadProgress, saveWin, isOpen } from './missions.js';
 import { saveGame, savedInfo, restore, clearSave } from './save.js';
 import { HEROES } from './config.js';
 
@@ -33,7 +33,7 @@ let mission = MISSIONS[5], briefT = 0, briefShown = 0, saved = null;
 
 function newGame(m = null) {
   mission = m || MISSIONS[5];
-  wire(new Game({ mission: mission.script ? mission.script() : null }));
+  wire(new Game({ mission: mission.script ? mission.script() : null, bridge: mission.skirmish ? loadProgress().choices.bridge || null : null }));
 }
 
 function wire(g) {
@@ -104,6 +104,8 @@ function start(heroId) {
   game.msg('Je vrienden komen je een voor een te hulp. Gebruik Q voor de vaardigheid van een held.', '#f0d890');
   game.msg('Bouw een leger op en verwoest hun burcht op het Valkhof.', '#f0d890');
   game.msg('Druk op F1 voor de besturing.', '#a8d890');
+  if (game.bridge === 'bezet') game.msg('Jullie hebben de Waalbrug bezet. Pas op: Gorbak stuurt nog een horde over de rivier.', '#ffb080');
+  if (game.bridge === 'opgeblazen') game.msg('De Waalbrug is opgeblazen: de orks krijgen minder aanvoer.', '#a0ff90');
 }
 
 function pos(e) {
@@ -120,7 +122,7 @@ screen.addEventListener('mousedown', e => {
     if (performance.now() - selT < 400) return;
     if (saved && continueAt(x, y)) { sound.play('click'); continueGame(); return; }
     const m = missionAt(MISSIONS, x, y);
-    if (m && m.playable) { sound.play('click'); briefing(m); }
+    if (m && isOpen(m, loadProgress())) { sound.play('click'); briefing(m); }
     return;
   }
   if (mode === 'briefing') {

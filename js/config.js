@@ -5,7 +5,7 @@ export const START = { gold: 2000, wood: 1000 };
 
 export const UNITS = {
   // Ridders
-  peasant: { name: 'Boer', hp: 30, armor: 0, dmg: 3, range: 1, sight: 4, speed: 2.2, cd: 1.2, cost: { gold: 400, wood: 0 }, time: 10, food: 1, worker: true, sprite: 'peasant', voice: 'human' },
+  peasant: { name: 'Boer', hp: 30, armor: 0, dmg: 3, range: 1, sight: 4, speed: 2.2, cd: 1.2, cost: { gold: 400, wood: 0 }, time: 10, food: 1, worker: true, sprite: 'peasant', voice: 'human', ability: 'kruitvat' },
   footman: { name: 'Voetsoldaat', hp: 60, armor: 2, dmg: 8, range: 1, sight: 4, speed: 2.2, cd: 1.0, cost: { gold: 600, wood: 0 }, time: 12, food: 1, sprite: 'footman', voice: 'human' },
   archer:  { name: 'Boogschutter', hp: 40, armor: 0, dmg: 6, range: 4.5, sight: 6, speed: 2.2, cd: 1.4, cost: { gold: 500, wood: 50 }, time: 12, food: 1, ranged: 'arrow', req: 'lumbermill', sprite: 'archer', voice: 'human' },
   knight:  { name: 'Ridder te paard', hp: 100, armor: 4, dmg: 10, range: 1, sight: 5, speed: 3.2, cd: 1.1, cost: { gold: 800, wood: 100 }, time: 16, food: 1, req: 'lumbermill', sprite: 'knight', voice: 'human' },
@@ -14,14 +14,19 @@ export const UNITS = {
   knekkenbreut: { name: 'Heer Knekkenbreut', hp: 280, armor: 4, dmg: 16, range: 1, sight: 6, speed: 2.8, cd: 1.1, food: 0, sprite: 'knekkenbreut', hero: true, voice: 'knekkenbreut', ability: 'schoenen' },
   arend:        { name: 'De Arend', hp: 160, armor: 2, dmg: 11, range: 4, sight: 9, speed: 3.2, cd: 1.0, food: 0, ranged: 'knife', sprite: 'arend', hero: true, voice: 'arend', ability: 'verkenning' },
   koen:         { name: 'Koen uit Aalten', hp: 250, armor: 5, dmg: 13, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, sprite: 'koen', hero: true, voice: 'koen', ability: 'volgmij' },
-  professor:    { name: 'De professor', hp: 150, armor: 1, dmg: 12, range: 5, sight: 7, speed: 2.6, cd: 1.6, food: 0, ranged: 'magic', sprite: 'professor', hero: true, voice: 'professor', ability: 'vuurbal' },
+  professor:    { name: 'De Wizard of Oz', hp: 150, armor: 1, dmg: 12, range: 5, sight: 7, speed: 2.6, cd: 1.6, food: 0, ranged: 'magic', sprite: 'professor', hero: true, voice: 'professor', ability: 'vuurbal' },
   wilbo:        { name: 'Wilbo', hp: 300, armor: 3, dmg: 12, range: 1, sight: 6, speed: 2.8, cd: 1.0, food: 0, sprite: 'wilbo', hero: true, voice: 'wilbo', ability: 'kamelen' },
+  priest:       { name: 'Priester', hp: 45, armor: 0, dmg: 5, range: 4, sight: 6, speed: 2.2, cd: 1.6, cost: { gold: 500, wood: 100 }, time: 14, food: 1, ranged: 'holy', heal: { amount: 8, cd: 1.5, range: 4 }, sprite: 'priest', voice: 'priest', ability: 'heilig' },
+  anselm:       { name: 'Broeder Anselm', hp: 180, armor: 2, dmg: 5, range: 4, sight: 6, speed: 1.7, cd: 1.6, food: 0, ranged: 'holy', heal: { amount: 10, cd: 1.4, range: 4 }, sprite: 'anselm', voice: 'priest', ability: 'heilig', vip: true },
+  catapult:     { name: 'Blijde', hp: 110, armor: 0, dmg: 45, range: 7, sight: 6, speed: 1.4, cd: 4.5, cost: { gold: 900, wood: 300 }, time: 22, food: 1, ranged: 'boulder', siege: 2.5, splash: 1.1, minRange: 2, req: 'lumbermill', sprite: 'catapult', voice: 'catapult' },
   camel:        { name: 'Kamelenruiter', hp: 90, armor: 2, dmg: 10, range: 1, sight: 5, speed: 3.4, cd: 1.1, food: 0, sprite: 'camel', voice: 'camel' },
   // Orks
   peon:    { name: 'Peon', hp: 30, armor: 0, dmg: 3, range: 1, sight: 4, speed: 2.2, cd: 1.2, cost: { gold: 400, wood: 0 }, time: 10, food: 1, worker: true, sprite: 'peon', voice: 'orc' },
   grunt:   { name: 'Grunt', hp: 65, armor: 2, dmg: 8, range: 1, sight: 4, speed: 2.2, cd: 1.0, cost: { gold: 600, wood: 0 }, time: 12, food: 1, sprite: 'grunt', voice: 'orc' },
   spear:   { name: 'Speerwerper', hp: 40, armor: 0, dmg: 6, range: 4, sight: 6, speed: 2.2, cd: 1.5, cost: { gold: 500, wood: 50 }, time: 12, food: 1, ranged: 'spear', sprite: 'spear', voice: 'orc' },
   wolf:    { name: 'Wolfrijder', hp: 95, armor: 3, dmg: 10, range: 1, sight: 5, speed: 3.4, cd: 1.1, cost: { gold: 800, wood: 100 }, time: 16, food: 1, sprite: 'wolf', voice: 'orc' },
+  shaman:  { name: 'Shamaan', hp: 90, armor: 1, dmg: 11, range: 5, sight: 7, speed: 2.0, cd: 2.0, food: 1, ranged: 'bolt', summon: { kind: 'spiritwolf', count: 2, cd: 26, life: 30 }, sprite: 'shaman', voice: 'orc' },
+  spiritwolf: { name: 'Geestwolf', hp: 55, armor: 1, dmg: 7, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, summoned: true, sprite: 'spiritwolf', voice: 'orc' },
   gorbak:  { name: 'Gorbak Schedelbreker', hp: 420, armor: 6, dmg: 18, range: 1, sight: 6, speed: 2.4, cd: 1.2, food: 0, sprite: 'gorbak', hero: true, voice: 'orc' },
 };
 
@@ -29,7 +34,9 @@ export const BUILDINGS = {
   // Ridders
   townhall:   { name: 'Raadhuis', size: 4, hp: 1200, armor: 5, cost: { gold: 1200, wood: 800 }, time: 60, food: 4, trains: ['peasant'], dropoff: ['gold', 'wood'], sight: 6 },
   farm:       { name: 'Boerderij', size: 2, hp: 400, armor: 2, cost: { gold: 500, wood: 250 }, time: 20, food: 4, sight: 3 },
-  barracks:   { name: 'Kazerne', size: 3, hp: 800, armor: 3, cost: { gold: 700, wood: 450 }, time: 30, trains: ['footman', 'archer', 'knight'], sight: 4 },
+  barracks:   { name: 'Kazerne', size: 3, hp: 800, armor: 3, cost: { gold: 700, wood: 450 }, time: 30, trains: ['footman', 'archer', 'knight', 'catapult'], sight: 4 },
+  church:     { name: 'Kerk van Zyfflich', size: 3, hp: 1000, armor: 5, cost: { gold: 0, wood: 0 }, time: 1, trains: ['priest'], sight: 5 },
+  dock:       { name: 'Veersteiger', size: 2, hp: 1, armor: 99, cost: { gold: 0, wood: 0 }, time: 1, sight: 0, neutral: true },
   lumbermill: { name: 'Houtzagerij', size: 3, hp: 600, armor: 2, cost: { gold: 600, wood: 450 }, time: 25, dropoff: ['wood'], sight: 4 },
   tower:      { name: 'Wachttoren', size: 2, hp: 500, armor: 5, cost: { gold: 550, wood: 200 }, time: 25, req: 'barracks', attack: { dmg: 7, range: 6, cd: 1.6, ranged: 'arrow' }, sight: 7 },
   // Orks
@@ -47,7 +54,7 @@ export const HEROES = [
   { id: 'knekkenbreut', unit: 'knekkenbreut', name: 'Heer Knekkenbreut', from: 'de Ooijpolder', bonus: 'Boeren hakken 30% sneller hout', portrait: 'knekkenbreut' },
   { id: 'arend', unit: 'arend', name: 'De Arend', from: 'Nijmegen', bonus: 'Begint met de stad deels verkend', portrait: 'arend' },
   { id: 'koen', unit: 'koen', name: 'Koen uit Aalten', from: 'Aalten', bonus: 'Ridders te paard 25% goedkoper', portrait: 'ridder' },
-  { id: 'professor', unit: 'professor', name: 'De professor', from: 'Beuningen', bonus: 'Wachttorens doen 50% meer schade', portrait: 'professor' },
+  { id: 'professor', unit: 'professor', name: 'De Wizard of Oz', from: 'Beuningen', bonus: 'Wachttorens doen 50% meer schade', portrait: 'professor' },
   { id: 'wilbo', unit: 'wilbo', name: 'Wilbo', from: 'Dubai', bonus: 'Elke seconde 1 goud uit het buitenland', portrait: 'wilbo' },
 ];
 
@@ -58,6 +65,8 @@ export const ABILITIES = {
   verkenning: { name: 'Verkenning', cd: 60, dur: 15, text: 'Onthult de stad Nijmegen.' },
   volgmij:    { name: 'Volg mij!', cd: 30, dur: 10, radius: 6, speed: 1.3, dmgMul: 1.3, text: 'Eigen troepen om Koen heen worden sneller en sterker.' },
   vuurbal:    { name: 'Vuurbal', cd: 15, dmg: 40, radius: 1.8, range: 8, target: true, text: 'Een vuurbal op een plek naar keuze.' },
+  heilig:     { name: 'Heilig licht', cd: 20, radius: 4, heal: 40, dmg: 30, text: 'Geneest eigen troepen; doet geesten en shamanen extra pijn.' },
+  kruitvat:   { name: 'Kruitvat', cd: 6, target: true, range: 2, dmg: 140, radius: 2, fuse: 5, cost: { gold: 150, wood: 0 }, text: 'Zet een kruitvat neer dat na 5 s ontploft. Kost 150 goud.' },
   kamelen:    { name: 'Kamelenruiters', cd: 90, count: 3, text: 'Drie kamelenruiters uit Dubai komen te hulp.' },
 };
 
@@ -76,6 +85,15 @@ export const MISSION1 = {
     { at: 450, units: ['grunt', 'grunt', 'grunt', 'grunt', 'grunt'], burn: 8, friend: 25 },
   ],
 };
+
+// Missie 2: De Duivelsberg
+export const MISSION2 = { start: { gold: 2200, wood: 1200 }, waveEvery: 110, firstWave: 160, waveSize: [2, 3, 3, 4, 4, 5], hillRange: 1 };
+// Missie 3: De kerk van Zyfflich
+export const MISSION3 = { start: { gold: 2400, wood: 1400 }, chaseEvery: 60, chaseFirst: 45 };
+// Missie 4: Nacht over de Ooijpolder
+export const MISSION4 = { hold: 160, dawnAt: 75, nightSight: 0.6, nightWolfDmg: 1.3, dawnOrcDmg: 0.8, needAtDock: 3 };
+// Missie 5: De Waalbrug
+export const MISSION5 = { start: { gold: 2600, wood: 1600 }, reinforceEvery: 100, reinforceFirst: 70, reinforceStart: 2, garrisonEvery: 90, towerHp: 800, wilboAt: 240 };
 
 // Repareren: een boer herstelt zoveel keer sneller dan bouwen. Brand kost HP per seconde.
 export const REPAIR = { speed: 1.5, burn: 6 };
@@ -108,6 +126,8 @@ export const VOICES = {
   wilbo:        { select: ['Hallo schat!', 'Wilbo is in the house!', 'Ik kom net terug uit Dubai, hoor.'],
                   order: ['Met plezier, lieverd!', 'Ik ga, maar wel met stijl.', 'Opzij, ik kom eraan!'],
                   annoyed: ['Nou zeg, mijn sjaal kreukt!', 'Doe eens rustig, schat.'] },
+  priest:       { select: ['Vrede zij met u.', 'De heer is mijn herder... en u mijn aanvoerder.', 'Ja, mijn zoon?'], order: ['Ik ga, met Gods zegen.', 'Zo zij het.', 'Ik bid onderweg.'], annoyed: ['Geduld is ook een deugd, hè.'] },
+  catapult:     { select: ['De blijde staat klaar.', 'Steen erin?'], order: ['Wielen smeren!', 'Langzaam maar zeker.'], annoyed: ['Duw zelf maar eens zo\'n ding.'] },
   camel:        { select: ['Salaam!', 'Klaar voor de woestijn... eh, de polder.'], order: ['Yalla!', 'Op naar Nijmegen!'], annoyed: ['Mijn kameel spuugt zo.'] },
   orc:   { select: ['Wat?', 'Grom.'], order: ['Grom!'], annoyed: ['Grrr!'] },
 };

@@ -1,7 +1,7 @@
 // Isometrische weergave van de spelwereld.
 import { MAPN, TILE, idx, h2 } from './util.js';
 import { SW, VIEW_TOP, VIEW_BOTTOM, VIEW_H } from './layout.js';
-import { iso, fromIso, TW, TH, BUILD, TREES, STUMP, CORPSE, RUBBLE, WALL_BLOCK, WALL_TOWER, UNITS_ART, chunkJob, CHUNK_W, CHUNK_H, ORIGIN_X, poly } from './art.js';
+import { iso, fromIso, TW, TH, BUILD, TREES, STUMP, CORPSE, RUBBLE, WALL_BLOCK, WALL_TOWER, UNITS_ART, chunkJob, resetGround, CHUNK_W, CHUNK_H, ORIGIN_X, poly } from './art.js';
 import { T, WALL_TOWERS } from './map.js';
 import { BUILDINGS } from './config.js';
 
@@ -11,7 +11,7 @@ export class Renderer {
   constructor(game) {
     this.g = game;
     this.cam = { x: 0, y: 0 };
-    this.chunks = new Map(); this.jobs = new Map();
+    this.chunks = new Map(); this.jobs = new Map(); resetGround();
     this.fog = mk(MAPN, MAPN); this.fogT = 0;
     this.markers = [];
     this.towerSet = new Set(WALL_TOWERS.map(([x, y]) => y * MAPN + x));
@@ -20,6 +20,34 @@ export class Renderer {
   // ---------- camera & coördinaten ----------
   toScreen(tx, ty) { const [X, Y] = iso(tx, ty); return [X - this.cam.x, Y - this.cam.y + VIEW_TOP]; }
   toTile(sx, sy) { return fromIso(sx + this.cam.x, sy - VIEW_TOP + this.cam.y); }
+  drawNight(o) {
+    const g = this.g;
+    if (!this.nightC) { this.nightC = document.createElement('canvas'); this.nightC.width = SW; this.nightC.height = VIEW_H; }
+    const c = this.nightC, n = c.getContext('2d');
+    n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, SW, VIEW_H);
+    n.fillStyle = `rgba(6,12,40,${0.78 * g.darkness})`; n.fillRect(0, 0, SW, VIEW_H);
+    n.globalCompositeOperation = 'destination-out';
+    const hole = (tx, ty, r) => {
+      const [sx, sy0] = this.toScreen(tx, ty), sy = sy0 - VIEW_TOP;
+      if (sx < -r || sx > SW + r || sy < -r || sy > VIEW_H + r) return;
+      const gr = n.createRadialGradient(sx, sy, r * 0.25, sx, sy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      n.fillStyle = gr; n.beginPath(); n.ellipse(sx, sy, r, r * 0.6, 0, 0, 7); n.fill();
+    };
+    const fires = [];
+    for (const u of g.units) if (u.alive && !u.hidden && u.team === 'human') hole(u.x / TILE, u.y / TILE, 120);
+    for (const b of g.buildings) if (b.alive && (b.team === 'human' || b.brazier)) { hole(b.x / TILE, b.y / TILE, b.brazier ? 230 : 150); if (b.brazier) fires.push(b); }
+    o.drawImage(c, 0, VIEW_TOP);
+    // gloed van de vuurkorven
+    o.save(); o.globalCompositeOperation = 'lighter';
+    for (const b of fires) {
+      if (!g.explored[idx(b.tx + 1, b.ty + 1)]) continue;
+      const [sx, sy] = this.toScreen(b.x / TILE, b.y / TILE), f = 0.85 + Math.sin(g.time * 9 + b.id) * 0.1;
+      const gr = o.createRadialGradient(sx, sy - 40, 4, sx, sy - 20, 150 * f); gr.addColorStop(0, 'rgba(255,170,70,0.5)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+      o.fillStyle = gr; o.beginPath(); o.ellipse(sx, sy - 20, 150 * f, 90 * f, 0, 0, 7); o.fill();
+    }
+    o.restore();
+  }
+
   centerOn(tx, ty) { const [X, Y] = iso(tx, ty); this.cam.x = X - SW / 2; this.cam.y = Y - VIEW_H / 2; this.clamp(); }
   scroll(dx, dy) { this.cam.x += dx; this.cam.y += dy; this.clamp(); }
   clamp() {
@@ -74,7 +102,12 @@ export class Renderer {
   // ---------- tekenen ----------
   draw(o, ui, dt) {
     const g = this.g, map = g.map, fog = !ui || !ui.noFog;
+    if (g.mapDirty) { g.mapDirty = false; resetGround(); this.chunks.clear(); this.jobs.clear(); this.warmup(); }
     this.work(dt > 0.03 ? 4 : 7);
+    if (g.camGoal) {
+      const [X, Y] = iso(g.camGoal.tx, g.camGoal.ty), k = Math.min(1, dt * 1.2);
+      this.cam.x += (X - SW / 2 - this.cam.x) * k; this.cam.y += (Y - VIEW_H / 2 - this.cam.y) * k; this.clamp();
+    }
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.2; this.updateFog(); }
     o.save();
     o.beginPath(); o.rect(0, VIEW_TOP, SW, VIEW_H); o.clip();
@@ -143,6 +176,14 @@ export class Renderer {
       else { const tw = WALL_TOWER.orc, [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5); o.drawImage(tw.img, sx - tw.ax, sy - tw.ay); }
     }
 
+    // kruitvaten met brandend lontje
+    for (const bm of g.bombs) {
+      const [sx, sy] = this.toScreen(bm.x / TILE, bm.y / TILE);
+      o.fillStyle = '#6a4424'; o.beginPath(); o.ellipse(sx, sy - 6, 7, 9, 0, 0, 7); o.fill();
+      o.strokeStyle = '#3a2414'; o.lineWidth = 1.5; for (const dy of [-11, -2]) { o.beginPath(); o.ellipse(sx, sy + dy, 6.5, 2, 0, 0, 7); o.stroke(); }
+      const left = bm.at - g.time;
+      o.fillStyle = left < 1.5 && Math.floor(g.time * 8) % 2 ? '#ff3020' : '#ffe080'; o.beginPath(); o.arc(sx + 2, sy - 18, 2.5 + Math.random() * 1.5, 0, 7); o.fill();
+    }
     // projectielen (met boogbaan)
     for (const p of g.projectiles) {
       const ox = p.ox ?? p.x, oy = p.oy ?? p.y;
@@ -150,7 +191,24 @@ export class Renderer {
       const prog = Math.max(0, Math.min(1, 1 - rem / tot)), z = Math.sin(Math.PI * prog) * Math.min(60, tot * 0.35) + 18;
       const [sx, sy] = this.toScreen(p.x / TILE, p.y / TILE), [tx2, ty2] = this.toScreen(p.tx / TILE, p.ty / TILE);
       const ang = Math.atan2(ty2 - sy - (prog < 0.5 ? -20 : 20), tx2 - sx);
-      if (p.type === 'arrow') { o.strokeStyle = '#e8dcc0'; o.lineWidth = 1.6; o.beginPath(); o.moveTo(sx, sy - z); o.lineTo(sx - Math.cos(ang) * 12, sy - z - Math.sin(ang) * 12); o.stroke(); }
+      if (p.type === 'bolt') {
+        const [ax, ay] = this.toScreen(p.ox / TILE, p.oy / TILE);
+        o.save(); o.globalCompositeOperation = 'lighter'; o.strokeStyle = 'rgba(140,240,255,0.95)'; o.lineWidth = 2.2; o.beginPath(); o.moveTo(ax, ay - 30);
+        for (let i = 1; i <= 6; i++) { const t = i / 6; o.lineTo(ax + (sx - ax) * t + (i < 6 ? (Math.random() - 0.5) * 14 : 0), ay - 30 + (sy - 18 - ay + 30) * t + (i < 6 ? (Math.random() - 0.5) * 14 : 0)); }
+        o.stroke(); o.restore();
+      }
+      else if (p.type === 'holy') {
+        const yy = sy - z * 0.5; o.save(); o.globalCompositeOperation = 'lighter';
+        const gr = o.createRadialGradient(sx, yy, 0, sx, yy, 9); gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(0.4, 'rgba(255,220,120,0.8)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        o.fillStyle = gr; o.beginPath(); o.arc(sx, yy, 9, 0, 7); o.fill(); o.restore();
+      }
+      else if (p.type === 'boulder') {
+        const zz = Math.sin(Math.PI * prog) * Math.min(110, tot * 0.6) + 18;
+        o.fillStyle = 'rgba(0,0,0,0.25)'; o.beginPath(); o.ellipse(sx, sy, 6, 3, 0, 0, 7); o.fill();
+        const gr = o.createRadialGradient(sx - 2, sy - zz - 2, 1, sx, sy - zz, 7); gr.addColorStop(0, '#d8d0c0'); gr.addColorStop(1, '#5a5248');
+        o.fillStyle = gr; o.beginPath(); o.arc(sx, sy - zz, 6, 0, 7); o.fill();
+      }
+      else if (p.type === 'arrow') { o.strokeStyle = '#e8dcc0'; o.lineWidth = 1.6; o.beginPath(); o.moveTo(sx, sy - z); o.lineTo(sx - Math.cos(ang) * 12, sy - z - Math.sin(ang) * 12); o.stroke(); }
       else if (p.type === 'knife') { o.save(); o.translate(sx, sy - z * 0.6); o.rotate(p.spin * 1.5); o.fillStyle = '#e8ecf4'; o.beginPath(); o.moveTo(-6, 0); o.lineTo(4, -2); o.lineTo(7, 0); o.lineTo(4, 2); o.closePath(); o.fill(); o.fillStyle = '#3a2a1a'; o.fillRect(-8, -1.5, 4, 3); o.restore(); }
       else if (p.type === 'magic' || p.type === 'fireball') {
         const big = p.type === 'fireball', yy = sy - (big ? z * 1.2 : z * 0.5);
@@ -189,6 +247,9 @@ export class Renderer {
       const [ox, oy] = this.toScreen(0, 0);
       o.save(); o.transform(TW, TH, -TW, TH, ox, oy); o.imageSmoothingEnabled = true; o.drawImage(this.fog, 0, 0); o.restore();
     }
+
+    // nacht: donker over alles, met licht rond je eigen troepen en de vuurkorven van de orks
+    if (g.darkness > 0.01) this.drawNight(o);
 
     // levensbalken van de selectie
     for (const e of g.selection) {

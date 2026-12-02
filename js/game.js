@@ -71,6 +71,9 @@ export class Game {
     this.stats = { trained: 0, lost: 0, killed: 0, gold: 0, wood: 0, built: 0 };
     this.sfx = () => {};
     this.heroId = 'bommel'; this.friends = []; this.friendT = FRIENDS.first; this.revealUntil = 0; this.goldAcc = 0;
+    // missie-effecten: nacht, zicht, schade per kant, kruitvaten, een keuzevenster, camera
+    this.darkness = 0; this.sightMul = 1; this.orcDmgMul = 1; this.wolfDmgMul = 1; this.bombs = []; this.choice = null; this.camGoal = null;
+    this.bridge = opts.bridge || null; this.orcIncome = 1;
     if (this.script) { this.script.g = this; this.script.setup(this); this.ai = this.script; }
     else { this.setup(); this.ai = new OrcAI(this); }
     this.updateFog(true);
@@ -109,6 +112,12 @@ export class Game {
     [[18, 34], [27, 29]].forEach(([x, y]) => U('wolf', 'orc', x, y));
     this.gorbak = U('gorbak', 'orc', 32, 19);
     for (const u of this.units) u.guard = [u.x, u.y];
+    // gevolg van de keuze bij de Waalbrug (missie 5)
+    if (this.bridge === 'opgeblazen') {
+      for (let y = 0; y < CITY.y0 - 1; y++) for (let x = 19; x <= 23; x++) if (this.map.terrain[idx(x, y)] === 6) this.map.terrain[idx(x, y)] = 2;
+      this.map.renderMinimap();
+      this.orcIncome = 0.7;
+    }
   }
 
   // ---------- helden ----------
@@ -145,21 +154,21 @@ export class Game {
   }
 
   // Een vriend komt te hulp. Ze komen van verschillende kanten de kaart op.
-  friendArrives(id) {
+  friendArrives(id, at = null, dest = [78, 74]) {
     const SPOTS = {
       bommel: { at: [93, 70], text: 'Heer Bommel de Beuker rijdt met getrokken beukhamer uit Wyler binnen!', unit: 'hero' },
       knekkenbreut: { at: [90, 50], text: 'Heer Knekkenbreut komt uit de Ooijpolder, op zijn gevechtsschoenen!', unit: 'knekkenbreut' },
       arend: { at: [64, 60], text: 'De Arend glipt ongezien uit Nijmegen en meldt zich.', unit: 'arend' },
       koen: { at: [94, 80], text: 'Koen uit Aalten arriveert met zijn ridders te paard. "Volg mij, mannen!"', unit: 'koen', escort: ['knight', 'knight', 'knight'] },
-      professor: { at: [46, 76], text: 'De professor verschijnt in een wolk rook. "Ik was precies op tijd, zoals berekend."', unit: 'professor' },
+      professor: { at: [46, 76], text: 'De Wizard of Oz verschijnt in een wolk rook. "Ik was precies op tijd, zoals berekend."', unit: 'professor' },
       wilbo: { at: [80, 94], text: 'Wilbo is terug uit Dubai, met kamelenruiters! "Hallo schatten!"', unit: 'wilbo', escort: ['camel', 'camel', 'camel'] },
     };
     const f = SPOTS[id]; if (!f) return;
-    const [x, y] = f.at;
+    const [x, y] = at || f.at;
     const team = [this.addUnit(f.unit, 'human', x, y)];
     for (const k of f.escort || []) { const u = this.addUnit(k, 'human', x, y); u.noFood = true; team.push(u); }
     if (id === 'bommel') this.hero2 = team[0];
-    this.commandMove(team, 78, 74);
+    if (dest) this.commandMove(team, dest[0], dest[1]); else for (const u of team) u.guard = [u.x, u.y];
     for (const u of team) { this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: 26, life: 0.8, max: 0.8, color: '#ffe080' }); }
     this.explore(x - 3, y - 3, x + 3, y + 3);
     this.msg(f.text, '#ffe080');
@@ -168,8 +177,15 @@ export class Game {
   }
 
   // ---------- vaardigheden ----------
+  abilityAllowed(u) {
+    if (!u.ability) return false;
+    if (u.stats.hero || !this.tech) return true;
+    return !!(this.tech.abilities && this.tech.abilities.includes(u.stats.ability));
+  }
+
   useAbility(u, tx, ty) {
-    const a = u.ability; if (!a || !u.alive) return false;
+    const a = u.ability; if (!a || !u.alive || !this.abilityAllowed(u)) return false;
+    if (a.cost && !this.canAfford(u.team, a.cost)) { if (u.team === 'human') this.msg('Niet genoeg goud voor een kruitvat.', '#ff9070'); return false; }
     if (u.abilityCd > 0) { if (u.team === 'human') this.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); return false; }
     if (a.target) {
       if (tx == null) return false;
@@ -183,7 +199,23 @@ export class Game {
 
   castAbility(u, tx, ty) {
     const id = u.stats.ability, a = ABILITIES[id];
+    if (a.cost) { if (!this.canAfford(u.team, a.cost)) return; this.pay(u.team, a.cost); }
     u.abilityCd = a.cd; u.atkAnim = 0.3;
+    if (id === 'kruitvat') {
+      this.bombs.push({ x: tx * TILE + 8, y: ty * TILE + 8, at: this.time + a.fuse, team: u.team });
+      this.sfx('place');
+      return;
+    }
+    if (id === 'heilig') {
+      for (const v of this.units) {
+        if (!v.alive || v.hidden || Math.hypot(v.x - u.x, v.y - u.y) > a.radius * TILE) continue;
+        if (v.team === u.team) { const h = Math.min(a.heal, v.maxHp - v.hp); if (h > 0) { v.hp += h; this.floaters.push({ x: v.x, y: v.y - 10, text: '+' + Math.round(h), color: '#90ff90', life: 0.9 }); } }
+        else if (v.team !== 'neutral' && (v.stats.summoned || v.kind === 'shaman')) this.damage(u, v, a.dmg);
+      }
+      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: a.radius * TILE * 1.4, life: 0.7, max: 0.7, color: '#fff8c0' });
+      this.sfx('spell');
+      return;
+    }
     const quote = { beukslag: 'BEUK!', schoenen: 'Tijd om mijn gevechtsschoenen aan te doen!', verkenning: 'Ik weet precies waar ze zitten.', volgmij: 'Volg mij! Currahee!', vuurbal: 'Ignis... eh, vuurbal!', kamelen: 'Schatjes, kom maar hierheen!' }[id];
     if (u.team === 'human') this.msg(`${u.name}: ${quote}`, '#ffe8a0');
     if (id === 'beukslag') {
@@ -219,9 +251,10 @@ export class Game {
     }
   }
 
-  areaDamage(src, x, y, radius, dmg) {
-    for (const e of this.units) if (e.alive && !e.hidden && e.team === 'orc' && Math.hypot(e.x - x, e.y - y) <= radius * TILE) this.damage(src, e, dmg);
-    for (const b of this.buildings) if (b.alive && b.team === 'orc' && distToRect(x / TILE, y / TILE, b.tx, b.ty, b.size, b.size) <= radius) this.damage(src, b, dmg * 0.6);
+  areaDamage(src, x, y, radius, dmg, bldMul = 0.6, team = null) {
+    const mine = team || (src ? src.team : 'human'), foe = e => e.team !== mine && e.team !== 'neutral';
+    for (const e of this.units) if (e.alive && !e.hidden && foe(e) && Math.hypot(e.x - x, e.y - y) <= radius * TILE) this.damage(src, e, dmg);
+    for (const b of this.buildings) if (b.alive && foe(b) && distToRect(x / TILE, y / TILE, b.tx, b.ty, b.size, b.size) <= radius) this.damage(src, b, dmg * bldMul);
     this.particles.push({ kind: 'ring', x, y, r: radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#ffa040' });
     for (let i = 0; i < 18; i++) this.particles.push({ kind: 'flame', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 40, life: 0.6 + Math.random() * 0.5 });
     this.sfx('collapse');
@@ -397,8 +430,14 @@ export class Game {
 
   // ---------- update ----------
   update(dt) {
-    if (this.state !== 'play') return;
+    if (this.state !== 'play' || this.choice) return;
     this.time += dt;
+    for (const bm of this.bombs) if (bm.at <= this.time) {
+      bm.done = true;
+      this.areaDamage(null, bm.x, bm.y, ABILITIES.kruitvat.radius, ABILITIES.kruitvat.dmg, 1.5, bm.team);
+      for (let i = 0; i < 16; i++) this.particles.push({ kind: 'smoke', x: bm.x + (Math.random() - 0.5) * 30, y: bm.y + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 20, life: 1 + Math.random() });
+    }
+    this.bombs = this.bombs.filter(bm => !bm.done);
     if (this.heroId === 'wilbo') {
       this.goldAcc += dt * HERO_BONUS.wilboGold;
       if (this.goldAcc >= 1) { const g = Math.floor(this.goldAcc); this.goldAcc -= g; this.players.human.gold += g; this.stats.gold += g; }
@@ -454,10 +493,30 @@ export class Game {
   }
 
   updateUnit(u, dt) {
+    if (u.expire && this.time >= u.expire) {
+      u.alive = false;
+      for (let i = 0; i < 6; i++) this.particles.push({ kind: 'smoke', x: u.x, y: u.y - 6, vx: (Math.random() - 0.5) * 20, vy: -15, life: 0.8 });
+      return;
+    }
+    const sm = u.stats.summon;
+    if (sm) {
+      u.summonCd = (u.summonCd ?? 6) - dt;
+      if (u.summonCd <= 0 && this.findEnemy(u, u.stats.sight)) {
+        u.summonCd = sm.cd;
+        for (let i = 0; i < sm.count; i++) {
+          const w = this.addUnit(sm.kind, u.team, u.tx + (i ? 1 : -1), u.ty + 1);
+          w.expire = this.time + sm.life; w.noFood = true;
+          this.particles.push({ kind: 'ring', x: w.x, y: w.y, r: 20, life: 0.6, max: 0.6, color: '#80f0ff' });
+          if (this.ai.onTrained) this.ai.onTrained(w, true);
+        }
+        this.sfx('spell');
+      }
+    }
     u.cd -= dt; u.atkAnim -= dt; u.repath -= dt; u.scan -= dt;
     if (u.abilityCd > 0) u.abilityCd -= dt;
     if (u.hidden && (!u.order || (u.order.stage !== 'inmine' && u.order.type !== 'constructing'))) u.hidden = false;
     const o = u.order;
+    if (u.team === 'neutral') return; // wacht tot hij bevrijd wordt
     if (!o) return this.idle(u, dt);
     switch (o.type) {
       case 'move': {
@@ -481,6 +540,7 @@ export class Game {
       case 'constructing': break;
       case 'cast': this.doCast(u, o, dt); break;
       case 'repair': this.doRepair(u, o, dt); break;
+      case 'heal': this.doHeal(u, o, dt); break;
     }
   }
 
@@ -488,6 +548,10 @@ export class Game {
     if (u.stats.worker) return;
     if (u.scan > 0) return;
     u.scan = 0.4 + Math.random() * 0.2;
+    if (u.stats.heal) {
+      const h = this.injuredAlly(u, u.stats.sight);
+      if (h) { u.order = { type: 'heal', target: h }; u.path = null; if (!u.guard) u.guard = [u.x, u.y]; return; }
+    }
     const e = this.findEnemy(u, u.stats.sight);
     if (e) { u.order = { type: 'attack', target: e, leash: true }; u.path = null; if (!u.guard) u.guard = [u.x, u.y]; }
   }
@@ -509,6 +573,45 @@ export class Game {
     return best;
   }
 
+  injuredAlly(u, range) {
+    let best = null, bf = 1;
+    for (const v of this.units) {
+      if (!v.alive || v.hidden || v.team !== u.team || v === u || v.hp >= v.maxHp || v.stats.summoned) continue;
+      if (Math.hypot(v.x - u.x, v.y - u.y) > range * TILE) continue;
+      const f = v.hp / v.maxHp; if (f < bf) { bf = f; best = v; }
+    }
+    return best;
+  }
+
+  doHeal(u, o, dt) {
+    const t = o.target, H = u.stats.heal;
+    if (!t.alive || t.hidden || t.hp >= t.maxHp) { u.order = null; u.path = null; return; }
+    const d = Math.hypot(t.x - u.x, t.y - u.y) / TILE;
+    if (d <= H.range) {
+      u.path = null; if (Math.abs(t.x - u.x) > 1) u.dir = t.x > u.x ? 'right' : 'left';
+      if (u.cd <= 0) {
+        u.cd = H.cd; u.atkAnim = 0.25;
+        const h = Math.min(H.amount, t.maxHp - t.hp); t.hp += h;
+        this.floaters.push({ x: t.x, y: t.y - 10, text: '+' + Math.round(h), color: '#90ff90', life: 0.8 });
+        this.particles.push({ kind: 'ring', x: t.x, y: t.y, r: 12, life: 0.4, max: 0.4, color: '#c0ffb0' });
+      }
+      return;
+    }
+    if (!u.path || u.repath <= 0) { if (!this.setPath(u, (x, y) => Math.hypot(x - t.tx, y - t.ty) <= H.range - 0.5, t.tx, t.ty)) { u.order = null; return; } }
+    this.moveAlong(u, dt);
+  }
+
+  // bereik met bonus van de heuvel (missie 2)
+  rangeOf(u) {
+    const r = u.stats.range;
+    return r > 1 && this.script && this.script.hill && this.script.hill(u.tx, u.ty) ? r + this.script.hillBonus : r;
+  }
+  dmgOf(u) {
+    let d = u.stats.dmg * u.dmgMul;
+    if (u.team === 'orc') { d *= this.orcDmgMul; if (u.kind === 'wolf') d *= this.wolfDmgMul; }
+    return d;
+  }
+
   doAttack(u, o, dt) {
     const t = o.target;
     if (!t.alive || t.hidden) { u.order = o.after || null; u.path = null; if (!u.order) u.guard = u.guard || [u.x, u.y]; return; }
@@ -517,14 +620,15 @@ export class Game {
       u.order = { type: 'move', tx: Math.floor(u.guard[0] / TILE), ty: Math.floor(u.guard[1] / TILE) }; u.path = null; return;
     }
     const [rx, ry, rw, rh] = t.rect;
-    const range = u.stats.range;
+    const range = this.rangeOf(u);
     const d = distToRect(u.x / TILE, u.y / TILE, rx, ry, rw, rh);
     if (d <= (range > 1 ? range : 1.0)) {
       u.path = null;
       if (Math.abs(t.x - u.x) > 1) u.dir = t.x > u.x ? 'right' : 'left';
       if (u.cd <= 0) {
         u.cd = u.stats.cd; u.atkAnim = 0.2;
-        const dmg = u.stats.dmg * u.dmgMul;
+        let dmg = this.dmgOf(u);
+        if (u.stats.siege && !t.isUnit) dmg *= u.stats.siege;
         if (u.stats.ranged) this.shoot(u, t, dmg, u.stats.ranged);
         else { this.damage(u, t, dmg); this.sfx('hit'); }
       }
@@ -538,8 +642,9 @@ export class Game {
   }
 
   shoot(u, t, dmg, type) {
-    this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: t, tx: t.x, ty: t.y, dmg, type, src: u, speed: type === 'arrow' ? 180 : type === 'magic' ? 160 : 140, spin: 0 });
-    this.sfx(type === 'arrow' ? 'arrow' : type === 'magic' ? 'zap' : 'throw');
+    const speed = { arrow: 180, magic: 160, holy: 170, bolt: 320, boulder: 110 }[type] || 140;
+    this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: t, tx: t.x, ty: t.y, dmg, type, src: u, speed, spin: 0, splash: u.stats.splash || 0 });
+    this.sfx(type === 'arrow' ? 'arrow' : type === 'magic' || type === 'holy' || type === 'bolt' ? 'zap' : 'throw');
   }
 
   damage(src, t, base) {
@@ -568,7 +673,7 @@ export class Game {
   kill(t, src) {
     t.alive = false;
     if (t.isUnit) {
-      this.decals.push({ kind: 'corpse', x: t.x, y: t.y, t: this.time });
+      if (!t.stats.summoned) this.decals.push({ kind: 'corpse', x: t.x, y: t.y, t: this.time });
       this.sfx('die');
       if (t.team === 'human') this.stats.lost++; else this.stats.killed++;
       if (t === this.gorbak) this.msg('Gorbak Schedelbreker is verslagen!', '#ffe080');
@@ -772,7 +877,7 @@ export class Game {
         for (const e of this.units) {
           if (!e.alive || e.hidden || e.team === b.team || e.team === 'neutral') continue;
           const d = distToRect(e.x / TILE, e.y / TILE, b.tx, b.ty, b.size, b.size);
-          if (d <= atk.range && d < bd) { bd = d; best = e; }
+          if (d <= atk.range + (this.script && this.script.hill && this.script.hill(b.tx, b.ty) ? this.script.hillBonus : 0) && d < bd) { bd = d; best = e; }
         }
         if (best) {
           b.cd = atk.cd;
@@ -804,7 +909,15 @@ export class Game {
       if (d <= step) {
         p.done = true;
         if (p.aoe) this.areaDamage(p.src, p.tx, p.ty, p.aoe, p.dmg);
-        else if (p.target.alive) this.damage(p.src, p.target, p.dmg);
+        else {
+          if (p.target.alive) this.damage(p.src, p.target, p.dmg);
+          if (p.splash && p.src) {
+            const mine = p.src.team;
+            for (const e of this.units) if (e.alive && e !== p.target && !e.hidden && e.team !== mine && e.team !== 'neutral' && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash * TILE) this.damage(p.src, e, p.dmg * 0.4);
+            for (let i = 0; i < 8; i++) this.particles.push({ kind: 'chip', x: p.tx, y: p.ty, vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 40, life: 0.6 });
+            this.sfx('collapse');
+          }
+        }
       } else { p.x += dx / d * step; p.y += dy / d * step; }
     }
     this.projectiles = this.projectiles.filter(p => !p.done);
@@ -859,7 +972,7 @@ export class Game {
         V[i] = 1;
       }
     };
-    for (const u of this.units) if (u.alive && u.team === 'human') mark(u.tx, u.ty, u.stats.sight + 1);
+    for (const u of this.units) if (u.alive && u.team === 'human') mark(u.tx, u.ty, Math.max(2, Math.round((u.stats.sight + 1) * this.sightMul)));
     for (const b of this.buildings) if (b.alive && b.team === 'human') mark(Math.floor(b.x / TILE), Math.floor(b.y / TILE), b.stats.sight + Math.ceil(b.size / 2));
     if (this.time < this.revealUntil) for (let y = CITY.y0; y <= CITY.y1; y++) for (let x = CITY.x0; x <= CITY.x1; x++) V[y * MAPN + x] = 1;
     if (first) this.exploredDirty = true;

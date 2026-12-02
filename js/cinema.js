@@ -2,6 +2,7 @@
 import { SW, SH, FONT, FONT_TITLE } from './layout.js';
 import { FIRES } from './intro.js';
 import { HEROES, UNITS, ABILITIES } from './config.js';
+import { isOpen } from './missions.js';
 
 const Z = SW / 480, BAR = 64;
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -56,14 +57,14 @@ const PORTRAITS = {
   'Heer Knekkenbreut': i => [i.knekkenbreut, [14, 4, 32, 38]],
   'De Arend': i => [i.arend, [13, 2, 34, 40]],
   'Koen uit Aalten': i => [i.ridder, [42, 8, 30, 36]],
-  'De professor': i => [i.professor, [12, 0, 36, 44]],
+  'De Wizard of Oz': i => [i.professor, [12, 0, 36, 44]],
   'Wilbo': i => [i.wilbo, [16, 4, 40, 40]],
 };
 // Pixelportretten uit de intro, voor het keuzescherm en het infopaneel in het spel
-const KIND_NAME = { hero: 'Heer Bommel', knekkenbreut: 'Heer Knekkenbreut', arend: 'De Arend', koen: 'Koen uit Aalten', professor: 'De professor', wilbo: 'Wilbo' };
+const KIND_NAME = { hero: 'Heer Bommel', knekkenbreut: 'Heer Knekkenbreut', arend: 'De Arend', koen: 'Koen uit Aalten', professor: 'De Wizard of Oz', wilbo: 'Wilbo' };
 export function heroPortrait(intro, kind) { const f = PORTRAITS[KIND_NAME[kind]]; return f ? f(intro) : null; }
 export const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060',
-  'Heer Knekkenbreut': '#b8e8a0', 'De Arend': '#c8d0f0', 'Koen uit Aalten': '#90e0a0', 'De professor': '#c8b0ff', 'Wilbo': '#ff9ac8' };
+  'Heer Knekkenbreut': '#b8e8a0', 'De Arend': '#c8d0f0', 'Koen uit Aalten': '#90e0a0', 'De Wizard of Oz': '#c8b0ff', 'Wilbo': '#ff9ac8' };
 
 function glowAt(o, x, y, r, rgb, a) {
   const g = o.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -314,7 +315,7 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = nul
   const hover = missionAt(missions, mx, my);
   // markeringen
   missions.forEach((m, i) => {
-    const [x, y] = pts[i], ok = m.playable, isDone = done.has(m.id), on = hover === m;
+    const [x, y] = pts[i], ok = isOpen(m, progress), isDone = done.has(m.id), on = hover === m;
     const r = on ? 22 : 18, pulse = ok && !isDone ? 4 + 3 * Math.sin(t * 4) : 0;
     if (pulse) { o.strokeStyle = 'rgba(200,40,20,0.5)'; o.lineWidth = 3; o.beginPath(); o.arc(x, y, r + pulse, 0, 7); o.stroke(); }
     o.fillStyle = isDone ? '#2c58c0' : ok ? '#b02818' : '#8a7a60'; o.beginPath(); o.arc(x, y, r, 0, 7); o.fill();
@@ -324,7 +325,7 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = nul
   });
   // lijst met missies
   for (const c of missionCards(missions)) {
-    const { m, x, y, w, h } = c, ok = m.playable, isDone = done.has(m.id), on = hover === m;
+    const { m, x, y, w, h } = c, ok = isOpen(m, progress), isDone = done.has(m.id), on = hover === m;
     o.save();
     o.fillStyle = on && ok ? 'rgba(255,248,225,0.95)' : 'rgba(250,238,205,0.78)'; o.beginPath(); o.roundRect(x, y, w, h, 10); o.fill();
     o.strokeStyle = on && ok ? '#a02018' : '#7a5a2a'; o.lineWidth = on && ok ? 3 : 1.5; o.stroke();
@@ -333,7 +334,7 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = nul
     o.textAlign = 'left';
     o.font = `700 22px ${FONT_TITLE}`; o.fillStyle = ok ? '#3a2210' : '#7a6a50'; o.fillText(m.title, x + 76, y + 28);
     o.font = `500 17px ${FONT}`; o.fillStyle = ok ? '#5a4024' : '#8a7a60'; o.fillText(m.teaser, x + 76, y + 56);
-    const tag = isDone ? 'Gewonnen' : !ok ? 'Binnenkort' : m.skirmish ? 'Vrije slag' : 'Speelbaar';
+    const tag = isDone ? 'Gewonnen' : !ok ? `Win eerst missie ${m.nr - 1}` : m.skirmish ? 'Vrije slag' : 'Speelbaar';
     o.font = `700 14px ${FONT_TITLE}`; o.fillStyle = isDone ? '#2c58c0' : ok ? '#a02018' : '#8a7a60'; o.fillText(tag.toUpperCase(), x + 76, y + 80);
     o.restore();
   }
@@ -355,7 +356,7 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = nul
     o.font = `italic 500 18px ${FONT}`; o.fillStyle = '#f4dcc0'; o.fillText(`${m ? m.title : ''} · ${mm}:${ss} gespeeld · opgeslagen ${when}`, x + w / 2, y + 52);
     o.restore();
   }
-  return onCont ? 'continue' : hover && hover.playable ? hover : null;
+  return onCont ? 'continue' : hover && isOpen(hover, progress) ? hover : null;
 }
 
 // ---------- Briefing ----------

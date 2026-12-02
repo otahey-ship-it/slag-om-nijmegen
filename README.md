@@ -4,20 +4,22 @@ Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaa
 
 **Spelen:** https://otahey-ship-it.github.io/slag-om-nijmegen/
 
-Het spel begint met een filmische intro: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, en daarna zijn vrienden die hem te hulp komen: heer Knekkenbreut uit de Ooijpolder, de Arend (spion in Nijmegen), Koen, de koene ridder uit Aalten, de professor uit Beuningen en Wilbo vanuit Dubai. Na het afscheid van de jonkvrouw, de kleine Loek en Kees de poes staan ze bij zonsopgang samen op het plein van Wyler. Overslaan kan met **Esc**.
+Het spel begint met een filmische intro: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, en daarna zijn vrienden die hem te hulp komen: heer Knekkenbreut uit de Ooijpolder, de Arend (spion in Nijmegen), Koen, de koene ridder uit Aalten, de Wizard of Oz uit Beuningen en Wilbo vanuit Dubai. Na het afscheid van de jonkvrouw, de kleine Loek en Kees de poes staan ze bij zonsopgang samen op het plein van Wyler. Overslaan kan met **Esc**.
 
 ## Campagne
 
 Na de intro kom je op de campagnekaart: een oude landkaart van de streek met de route van Wyler naar het Valkhof. Je voortgang wordt in je browser bewaard.
 
-| Missie | Status |
-| --- | --- |
-| 1. Wyler in nood | Speelbaar. Bouw het dorp op (boerderij, kazerne, 6 voetsoldaten) en sla drie aanvallen uit het bos af. Bij de laatste golf steken de orks een boerderij in brand: rechtsklik er met een boer op om te blussen en te repareren. Heer Knekkenbreut komt je te hulp. |
-| 2. De Duivelsberg | Binnenkort |
-| 3. De kerk van Zyfflich | Binnenkort |
-| 4. Nacht over de Ooijpolder | Binnenkort |
-| 5. De Waalbrug | Binnenkort |
-| 6. Het beleg van Nijmegen | Speelbaar als vrije slag, met heldenkeuze |
+Je speelt de missies op volgorde: win je een missie, dan gaat de volgende open. Het beleg van Nijmegen is altijd speelbaar als vrije slag.
+
+| Missie | Wat je doet | Nieuw |
+| --- | --- | --- |
+| 1. Wyler in nood | Bouw het dorp op en sla drie aanvallen af. Bij de laatste golf brandt er een boerderij: rechtsklik er met een boer op om te blussen. | Boer, voetsoldaat, boerderij, kazerne, repareren |
+| 2. De Duivelsberg | Verwoest het orkenkamp op de top en bouw er een wachttoren. Wie op de heuvel staat, schiet 1 vakje verder. | Boogschutter, houtzagerij, wachttoren, hoogteverschil |
+| 3. De kerk van Zyfflich | Verdrijf de orks rond de kerk en breng broeder Anselm veilig naar Wyler. De Wizard of Oz komt erbij. | Priester (geneest, Heilig licht), ork-shamaan met geestwolven |
+| 4. Nacht over de Ooijpolder | Geen basis: steek 's nachts de polder over, mijd de vuurkorven en houd de veersteiger vast tot zonsopgang. | Nacht met minder zicht, wolfrijders op patrouille |
+| 5. De Waalbrug | Sloop de twee torens bij de brug en verover het bruggenhoofd. Daarna kies je: de brug bezetten of opblazen. | Blijde, kruitvaten (boer, Q), een keuze die het beleg verandert |
+| 6. Het beleg van Nijmegen | De grote slag met heldenkeuze. Bezette brug: nog één grote horde over de Waal. Opgeblazen brug: minder aanvoer voor de orks. | Alles samen |
 
 ## Opslaan
 
@@ -33,7 +35,7 @@ In het beleg van Nijmegen kies je met wie je speelt. Elke held heeft een eigen v
 | Heer Knekkenbreut | Gevechtsschoenen: tijdelijk sneller en sterker | Boeren hakken 30% sneller hout |
 | De Arend | Verkenning: onthult de stad Nijmegen | De stad is bij de start deels verkend |
 | Koen uit Aalten | Volg mij!: troepen om hem heen worden sneller en sterker | Ridders te paard 25% goedkoper |
-| De professor | Vuurbal: op een plek naar keuze | Wachttorens doen 50% meer schade |
+| De Wizard of Oz | Vuurbal: op een plek naar keuze | Wachttorens doen 50% meer schade |
 | Wilbo | Kamelenruiters: drie ruiters uit Dubai | Elke seconde 1 goud uit het buitenland |
 
 Koen neemt drie ridders te paard mee als hij te hulp komt, Wilbo drie kamelenruiters.

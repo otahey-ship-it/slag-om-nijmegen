@@ -22,8 +22,19 @@ export class OrcAI {
       g.commandGather(this.orcs().filter(u => u.stats.worker), g.orcMine);
     }
     // de orks plunderen de omgeving: een klein vast inkomen
-    g.players.orc.gold += dt * 2.5;
-    g.players.orc.wood += dt * 3;
+    g.players.orc.gold += dt * 2.5 * g.orcIncome;
+    g.players.orc.wood += dt * 3 * g.orcIncome;
+    // bezette Waalbrug: Gorbak stuurt één grote golf van over de rivier
+    if (g.bridge === 'bezet' && !this.bridgeWave && this.t > 540) {
+      this.bridgeWave = true;
+      const kinds = ['grunt', 'grunt', 'grunt', 'spear', 'spear', 'wolf', 'wolf', 'grunt'];
+      const group = kinds.map((k, i) => g.addUnit(k, 'orc', 20 + (i % 3), 1 + Math.floor(i / 3)));
+      const target = this.humanTarget(21, 4);
+      if (target) g.commandMove(group, Math.floor(target.x / TILE), Math.floor(target.y / TILE), true);
+      for (const u of group) this.attackers.add(u);
+      g.msg('Over de Waalbrug trekt een grote orkenhorde de stad in!', '#ff7060'); g.sfx('alert');
+      g.pings.push({ x: 21, y: 3, t: g.time });
+    }
 
     this.trainT -= dt;
     if (this.trainT <= 0) { this.trainT = 5; this.trainTroops(); }

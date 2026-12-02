@@ -21,7 +21,9 @@ Start een server met `python3 -m http.server 8000`. `window.__game` geeft in de 
 
 ## Campagne
 
-Zes missies staan in `js/missions.js` (`MISSIONS`). Een missie met `script` krijgt een eigen scriptklasse die de ork-AI vervangt: `setup(g)`, `update(dt)`, `objectives`, `checkEnd(g)`, `status`, plus `bounds` (speelbaar gebied, camera en fog blijven daarbinnen) en `tech` (welke gebouwen en units mogen). Missie 1 (`WylerScript`) is af; missie 6 is de grote kaart als vrije slag met heldenkeuze. Missie 2 t/m 5 staan op de kaart als "binnenkort". De opzet per missie staat in het campagnedocument; balans van missie 1 in `MISSION1` in `js/config.js`.
+Zes missies staan in `js/missions.js` (`MISSIONS`). Een missie met `script` krijgt een eigen scriptklasse die de ork-AI vervangt: `setup(g)`, `update(dt)`, `objectives`, `checkEnd(g)`, `status`, plus `bounds` (speelbaar gebied, camera en fog blijven daarbinnen) en `tech` (welke gebouwen en units mogen). Missie 1 is `WylerScript`; missie 2 t/m 5 erven van de basisklasse `Script` (golven, verdediging, `place`, `later`, `focus`). Missie 6 is de grote kaart als vrije slag met heldenkeuze. Missies gaan op volgorde open (`isOpen`). Balans per missie staat in `MISSION1` t/m `MISSION5` in `js/config.js`. De keuze bij de Waalbrug wordt bewaard (`saveChoice`) en gaat als `bridge` naar de Game van missie 6.
+
+Missie-effecten op `Game`: `darkness` en `sightMul` (nacht), `orcDmgMul`/`wolfDmgMul`, `bombs` (kruitvaten), `choice` (keuzevenster, pauzeert het spel), `camGoal` (camera), `mapDirty` (grond opnieuw tekenen). Een script kan `hill(x, y)` + `hillBonus` hebben voor extra bereik op de heuvel. Neutrale units (zoals Anselm voor zijn bevrijding) doen niets.
 
 Flow: titel → intro → campagnekaart (`drawCampaign`) → briefing (`drawBriefing`) → spel (bij missie 6 eerst heldenkeuze) → eindscherm → terug naar de kaart. Voortgang staat in localStorage (`loadProgress`, `saveWin`).
 
