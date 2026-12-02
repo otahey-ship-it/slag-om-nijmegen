@@ -695,7 +695,9 @@ function makeProfessor() {
   // rechterhand met opgeheven wijsvinger ("eigenlijk...")
   fill(44, 50, 56, 72, (x, y) => (x > 52 ? '#2e2460' : '#4a3a8a'));
   fill(48, 38, 56, 50, x => skinAt((x - 52) / 5));
-  fill(51, 26, 53, 38, x => skinAt((x - 52) / 2));
+  for (const ky of [42, 45]) fill(51, ky, 56, ky + 1, () => '#b07850'); // gekrulde vingers
+  fill(45, 41, 48, 45, x => skinAt((x - 47) / 3)); // duim naar de baard
+  fill(48, 26, 50, 38, x => skinAt((x - 49) / 2)); // wijsvinger aan de zijkant
   // lange grijze baard
   fill(cx - 10, 26, cx + 10, 74, (x, y) => { const hw = 10 - Math.max(0, y - 46) * 0.32; if (Math.abs(x - cx) > hw) return null; return (x + Math.floor(y / 2)) % 4 === 0 ? '#c8c8cc' : h2(x, y) > 0.5 ? '#f0f0f0' : '#dcdce0'; });
   // gezicht
