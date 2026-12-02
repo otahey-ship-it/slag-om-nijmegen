@@ -14,7 +14,7 @@ export const UNITS = {
   knekkenbreut: { name: 'Heer Knekkenbreut', hp: 280, armor: 4, dmg: 16, range: 1, sight: 6, speed: 2.8, cd: 1.1, food: 0, sprite: 'knekkenbreut', hero: true, voice: 'knekkenbreut', ability: 'schoenen' },
   arend:        { name: 'De Arend', hp: 160, armor: 2, dmg: 11, range: 4, sight: 9, speed: 3.2, cd: 1.0, food: 0, ranged: 'knife', sprite: 'arend', hero: true, voice: 'arend', ability: 'verkenning' },
   koen:         { name: 'Koen uit Aalten', hp: 250, armor: 5, dmg: 13, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, sprite: 'koen', hero: true, voice: 'koen', ability: 'volgmij' },
-  professor:    { name: 'De Wizard of Oz', hp: 150, armor: 1, dmg: 12, range: 5, sight: 7, speed: 2.6, cd: 1.6, food: 0, ranged: 'magic', sprite: 'professor', hero: true, voice: 'professor', ability: 'vuurbal' },
+  professor:    { name: 'The Wizard of Oss', hp: 150, armor: 1, dmg: 12, range: 5, sight: 7, speed: 2.6, cd: 1.6, food: 0, ranged: 'magic', sprite: 'professor', hero: true, voice: 'professor', ability: 'vuurbal' },
   wilbo:        { name: 'Wilbo', hp: 300, armor: 3, dmg: 12, range: 1, sight: 6, speed: 2.8, cd: 1.0, food: 0, sprite: 'wilbo', hero: true, voice: 'wilbo', ability: 'kamelen' },
   priest:       { name: 'Priester', hp: 45, armor: 0, dmg: 5, range: 4, sight: 6, speed: 2.2, cd: 1.6, cost: { gold: 500, wood: 100 }, time: 14, food: 1, ranged: 'holy', heal: { amount: 8, cd: 1.5, range: 4 }, sprite: 'priest', voice: 'priest', ability: 'heilig' },
   anselm:       { name: 'Broeder Anselm', hp: 180, armor: 2, dmg: 5, range: 4, sight: 6, speed: 1.7, cd: 1.6, food: 0, ranged: 'holy', heal: { amount: 10, cd: 1.4, range: 4 }, sprite: 'anselm', voice: 'priest', ability: 'heilig', vip: true },
@@ -54,7 +54,7 @@ export const HEROES = [
   { id: 'knekkenbreut', unit: 'knekkenbreut', name: 'Heer Knekkenbreut', from: 'de Ooijpolder', bonus: 'Boeren hakken 30% sneller hout', portrait: 'knekkenbreut' },
   { id: 'arend', unit: 'arend', name: 'De Arend', from: 'Nijmegen', bonus: 'Begint met de stad deels verkend', portrait: 'arend' },
   { id: 'koen', unit: 'koen', name: 'Koen uit Aalten', from: 'Aalten', bonus: 'Ridders te paard 25% goedkoper', portrait: 'ridder' },
-  { id: 'professor', unit: 'professor', name: 'De Wizard of Oz', from: 'Beuningen', bonus: 'Wachttorens doen 50% meer schade', portrait: 'professor' },
+  { id: 'professor', unit: 'professor', name: 'The Wizard of Oss', from: 'Beuningen', bonus: 'Wachttorens doen 50% meer schade', portrait: 'professor' },
   { id: 'wilbo', unit: 'wilbo', name: 'Wilbo', from: 'Dubai', bonus: 'Elke seconde 1 goud uit het buitenland', portrait: 'wilbo' },
 ];
 

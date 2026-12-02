@@ -681,7 +681,7 @@ function makeRidderAalten() {
   return toCanvas(g);
 }
 
-// De Wizard of Oz: wijze maar betweterige tovenaar uit Beuningen
+// The Wizard of Oss: wijze maar betweterige tovenaar uit Beuningen
 function makeProfessor() {
   const { g, P, fill, ell } = painter(64, 140), cx = 30;
   // gewaad met sterren
@@ -871,8 +871,8 @@ const SCENES = [
     { s: 'Koen uit Aalten', t: 'Ridders, opstijgen! Een echte leider rijdt voorop. Net als Captain Winters.' },
     { s: 'Koen uit Aalten', t: 'Bommel, mijn ridders te paard komen eraan. Laat het leiderschap verder maar aan mij over.' }] },
   { bg: 'toren', lines: [
-    { t: 'In zijn toren in Beuningen bladert de Wizard of Oz door zijn spreukenboeken.' },
-    { s: 'De Wizard of Oz', t: 'Eigenlijk heb je dit helemaal verkeerd aangepakt, Bommel. Maar goed: zonder mijn toverspreuken win je het nooit.' }] },
+    { t: 'In zijn toren in Beuningen bladert The Wizard of Oss door zijn spreukenboeken.' },
+    { s: 'The Wizard of Oss', t: 'Eigenlijk heb je dit helemaal verkeerd aangepakt, Bommel. Maar goed: zonder mijn toverspreuken win je het nooit.' }] },
   { bg: 'dubai', lines: [
     { t: 'De laatste duif vliegt helemaal naar Dubai, naar Wilbo: stevig, sterk, altijd in het buitenland en altijd tot in de puntjes verzorgd.' },
     { s: 'Wilbo', t: 'Bommel, schat! Natuurlijk help ik. Ik stuur je mijn exotische troepen op kamelen, in bijpassende outfits uiteraard.' },

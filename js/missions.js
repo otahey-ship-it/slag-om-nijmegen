@@ -466,7 +466,7 @@ export class ZyfflichScript extends Script {
     this.msg('De kerk is vrij! Broeder Anselm: "God zegene u, heer Bommel. Breng mij naar Wyler."', '#ffe2a0');
     this.tip('In de kerk kun je nu priesters trainen. Priesters genezen gewonde troepen vanzelf.');
     g.friendArrives('professor', [CHURCH[0] + 4, CHURCH[1] + 3], null);
-    this.msg('De Wizard of Oz: "Zoals ik al zei: zonder magie kom je hier niet levend weg."', '#c8b0ff');
+    this.msg('The Wizard of Oss: "Zoals ik al zei: zonder magie kom je hier niet levend weg."', '#c8b0ff');
     // de korte weg langs het meer wordt geblokkeerd
     const blockers = [...this.units('grunt', 'orc', [[89, 37], [90, 38], [88, 39], [91, 36]]), ...this.units('shaman', 'orc', [[90, 40]])];
     this.units('grunt', 'orc', [[62, 37], [63, 36], [61, 38]]);

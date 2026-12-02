@@ -160,7 +160,7 @@ export class Game {
       knekkenbreut: { at: [90, 50], text: 'Heer Knekkenbreut komt uit de Ooijpolder, op zijn gevechtsschoenen!', unit: 'knekkenbreut' },
       arend: { at: [64, 60], text: 'De Arend glipt ongezien uit Nijmegen en meldt zich.', unit: 'arend' },
       koen: { at: [94, 80], text: 'Koen uit Aalten arriveert met zijn ridders te paard. "Volg mij, mannen!"', unit: 'koen', escort: ['knight', 'knight', 'knight'] },
-      professor: { at: [46, 76], text: 'De Wizard of Oz verschijnt in een wolk rook. "Ik was precies op tijd, zoals berekend."', unit: 'professor' },
+      professor: { at: [46, 76], text: 'The Wizard of Oss verschijnt in een wolk rook. "Ik was precies op tijd, zoals berekend."', unit: 'professor' },
       wilbo: { at: [80, 94], text: 'Wilbo is terug uit Dubai, met kamelenruiters! "Hallo schatten!"', unit: 'wilbo', escort: ['camel', 'camel', 'camel'] },
     };
     const f = SPOTS[id]; if (!f) return;

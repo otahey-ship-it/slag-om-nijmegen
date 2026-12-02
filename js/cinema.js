@@ -57,14 +57,14 @@ const PORTRAITS = {
   'Heer Knekkenbreut': i => [i.knekkenbreut, [14, 4, 32, 38]],
   'De Arend': i => [i.arend, [13, 2, 34, 40]],
   'Koen uit Aalten': i => [i.ridder, [42, 8, 30, 36]],
-  'De Wizard of Oz': i => [i.professor, [12, 0, 36, 44]],
+  'The Wizard of Oss': i => [i.professor, [12, 0, 36, 44]],
   'Wilbo': i => [i.wilbo, [16, 4, 40, 40]],
 };
 // Pixelportretten uit de intro, voor het keuzescherm en het infopaneel in het spel
-const KIND_NAME = { hero: 'Heer Bommel', knekkenbreut: 'Heer Knekkenbreut', arend: 'De Arend', koen: 'Koen uit Aalten', professor: 'De Wizard of Oz', wilbo: 'Wilbo' };
+const KIND_NAME = { hero: 'Heer Bommel', knekkenbreut: 'Heer Knekkenbreut', arend: 'De Arend', koen: 'Koen uit Aalten', professor: 'The Wizard of Oss', wilbo: 'Wilbo' };
 export function heroPortrait(intro, kind) { const f = PORTRAITS[KIND_NAME[kind]]; return f ? f(intro) : null; }
 export const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060',
-  'Heer Knekkenbreut': '#b8e8a0', 'De Arend': '#c8d0f0', 'Koen uit Aalten': '#90e0a0', 'De Wizard of Oz': '#c8b0ff', 'Wilbo': '#ff9ac8' };
+  'Heer Knekkenbreut': '#b8e8a0', 'De Arend': '#c8d0f0', 'Koen uit Aalten': '#90e0a0', 'The Wizard of Oss': '#c8b0ff', 'Wilbo': '#ff9ac8' };
 
 function glowAt(o, x, y, r, rgb, a) {
   const g = o.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
