@@ -7,8 +7,9 @@ import { Renderer } from './render.js';
 import { UI, setPortraits } from './ui.js';
 import { Sound } from './audio.js';
 import { Intro } from './intro.js';
-import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, drawBriefing, briefingWords } from './cinema.js';
+import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, continueAt, drawBriefing, briefingWords } from './cinema.js';
 import { MISSIONS, loadProgress, saveWin } from './missions.js';
+import { saveGame, savedInfo, restore, clearSave } from './save.js';
 import { HEROES } from './config.js';
 
 const screen = document.getElementById('screen');
@@ -28,14 +29,19 @@ resize();
 const sound = new Sound();
 let game, rend, ui, intro, mode = 'loading', endT = 0, last = 0, selT = 0;
 const mouse = { x: 0, y: 0 };
-let mission = MISSIONS[5], briefT = 0, briefShown = 0;
+let mission = MISSIONS[5], briefT = 0, briefShown = 0, saved = null;
 
 function newGame(m = null) {
   mission = m || MISSIONS[5];
-  game = new Game({ mission: mission.script ? mission.script() : null });
+  wire(new Game({ mission: mission.script ? mission.script() : null }));
+}
+
+function wire(g) {
+  game = g;
   game.sfx = n => sound.play(n);
   rend = new Renderer(game);
   ui = new UI(game, rend, sound);
+  ui.onSave = doSave;
   rend.centerOn(78, 75);
   window.__game = game; window.__rend = rend; window.__ui = ui;
 }
@@ -46,9 +52,28 @@ function beginIntro() {
   mode = 'intro'; window.__intro = intro;
 }
 
+function doSave() {
+  if (game.state !== 'play') return;
+  if (saveGame(game, mission.id)) { game.msg('Spel opgeslagen. Je kunt later verder spelen vanaf de campagnekaart.', '#a0ff90'); sound.play('done'); }
+  else { game.msg('Opslaan is niet gelukt. Staat opslag in je browser uit?', '#ff9070'); sound.play('error'); }
+}
+
+function continueGame() {
+  const s = savedInfo(); if (!s) return;
+  let r;
+  try { r = restore(s.data); } catch (e) { console.warn(e); clearSave(); return; }
+  mission = r.mission; wire(r.game);
+  rend.warmup();
+  sound.init(); sound.setMood('battle');
+  mode = 'play';
+  const c = game.hero && game.hero.alive ? game.hero : game.townhall;
+  if (c) rend.centerOn(c.x / 16, c.y / 16);
+  game.msg(`Welkom terug! Je speelt verder met ${mission.title}.`, '#f0d890');
+}
+
 function toCampaign() {
   sound.init(); sound.setMood('intro');
-  mode = 'campaign'; selT = performance.now();
+  mode = 'campaign'; selT = performance.now(); saved = savedInfo();
 }
 
 function briefing(m) {
@@ -93,6 +118,7 @@ screen.addEventListener('mousedown', e => {
   if (mode === 'title') { beginIntro(); return; }
   if (mode === 'campaign') {
     if (performance.now() - selT < 400) return;
+    if (saved && continueAt(x, y)) { sound.play('click'); continueGame(); return; }
     const m = missionAt(MISSIONS, x, y);
     if (m && m.playable) { sound.play('click'); briefing(m); }
     return;
@@ -150,7 +176,7 @@ function loop(t) {
   ctx.imageSmoothingEnabled = true;
   if (mode === 'title') { drawTitle(ctx, intro, t / 1000, Math.floor(t / 600) % 2 === 0); rend.work(5); }
   else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) toCampaign(); }
-  else if (mode === 'campaign') { const hv = drawCampaign(ctx, t / 1000, game.map.mini, MISSIONS, loadProgress(), mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
+  else if (mode === 'campaign') { const hv = drawCampaign(ctx, t / 1000, game.map.mini, MISSIONS, loadProgress(), mouse.x, mouse.y, saved); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else if (mode === 'briefing') { briefShown += dt * 9; drawBriefing(ctx, intro, t / 1000, mission, briefShown); rend.work(8); }
   else if (mode === 'select') { const hv = drawSelect(ctx, intro, t / 1000, mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else {
@@ -158,7 +184,7 @@ function loop(t) {
     if (mode === 'play') {
       if (!ui.paused) game.update(dt);
       ui.update(dt);
-      if (game.state !== 'play') { mode = 'end'; endT = performance.now(); if (game.state === 'won') saveWin(mission.id); }
+      if (game.state !== 'play') { mode = 'end'; endT = performance.now(); if (game.state === 'won') saveWin(mission.id); const s = savedInfo(); if (s && s.mission === mission.id) clearSave(); }
     }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
     rend.draw(ctx, ui, dt);

@@ -276,7 +276,10 @@ export function missionAt(missions, mx, my) {
   return null;
 }
 
-export function drawCampaign(o, t, mini, missions, progress, mx, my) {
+const CONT = { x: MAPV.cx - 250, y: 752, w: 500, h: 70 };
+export function continueAt(mx, my) { return mx >= CONT.x && mx < CONT.x + CONT.w && my >= CONT.y && my < CONT.y + CONT.h; }
+
+export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = null) {
   if (!parchment) parchment = makeParchment();
   o.drawImage(parchment, 0, 0);
   // de streek als oude landkaart
@@ -337,7 +340,22 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my) {
   o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.font = `italic 500 20px ${FONT}`; o.fillStyle = '#5a3c18';
   o.fillText('Kies een missie om te beginnen', LIST.x + LIST.w / 2, SH - 40);
   o.restore();
-  return hover && hover.playable ? hover : null;
+  // verder spelen met een opgeslagen spel
+  let onCont = false;
+  if (saved) {
+    const m = missions.find(x => x.id === saved.mission), { x, y, w, h } = CONT;
+    onCont = continueAt(mx, my);
+    o.save();
+    o.fillStyle = onCont ? '#b8301e' : '#a02018'; o.beginPath(); o.roundRect(x, y, w, h, 12); o.fill();
+    o.strokeStyle = '#f0e0b0'; o.lineWidth = onCont ? 3 : 2; o.stroke();
+    o.textAlign = 'center'; o.textBaseline = 'middle';
+    o.font = `700 26px ${FONT_TITLE}`; o.fillStyle = '#fff4dc'; o.fillText('Verder spelen', x + w / 2, y + 25);
+    const mm = Math.floor(saved.time / 60), ss = String(Math.floor(saved.time % 60)).padStart(2, '0');
+    const at = new Date(saved.savedAt), when = `${at.getDate()}-${at.getMonth() + 1} om ${at.getHours()}:${String(at.getMinutes()).padStart(2, '0')}`;
+    o.font = `italic 500 18px ${FONT}`; o.fillStyle = '#f4dcc0'; o.fillText(`${m ? m.title : ''} · ${mm}:${ss} gespeeld · opgeslagen ${when}`, x + w / 2, y + 52);
+    o.restore();
+  }
+  return onCont ? 'continue' : hover && hover.playable ? hover : null;
 }
 
 // ---------- Briefing ----------

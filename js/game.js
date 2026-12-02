@@ -6,6 +6,8 @@ import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
 
 let NEXT_ID = 1;
+export const getNextId = () => NEXT_ID;
+export const setNextId = n => { NEXT_ID = Math.max(NEXT_ID, n); };
 
 export class Unit {
   constructor(game, kind, team, tx, ty) {

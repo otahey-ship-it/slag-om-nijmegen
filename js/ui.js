@@ -120,6 +120,8 @@ export class UI {
 
   onMouseDown(x, y, button, shift) {
     this.s.init();
+    const sb = this.saveBtn;
+    if (button === 0 && sb && x >= sb.x && x < sb.x + sb.w && y >= sb.y && y < sb.y + sb.h) { if (this.onSave) this.onSave(); return; }
     if (button === 2) {
       if (this.placing || this.targeting) { this.cancelMode(); return; }
       if (this.inMini(x, y)) { const [tx, ty] = this.miniToTile(x, y); this.moveCommand(Math.floor(tx), Math.floor(ty)); return; }
@@ -268,6 +270,7 @@ export class UI {
     if (k === 'n' || k === 'N') { const on = this.s.toggle(); g.msg(on ? 'Geluid aan' : 'Geluid uit'); return; }
     if (k === 'Escape') { if (this.help) this.help = false; else if (this.placing || this.targeting || this.menu !== 'main') this.cancelMode(); else g.selection = []; return; }
     if (k === ' ') { const e0 = g.selection[0] || g.townhall; if (e0) this.r.centerOn(e0.x / TILE, e0.y / TILE); e.preventDefault(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'S')) { e.preventDefault(); if (this.onSave) this.onSave(); return; }
     if (/^[0-9]$/.test(k)) {
       if (e.ctrlKey || e.metaKey) { g.groups[k] = this.ownSel.filter(e2 => e2.isUnit); g.msg(`Groep ${k} opgeslagen.`); e.preventDefault(); return; }
       const grp = (g.groups[k] || []).filter(u => u.alive);
@@ -326,12 +329,17 @@ export class UI {
       this.text(o, String(v), x + 40, 23, { size: 21, color: col, bold: true });
       this.text(o, label, x + 144, 23, { size: 13, color: '#bca880', align: 'right' });
     });
-    this.text(o, g.script ? g.script.title : 'De Slag om Nijmegen', 700, 22, { size: 22, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
+    this.text(o, g.script ? g.script.title : 'De Slag om Nijmegen', 680, 22, { size: 22, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
     const mm = Math.floor(g.time / 60), ss = String(Math.floor(g.time % 60)).padStart(2, '0');
     const st = g.ai.status || `golf ${g.ai.wave}, volgende over ${Math.max(0, Math.ceil(g.ai.waveT))} s`;
-    this.text(o, `${mm}:${ss}  ·  ${st}`, 930, 23, { size: 16, color: '#d8c8a8' });
+    this.text(o, `${mm}:${ss}  ·  ${st}`, 880, 23, { size: 16, color: '#d8c8a8' });
     if (g.script) this.drawObjectives(o);
     this.text(o, 'F1 help · P pauze · N geluid', SW - 16, 23, { size: 15, color: '#bca880', align: 'right' });
+    // knop Opslaan
+    const sb = this.saveBtn = { x: SW - 318, y: 8, w: 104, h: 28 }, hov = this.mouse.x >= sb.x && this.mouse.x < sb.x + sb.w && this.mouse.y >= sb.y && this.mouse.y < sb.y + sb.h;
+    o.fillStyle = hov ? 'rgba(240,204,106,0.28)' : 'rgba(240,204,106,0.12)'; o.beginPath(); o.roundRect(sb.x, sb.y, sb.w, sb.h, 6); o.fill();
+    o.strokeStyle = 'rgba(240,204,106,0.6)'; o.lineWidth = 1; o.stroke();
+    this.text(o, 'Opslaan', sb.x + sb.w / 2, 23, { size: 16, color: '#f0cc6a', align: 'center', bold: true });
 
     // onderpaneel
     o.drawImage(this.panelBg, 0, PY);
@@ -490,7 +498,7 @@ export class UI {
       'Ctrl+1..9 groep maken, 1..9 groep kiezen (2x: camera erheen)',
       'Pijltjestoetsen, muis aan de rand of klik op de minimap: camera',
       'Q: vaardigheid van je held (bij meer helden ook E, R, T)',
-      'Spatie: naar je selectie springen · P pauze · N geluid',
+      'Spatie: naar je selectie springen · P pauze · N geluid · Ctrl+S opslaan',
     ];
     lines.forEach((l, i) => this.text(o, l, x + 34, y + 90 + i * 32, { size: 19 }));
     this.text(o, 'Doel', x + 34, y + 368, { size: 24, color: '#f0cc6a', font: FONT_TITLE, bold: true });

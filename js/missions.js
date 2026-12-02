@@ -74,20 +74,23 @@ export class WylerScript {
   }
 
   once(id, fn) { if (!this.done.has(id)) { this.done.add(id); fn(); } }
+  // geplande gebeurtenissen bewaren we als methodenaam, zodat ze mee kunnen in een opgeslagen spel
   later(sec, fn) { this.events.push({ at: this.t + sec, fn }); }
+  tipWood() { this.g.msg('Hout heb je ook nodig: rechtsklik met een boer op een boom.', '#a8d890'); }
+  tipFarm() { if (!this.objectives[0].done(this.g)) this.g.msg('Bouw een boerderij: selecteer een boer, druk op B en dan op F.', '#a8d890'); }
 
   update(dt) {
     const g = this.g, M = MISSION1;
     this.t += dt;
-    for (const e of this.events.filter(e => e.at <= this.t)) e.fn();
+    for (const e of this.events.filter(e => e.at <= this.t)) this[e.fn]();
     this.events = this.events.filter(e => e.at > this.t);
 
     // tips voor nieuwe spelers
     this.once('start', () => {
       g.msg('Heer Bommel, de orks komen uit de bossen in het noordwesten.', '#f0d890');
       g.msg('Selecteer een boer en rechtsklik op de goudmijn om goud te halen.', '#a8d890');
-      this.later(25, () => g.msg('Hout heb je ook nodig: rechtsklik met een boer op een boom.', '#a8d890'));
-      this.later(45, () => { if (!this.objectives[0].done(g)) g.msg('Bouw een boerderij: selecteer een boer, druk op B en dan op F.', '#a8d890'); });
+      this.later(25, 'tipWood');
+      this.later(45, 'tipFarm');
     });
     if (this.objectives[0].done(g)) this.once('farm', () => g.msg('De boerderij is klaar, die levert voedsel. Nu een kazerne: B en dan K.', '#a8d890'));
     if (this.objectives[1].done(g)) this.once('barracks', () => g.msg('Klik op de kazerne en train voetsoldaten met V.', '#a8d890'));
@@ -120,8 +123,8 @@ export class WylerScript {
     this.attack(units);
     this.wave++;
     if (this.wave < M.waves.length) this.waveT = M.waves[this.wave].at - this.t;
-    if (w.burn) this.later(w.burn, () => this.burnFarm());
-    if (w.friend) this.later(w.friend, () => this.friend());
+    if (w.burn) this.later(w.burn, 'burnFarm');
+    if (w.friend) this.later(w.friend, 'friend');
   }
 
   friend() {

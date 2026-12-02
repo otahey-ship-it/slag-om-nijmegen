@@ -19,6 +19,10 @@ Na de intro kom je op de campagnekaart: een oude landkaart van de streek met de 
 | 5. De Waalbrug | Binnenkort |
 | 6. Het beleg van Nijmegen | Speelbaar als vrije slag, met heldenkeuze |
 
+## Opslaan
+
+Klik in de bovenbalk op **Opslaan** (of druk **Ctrl+S**). Op de campagnekaart verschijnt dan de knop **Verder spelen**. Er is één opslagplek; een nieuwe opslag vervangt de vorige. De opslag staat in je browser, dus alleen op dezelfde computer en in dezelfde browser.
+
 ## Kies je held
 
 In het beleg van Nijmegen kies je met wie je speelt. Elke held heeft een eigen vaardigheid (knop **Q**) en een voordeel voor het hele spel. De andere vrienden komen je tijdens het gevecht een voor een te hulp, en die kun je daarna ook zelf besturen.
@@ -64,6 +68,7 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 | `js/main.js` | Opstarten, game loop, titel-, keuze- en eindscherm |
 | `js/intro.js` | De intro: vijf geanimeerde scènes met verteltekst |
 | `js/game.js` | Units, gebouwen, gevecht, grondstoffen, fog of war |
+| `js/save.js` | Opslaan en laden van een lopend spel |
 | `js/missions.js` | De missies, hun scripts (golven, doelen, tips) en de opgeslagen voortgang |
 | `js/ai.js` | De ork-AI met aanvalsgolven |
 | `js/map.js` | Kaartgeneratie en terrein |
