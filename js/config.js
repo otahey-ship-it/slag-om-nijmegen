@@ -66,6 +66,20 @@ export const HERO_BONUS = { bommelGold: 500, woodTime: 0.7, knightDiscount: 0.75
 // Na hoeveel seconden de eerste vriend komt helpen en daarna steeds weer een
 export const FRIENDS = { first: 75, every: 90 };
 
+// Missie 1: Wyler in nood (tijden in seconden vanaf de start)
+export const MISSION1 = {
+  start: { gold: 1800, wood: 900 },
+  spawn: [47, 47],
+  waves: [
+    { at: 150, units: ['grunt', 'grunt'] },
+    { at: 300, units: ['grunt', 'grunt', 'grunt'] },
+    { at: 450, units: ['grunt', 'grunt', 'grunt', 'grunt', 'grunt'], burn: 8, friend: 25 },
+  ],
+};
+
+// Repareren: een boer herstelt zoveel keer sneller dan bouwen. Brand kost HP per seconde.
+export const REPAIR = { speed: 1.5, burn: 6 };
+
 export const BUILD_MENU = ['farm', 'barracks', 'lumbermill', 'tower', 'townhall'];
 
 export const GATHER = { goldTime: 3.0, woodTime: 5.0, carry: 100, treeWood: 200, mineGold: 60000 };

@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -54,7 +54,12 @@ const adjRect = (rx, ry, rw, rh) => (x, y) => x >= rx - 1 && x <= rx + rw && y >
 const inRangeOf = (rx, ry, rw, rh, range) => (x, y) => distToRect(x + 0.5, y + 0.5, rx, ry, rw, rh) <= range;
 
 export class Game {
-  constructor() {
+  // opts.mission: een missiescript uit missions.js (leeg = de grote slag om Nijmegen)
+  constructor(opts = {}) {
+    this.script = opts.mission || null;
+    this.bounds = this.script ? this.script.bounds : { x0: 0, y0: 0, x1: MAPN - 1, y1: MAPN - 1 };
+    this.tech = this.script ? this.script.tech : null;
+    this.trainedKinds = {};
     this.map = new GameMap();
     this.units = []; this.buildings = []; this.projectiles = []; this.particles = []; this.decals = []; this.floaters = [];
     this.players = { human: { gold: START.gold, wood: START.wood }, orc: { gold: 4000, wood: 4000 } };
@@ -64,8 +69,8 @@ export class Game {
     this.stats = { trained: 0, lost: 0, killed: 0, gold: 0, wood: 0, built: 0 };
     this.sfx = () => {};
     this.heroId = 'bommel'; this.friends = []; this.friendT = FRIENDS.first; this.revealUntil = 0; this.goldAcc = 0;
-    this.setup();
-    this.ai = new OrcAI(this);
+    if (this.script) { this.script.g = this; this.script.setup(this); this.ai = this.script; }
+    else { this.setup(); this.ai = new OrcAI(this); }
     this.updateFog(true);
     // de eigen goudmijn is vanaf het begin bekend
     for (let y = 63; y < 72; y++) for (let x = 83; x < 92; x++) this.explored[idx(x, y)] = 1;
@@ -125,6 +130,9 @@ export class Game {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inMap(x, y) && Math.random() < chance) this.explored[idx(x, y)] = 1;
     this.exploredDirty = true;
   }
+
+  inBounds(x, y) { const b = this.bounds; return x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1; }
+  allowed(kind) { return !this.tech || this.tech.build.includes(kind) || this.tech.units.includes(kind); }
 
   get woodTime() { return GATHER.woodTime * (this.heroId === 'knekkenbreut' ? HERO_BONUS.woodTime : 1); }
   get towerMul() { return this.heroId === 'professor' ? HERO_BONUS.towerDmg : 1; }
@@ -284,6 +292,8 @@ export class Game {
 
   // ---------- commando's (vanuit de speler of AI) ----------
   commandMove(units, tx, ty, attackMove = false) {
+    const bb = this.bounds;
+    tx = Math.max(bb.x0, Math.min(bb.x1, tx)); ty = Math.max(bb.y0, Math.min(bb.y1, ty));
     const taken = new Set();
     const list = units.filter(u => u.alive);
     list.sort((a, b) => Math.hypot(a.tx - tx, a.ty - ty) - Math.hypot(b.tx - tx, b.ty - ty));
@@ -316,6 +326,30 @@ export class Game {
       if (u.carry && u.carry.type !== u.order.res) u.order.stage = 'return';
       u.path = null;
     }
+  }
+
+  commandRepair(units, b) {
+    for (const u of units) {
+      if (!u.stats.worker) continue;
+      this.leaveTask(u);
+      u.order = { type: 'repair', b }; u.path = null;
+    }
+  }
+
+  doRepair(u, o, dt) {
+    const b = o.b;
+    if (!b.alive || b.hp >= b.maxHp) { u.order = null; u.chopping = false; return; }
+    const goal = adjRect(...b.rect);
+    if (!goal(u.tx, u.ty)) {
+      u.chopping = false;
+      if (!u.path || u.repath <= -3) { if (!this.setPath(u, goal, b.tx + b.size / 2, b.ty + b.size / 2)) { u.order = null; return; } }
+      if (this.moveAlong(u, dt) && !goal(u.tx, u.ty)) u.path = null;
+      return;
+    }
+    u.path = null; u.chopping = true; u.dir = b.x > u.x ? 'right' : 'left';
+    b.hp = Math.min(b.maxHp, b.hp + b.maxHp * REPAIR.speed * dt / b.stats.time);
+    if (b.burning && b.hp > b.maxHp * 0.6) { b.burning = false; if (b.team === 'human') this.msg(`De brand in de ${b.name.toLowerCase()} is geblust.`, '#a0ff90'); }
+    if (Math.random() < dt * 3) { this.particles.push({ kind: 'chip', x: b.x + (Math.random() - 0.5) * 12, y: b.y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 20, life: 0.4 }); this.sfx('chop'); }
   }
 
   commandBuild(u, kind, tx, ty) {
@@ -387,6 +421,11 @@ export class Game {
   }
 
   checkEnd() {
+    if (this.script) {
+      const r = this.script.checkEnd(this);
+      if (r) { this.state = r; this.sfx(r === 'won' ? 'win' : 'lose'); }
+      return;
+    }
     if (!this.greathall.alive) { this.state = 'won'; this.sfx('win'); }
     else if (!this.buildings.some(b => b.team === 'human' && b.kind === 'townhall' && b.built)) { this.state = 'lost'; this.sfx('lose'); }
   }
@@ -439,6 +478,7 @@ export class Game {
       case 'build': this.doBuild(u, o, dt); break;
       case 'constructing': break;
       case 'cast': this.doCast(u, o, dt); break;
+      case 'repair': this.doRepair(u, o, dt); break;
     }
   }
 
@@ -711,6 +751,7 @@ export class Game {
         if (p) {
           b.queue.shift(); b.trainT = 0;
           const u = this.addUnit(k, b.team, p[0], p[1]);
+          this.trainedKinds[k] = (this.trainedKinds[k] || 0) + (b.team === 'human' ? 1 : 0);
           if (b.team === 'human') { this.stats.trained++; this.msg(`${s.name} is klaar voor de strijd.`, '#a0ff90'); this.sfx('ready'); }
           if (b.rally) {
             if (b.rally.mine && u.stats.worker) this.commandGather([u], b.rally.mine);
@@ -737,6 +778,11 @@ export class Game {
           this.sfx('arrow');
         } else b.cd = 0.3;
       }
+    }
+    if (b.burning) {
+      b.hp -= REPAIR.burn * dt;
+      if (Math.random() < dt * 12) this.particles.push({ kind: 'fire', x: b.x + (Math.random() - 0.5) * b.size * 10, y: b.ty * TILE + 8 + Math.random() * 6, vx: 4 + Math.random() * 4, vy: -14 - Math.random() * 8, life: 1.2 });
+      if (b.hp <= 0) { this.kill(b, null); return; }
     }
     // rook en vuur bij schade
     const r = b.hp / b.maxHp;
@@ -798,14 +844,14 @@ export class Game {
 
   // ---------- fog of war ----------
   updateFog(first = false) {
-    const V = this.visible, E = this.explored;
+    const V = this.visible, E = this.explored, bb = this.bounds;
     V.fill(0);
     const mark = (cx, cy, r) => {
       const r2 = r * r;
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (dx * dx + dy * dy > r2 + r) continue;
         const x = cx + dx, y = cy + dy;
-        if (x < 0 || y < 0 || x >= MAPN || y >= MAPN) continue;
+        if (x < bb.x0 || y < bb.y0 || x > bb.x1 || y > bb.y1) continue;
         const i = y * MAPN + x;
         if (!E[i]) { E[i] = 1; this.exploredDirty = true; }
         V[i] = 1;

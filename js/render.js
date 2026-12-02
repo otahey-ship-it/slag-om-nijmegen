@@ -24,8 +24,10 @@ export class Renderer {
   scroll(dx, dy) { this.cam.x += dx; this.cam.y += dy; this.clamp(); }
   clamp() {
     const cx = this.cam.x + SW / 2, cy = this.cam.y + VIEW_H / 2;
-    const ncx = Math.max(-MAPN * TW * 0.92, Math.min(MAPN * TW * 0.92, cx));
-    const ncy = Math.max(VIEW_H * 0.25, Math.min(MAPN * TH * 2 - VIEW_H * 0.25, cy));
+    const b = this.g.bounds, left = iso(b.x0, b.y1 + 1)[0], right = iso(b.x1 + 1, b.y0)[0], top = iso(b.x0, b.y0)[1], bottom = iso(b.x1 + 1, b.y1 + 1)[1];
+    const mx = (right - left) * 0.04;
+    const ncx = Math.max(left + mx, Math.min(right - mx, cx));
+    const ncy = Math.max(top + VIEW_H * 0.25, Math.min(bottom - VIEW_H * 0.25, cy));
     this.cam.x = Math.round(ncx - SW / 2); this.cam.y = Math.round(ncy - VIEW_H / 2);
   }
 
@@ -170,7 +172,7 @@ export class Renderer {
       const x = sx + (p.x - p.gx) * 1.6, y = sy - 14 - (p.gy - p.y) * 1.6;
       if (p.kind === 'blood') { o.fillStyle = '#b01818'; o.fillRect(x, y, 2, 2); }
       else if (p.kind === 'chip') { o.fillStyle = '#b08050'; o.fillRect(x, y, 2, 2); }
-      else if (p.kind === 'smoke') { const r = 5 + (1.6 - p.life) * 8; o.fillStyle = `rgba(110,110,110,${Math.min(0.5, p.life * 0.4)})`; o.beginPath(); o.arc(x, y - 30, r, 0, 7); o.fill(); }
+      else if (p.kind === 'smoke') { const r = Math.max(2, 5 + (1.6 - p.life) * 8); o.fillStyle = `rgba(110,110,110,${Math.min(0.5, p.life * 0.4)})`; o.beginPath(); o.arc(x, y - 30, r, 0, 7); o.fill(); }
       else if (p.kind === 'flame') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.5 ? 'rgba(255,230,140,0.9)' : p.life > 0.25 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.5)'; o.beginPath(); o.arc(x, y + 6, 3 + p.life * 6, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
       else if (p.kind === 'ring') { const k = 1 - p.life / p.max, r = 6 + k * p.r * 1.6; o.globalAlpha = Math.max(0, 1 - k); o.strokeStyle = p.color; o.lineWidth = 3 * (1 - k) + 1; o.beginPath(); o.ellipse(sx, sy, r, r / 2, 0, 0, 7); o.stroke(); o.globalAlpha = 1; }
       else if (p.kind === 'fire') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.8 ? 'rgba(255,230,120,0.9)' : p.life > 0.4 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.6)'; o.beginPath(); o.arc(x, y - 30, 4, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }

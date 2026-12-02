@@ -6,9 +6,22 @@ Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaa
 
 Het spel begint met een filmische intro: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, en daarna zijn vrienden die hem te hulp komen: heer Knekkenbreut uit de Ooijpolder, de Arend (spion in Nijmegen), Koen, de koene ridder uit Aalten, de professor uit Beuningen en Wilbo vanuit Dubai. Na het afscheid van de jonkvrouw, de kleine Loek en Kees de poes staan ze bij zonsopgang samen op het plein van Wyler. Overslaan kan met **Esc**.
 
+## Campagne
+
+Na de intro kom je op de campagnekaart: een oude landkaart van de streek met de route van Wyler naar het Valkhof. Je voortgang wordt in je browser bewaard.
+
+| Missie | Status |
+| --- | --- |
+| 1. Wyler in nood | Speelbaar. Bouw het dorp op (boerderij, kazerne, 6 voetsoldaten) en sla drie aanvallen uit het bos af. Bij de laatste golf steken de orks een boerderij in brand: rechtsklik er met een boer op om te blussen en te repareren. Heer Knekkenbreut komt je te hulp. |
+| 2. De Duivelsberg | Binnenkort |
+| 3. De kerk van Zyfflich | Binnenkort |
+| 4. Nacht over de Ooijpolder | Binnenkort |
+| 5. De Waalbrug | Binnenkort |
+| 6. Het beleg van Nijmegen | Speelbaar als vrije slag, met heldenkeuze |
+
 ## Kies je held
 
-Na de intro kies je met wie je speelt. Elke held heeft een eigen vaardigheid (knop **Q**) en een voordeel voor het hele spel. De andere vrienden komen je tijdens het gevecht een voor een te hulp, en die kun je daarna ook zelf besturen.
+In het beleg van Nijmegen kies je met wie je speelt. Elke held heeft een eigen vaardigheid (knop **Q**) en een voordeel voor het hele spel. De andere vrienden komen je tijdens het gevecht een voor een te hulp, en die kun je daarna ook zelf besturen.
 
 | Held | Vaardigheid | Voordeel |
 | --- | --- | --- |
@@ -51,13 +64,14 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 | `js/main.js` | Opstarten, game loop, titel-, keuze- en eindscherm |
 | `js/intro.js` | De intro: vijf geanimeerde scènes met verteltekst |
 | `js/game.js` | Units, gebouwen, gevecht, grondstoffen, fog of war |
+| `js/missions.js` | De missies, hun scripts (golven, doelen, tips) en de opgeslagen voortgang |
 | `js/ai.js` | De ork-AI met aanvalsgolven |
 | `js/map.js` | Kaartgeneratie en terrein |
 | `js/path.js` | A*-pathfinding |
 | `js/art.js` | Isometrische art: grond, bomen, gebouwen, units, iconen |
 | `js/render.js` | Isometrische weergave van de wereld |
 | `js/ui.js` | Bovenbalk, onderpaneel, minimap, knoppen en invoer |
-| `js/cinema.js` | Filmische weergave van de intro, het titelscherm en het keuzescherm |
+| `js/cinema.js` | Filmische weergave van de intro, titelscherm, campagnekaart, briefing en heldenkeuze |
 
 ## Lokaal draaien
 

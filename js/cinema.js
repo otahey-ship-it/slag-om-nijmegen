@@ -253,3 +253,115 @@ export function drawSelect(o, intro, t, mx, my) {
   o.restore();
   return hover;
 }
+
+// ---------- Campagnekaart ----------
+const MAPV = { cx: 520, cy: 478, hw: 440, hh: 220 };
+const LIST = { x: 1000, y: 150, w: 416, h: 96, gap: 10 };
+const toMap = (tx, ty) => [MAPV.cx + (tx - ty) * MAPV.hw / 96, MAPV.cy - MAPV.hh + (tx + ty) * MAPV.hh / 96];
+let parchment = null;
+function makeParchment() {
+  const c = document.createElement('canvas'); c.width = SW; c.height = SH; const o = c.getContext('2d');
+  const g = o.createRadialGradient(SW / 2, SH / 2, 100, SW / 2, SH / 2, 900); g.addColorStop(0, '#ecdcb4'); g.addColorStop(0.7, '#d6bc88'); g.addColorStop(1, '#8a6a3a');
+  o.fillStyle = g; o.fillRect(0, 0, SW, SH);
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 900; i++) { o.fillStyle = `rgba(${r() < 0.5 ? '120,90,50' : '255,245,220'},${r() * 0.06})`; o.beginPath(); o.arc(r() * SW, r() * SH, 4 + r() * 40, 0, 7); o.fill(); }
+  return c;
+}
+export function missionCards(missions) {
+  return missions.map((m, i) => ({ m, x: LIST.x, y: LIST.y + i * (LIST.h + LIST.gap), w: LIST.w, h: LIST.h }));
+}
+export function missionAt(missions, mx, my) {
+  for (const c of missionCards(missions)) if (mx >= c.x && mx < c.x + c.w && my >= c.y && my < c.y + c.h) return c.m;
+  for (const m of missions) { const [x, y] = toMap(...m.at); if (Math.hypot(mx - x, my - y) < 26) return m; }
+  return null;
+}
+
+export function drawCampaign(o, t, mini, missions, progress, mx, my) {
+  if (!parchment) parchment = makeParchment();
+  o.drawImage(parchment, 0, 0);
+  // de streek als oude landkaart
+  o.save();
+  o.beginPath(); o.moveTo(MAPV.cx, MAPV.cy - MAPV.hh); o.lineTo(MAPV.cx + MAPV.hw, MAPV.cy); o.lineTo(MAPV.cx, MAPV.cy + MAPV.hh); o.lineTo(MAPV.cx - MAPV.hw, MAPV.cy); o.closePath();
+  o.save(); o.clip();
+  o.transform(MAPV.hw / 96, MAPV.hh / 96, -MAPV.hw / 96, MAPV.hh / 96, MAPV.cx, MAPV.cy - MAPV.hh);
+  o.filter = 'sepia(0.85) saturate(0.8) brightness(1.05)'; o.globalAlpha = 0.85; o.imageSmoothingEnabled = true;
+  o.drawImage(mini, 0, 0); o.filter = 'none'; o.globalAlpha = 1;
+  o.restore();
+  o.strokeStyle = '#5a3c18'; o.lineWidth = 4; o.stroke(); o.strokeStyle = 'rgba(90,60,24,0.4)'; o.lineWidth = 12; o.stroke();
+  o.restore();
+  // windroos
+  o.save(); o.translate(130, 210); o.fillStyle = '#5a3c18'; o.strokeStyle = '#5a3c18';
+  for (let i = 0; i < 4; i++) { o.rotate(Math.PI / 2); o.beginPath(); o.moveTo(0, -38); o.lineTo(7, 0); o.lineTo(-7, 0); o.fill(); }
+  o.font = `700 20px ${FONT_TITLE}`; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText('N', 0, -52); o.restore();
+  // titel
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle';
+  o.font = `700 54px ${FONT_TITLE}`; o.fillStyle = '#4a2c10'; o.fillText('De veldtocht', MAPV.cx, 90);
+  o.font = `italic 500 24px ${FONT}`; o.fillStyle = '#6a4a24'; o.fillText('Van Wyler naar het Valkhof', MAPV.cx, 136);
+  o.restore();
+  // route
+  const done = new Set(progress.done);
+  const pts = missions.map(m => toMap(...m.at));
+  o.save(); o.lineCap = 'round';
+  o.setLineDash([10, 10]); o.strokeStyle = 'rgba(120,30,20,0.45)'; o.lineWidth = 4;
+  o.beginPath(); pts.forEach(([x, y], i) => i ? o.lineTo(x, y) : o.moveTo(x, y)); o.stroke();
+  o.setLineDash([]); o.strokeStyle = '#a02018'; o.lineWidth = 6;
+  let n = 0; while (n < missions.length - 1 && done.has(missions[n].id)) n++;
+  if (n > 0) { o.beginPath(); for (let i = 0; i <= n; i++) i ? o.lineTo(...pts[i]) : o.moveTo(...pts[i]); o.stroke(); }
+  o.restore();
+  const hover = missionAt(missions, mx, my);
+  // markeringen
+  missions.forEach((m, i) => {
+    const [x, y] = pts[i], ok = m.playable, isDone = done.has(m.id), on = hover === m;
+    const r = on ? 22 : 18, pulse = ok && !isDone ? 4 + 3 * Math.sin(t * 4) : 0;
+    if (pulse) { o.strokeStyle = 'rgba(200,40,20,0.5)'; o.lineWidth = 3; o.beginPath(); o.arc(x, y, r + pulse, 0, 7); o.stroke(); }
+    o.fillStyle = isDone ? '#2c58c0' : ok ? '#b02818' : '#8a7a60'; o.beginPath(); o.arc(x, y, r, 0, 7); o.fill();
+    o.strokeStyle = '#f0e0b0'; o.lineWidth = 3; o.stroke();
+    o.fillStyle = '#fff'; o.font = `700 20px ${FONT_TITLE}`; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText(String(m.nr), x, y + 1);
+    o.font = `italic 600 19px ${FONT}`; o.fillStyle = '#3a2210'; o.fillText(m.place, x, y + r + 16);
+  });
+  // lijst met missies
+  for (const c of missionCards(missions)) {
+    const { m, x, y, w, h } = c, ok = m.playable, isDone = done.has(m.id), on = hover === m;
+    o.save();
+    o.fillStyle = on && ok ? 'rgba(255,248,225,0.95)' : 'rgba(250,238,205,0.78)'; o.beginPath(); o.roundRect(x, y, w, h, 10); o.fill();
+    o.strokeStyle = on && ok ? '#a02018' : '#7a5a2a'; o.lineWidth = on && ok ? 3 : 1.5; o.stroke();
+    o.fillStyle = isDone ? '#2c58c0' : ok ? '#b02818' : '#8a7a60'; o.beginPath(); o.arc(x + 40, y + h / 2, 22, 0, 7); o.fill();
+    o.fillStyle = '#fff'; o.font = `700 22px ${FONT_TITLE}`; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText(String(m.nr), x + 40, y + h / 2 + 1);
+    o.textAlign = 'left';
+    o.font = `700 22px ${FONT_TITLE}`; o.fillStyle = ok ? '#3a2210' : '#7a6a50'; o.fillText(m.title, x + 76, y + 28);
+    o.font = `500 17px ${FONT}`; o.fillStyle = ok ? '#5a4024' : '#8a7a60'; o.fillText(m.teaser, x + 76, y + 56);
+    const tag = isDone ? 'Gewonnen' : !ok ? 'Binnenkort' : m.skirmish ? 'Vrije slag' : 'Speelbaar';
+    o.font = `700 14px ${FONT_TITLE}`; o.fillStyle = isDone ? '#2c58c0' : ok ? '#a02018' : '#8a7a60'; o.fillText(tag.toUpperCase(), x + 76, y + 80);
+    o.restore();
+  }
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.font = `italic 500 20px ${FONT}`; o.fillStyle = '#5a3c18';
+  o.fillText('Kies een missie om te beginnen', LIST.x + LIST.w / 2, SH - 40);
+  o.restore();
+  return hover && hover.playable ? hover : null;
+}
+
+// ---------- Briefing ----------
+export function briefingWords(m) { return m.briefing.split(' ').length; }
+export function drawBriefing(o, intro, t, m, shown) {
+  cinematic(o, intro, t, m.scene || 'dawn');
+  const g = o.createLinearGradient(0, 0, SW, 0); g.addColorStop(0, 'rgba(6,4,10,0.88)'); g.addColorStop(0.62, 'rgba(6,4,10,0.7)'); g.addColorStop(1, 'rgba(6,4,10,0.2)');
+  o.fillStyle = g; o.fillRect(0, BAR, SW, SH - 2 * BAR);
+  const x = 110;
+  o.save(); o.textAlign = 'left'; o.textBaseline = 'middle'; o.shadowColor = 'rgba(0,0,0,0.9)'; o.shadowBlur = 8;
+  o.font = `700 22px ${FONT_TITLE}`; o.fillStyle = '#d0a850'; o.fillText(`MISSIE ${m.nr}`, x, 140);
+  o.font = `700 58px ${FONT_TITLE}`; o.fillStyle = '#ffe2a0'; o.fillText(m.title, x, 196);
+  o.fillStyle = '#d0a850'; o.fillRect(x, 236, 520, 2);
+  o.font = `italic 500 29px ${FONT}`; o.fillStyle = '#f4ead4';
+  const words = m.briefing.split(' '), text = words.slice(0, Math.floor(shown)).join(' ');
+  wrapLines(o, '“' + text + (shown >= words.length ? '”' : ''), 820).forEach((ln, i) => o.fillText(ln, x, 290 + i * 40));
+  if (shown >= words.length) {
+    const gy = 290 + wrapLines(o, '“' + m.briefing + '”', 820).length * 40 + 40;
+    o.font = `700 22px ${FONT_TITLE}`; o.fillStyle = '#d0a850'; o.fillText('DOELEN', x, gy);
+    o.font = `500 24px ${FONT}`; o.fillStyle = '#f0e6d0';
+    m.goals.forEach((gl, i) => { o.fillStyle = '#d0a850'; o.fillRect(x + 4, gy + 34 + i * 34, 9, 9); o.fillStyle = '#f0e6d0'; o.fillText(gl, x + 26, gy + 39 + i * 34); });
+    const pulse = 0.75 + 0.25 * Math.sin(t * 4);
+    o.font = `700 34px ${FONT_TITLE}`; o.fillStyle = `rgba(255,255,255,${pulse})`; o.fillText('Ten strijde!', x, SH - BAR - 50);
+    o.font = `500 19px ${FONT}`; o.fillStyle = 'rgba(230,210,170,0.8)'; o.fillText('klik om te beginnen · Esc terug naar de kaart', x + 230, SH - BAR - 48);
+  }
+  o.restore();
+}

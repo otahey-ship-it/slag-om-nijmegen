@@ -12,13 +12,15 @@ Browser-RTS "De Slag om Nijmegen". Het spel heeft een isometrische stijl (zoals 
 - De intro (`js/intro.js`, pixel-art 480x300 met `js/sprites.js`) krijgt licht en effecten via `js/cinema.js`.
 - Drie grondstoffen: hout, voedsel (bevolkingslimiet via boerderijen) en goud.
 - Spelbalans hoort in `js/config.js`, ook de helden (`HEROES`), hun vaardigheden (`ABILITIES`), bonussen (`HERO_BONUS`) en het moment waarop vrienden te hulp komen (`FRIENDS`).
-- Na de intro kiest de speler een held (`drawSelect` in `js/cinema.js`, `Game.chooseHero`). De andere vrienden komen tijdens het spel te hulp (`Game.friendArrives`).
+- In missie 6 kiest de speler een held (`drawSelect` in `js/cinema.js`, `Game.chooseHero`). De andere vrienden komen tijdens het spel te hulp (`Game.friendArrives`).
 - Teksten in het spel zijn Nederlands. Ridders praten soms Nijmeegs.
 
 ## Testen
 
 Start een server met `python3 -m http.server 8000`. `window.__game` geeft in de console toegang tot de spelstatus (bijvoorbeeld `__game.update(0.05)` om tijd te simuleren).
 
-## Plannen
+## Campagne
 
-Een campagne van zes missies (Wyler in nood, De Duivelsberg, De kerk van Zyfflich, Nacht over de Ooijpolder, De Waalbrug, Het beleg van Nijmegen) staat gepland. Het huidige spel is de finale-kaart als losse skirmish.
+Zes missies staan in `js/missions.js` (`MISSIONS`). Een missie met `script` krijgt een eigen scriptklasse die de ork-AI vervangt: `setup(g)`, `update(dt)`, `objectives`, `checkEnd(g)`, `status`, plus `bounds` (speelbaar gebied, camera en fog blijven daarbinnen) en `tech` (welke gebouwen en units mogen). Missie 1 (`WylerScript`) is af; missie 6 is de grote kaart als vrije slag met heldenkeuze. Missie 2 t/m 5 staan op de kaart als "binnenkort". De opzet per missie staat in het campagnedocument; balans van missie 1 in `MISSION1` in `js/config.js`.
+
+Flow: titel → intro → campagnekaart (`drawCampaign`) → briefing (`drawBriefing`) → spel (bij missie 6 eerst heldenkeuze) → eindscherm → terug naar de kaart. Voortgang staat in localStorage (`loadProgress`, `saveWin`).

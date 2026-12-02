@@ -7,7 +7,8 @@ import { Renderer } from './render.js';
 import { UI, setPortraits } from './ui.js';
 import { Sound } from './audio.js';
 import { Intro } from './intro.js';
-import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait } from './cinema.js';
+import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, drawBriefing, briefingWords } from './cinema.js';
+import { MISSIONS, loadProgress, saveWin } from './missions.js';
 import { HEROES } from './config.js';
 
 const screen = document.getElementById('screen');
@@ -27,9 +28,11 @@ resize();
 const sound = new Sound();
 let game, rend, ui, intro, mode = 'loading', endT = 0, last = 0, selT = 0;
 const mouse = { x: 0, y: 0 };
+let mission = MISSIONS[5], briefT = 0, briefShown = 0;
 
-function newGame() {
-  game = new Game();
+function newGame(m = null) {
+  mission = m || MISSIONS[5];
+  game = new Game({ mission: mission.script ? mission.script() : null });
   game.sfx = n => sound.play(n);
   rend = new Renderer(game);
   ui = new UI(game, rend, sound);
@@ -41,6 +44,23 @@ function beginIntro() {
   sound.init(); sound.setMood('intro');
   intro.scene = 0; intro.line = 0; intro.lineT = 0; intro.t = 0; intro.fade = 1; intro.done = false;
   mode = 'intro'; window.__intro = intro;
+}
+
+function toCampaign() {
+  sound.init(); sound.setMood('intro');
+  mode = 'campaign'; selT = performance.now();
+}
+
+function briefing(m) {
+  newGame(m);
+  mode = 'briefing'; briefT = performance.now(); briefShown = 0;
+}
+
+function startMission() {
+  sound.init(); sound.setMood('battle'); sound.play('friend');
+  mode = 'play';
+  rend.centerOn(78, 75);
+  game.selection = [game.hero];
 }
 
 function chooseHero() {
@@ -71,6 +91,19 @@ screen.addEventListener('mousedown', e => {
   e.preventDefault();
   const [x, y] = pos(e);
   if (mode === 'title') { beginIntro(); return; }
+  if (mode === 'campaign') {
+    if (performance.now() - selT < 400) return;
+    const m = missionAt(MISSIONS, x, y);
+    if (m && m.playable) { sound.play('click'); briefing(m); }
+    return;
+  }
+  if (mode === 'briefing') {
+    if (briefShown < briefingWords(mission)) { briefShown = 999; return; }
+    if (performance.now() - briefT < 600) return;
+    rend.warmup();
+    if (mission.skirmish) chooseHero(); else startMission();
+    return;
+  }
   if (mode === 'select') {
     if (performance.now() - selT < 400) return;
     const c = heroCards().find(c => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h2);
@@ -78,7 +111,7 @@ screen.addEventListener('mousedown', e => {
     return;
   }
   if (mode === 'intro') { intro.next(); return; }
-  if (mode === 'end') { if (performance.now() - endT > 1500) { newGame(); rend.warmup(); chooseHero(); } return; }
+  if (mode === 'end') { if (performance.now() - endT > 1500) toCampaign(); return; }
   if (mode === 'play') ui.onMouseDown(x, y, e.button, e.shiftKey);
 });
 window.addEventListener('mousemove', e => { const [x, y] = pos(e); mouse.x = x; mouse.y = y; if (ui && mode === 'play') ui.onMouseMove(x, y); });
@@ -87,25 +120,27 @@ screen.addEventListener('mouseleave', () => { if (ui) ui.mouse.inside = false; }
 window.addEventListener('keydown', e => {
   if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { beginIntro(); return; }
   if (mode === 'intro') { if (e.key === 'Escape') intro.skip(); else if (e.key === 'Enter' || e.key === ' ') intro.next(); e.preventDefault(); return; }
+  if (mode === 'briefing' && e.key === 'Escape') { toCampaign(); return; }
+  if (mode === 'select' && e.key === 'Escape') { toCampaign(); return; }
   if (mode === 'select') { const n = parseInt(e.key, 10); if (n >= 1 && n <= HEROES.length) start(HEROES[n - 1].id); return; }
   if (mode === 'play') ui.onKey(e, true);
 });
 window.addEventListener('keyup', e => { if (mode === 'play') ui.onKey(e, false); });
 
 function drawEnd() {
-  const won = game.state === 'won', s = game.stats;
+  const won = game.state === 'won', s = game.stats, camp = !mission.skirmish;
   ctx.fillStyle = 'rgba(8,6,4,0.78)'; ctx.fillRect(0, 0, SW, SH);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.save(); ctx.font = `700 76px ${FONT_TITLE}`; ctx.shadowColor = won ? 'rgba(255,200,80,0.9)' : 'rgba(255,60,40,0.9)'; ctx.shadowBlur = 30;
-  ctx.fillStyle = won ? '#ffe2a0' : '#ff7a60'; ctx.fillText(won ? 'Overwinning!' : 'Nederlaag', SW / 2, 200); ctx.restore();
+  ctx.fillStyle = won ? '#ffe2a0' : '#ff7a60'; ctx.fillText(won ? (camp ? 'Missie voltooid!' : 'Overwinning!') : (camp ? 'Missie mislukt' : 'Nederlaag'), SW / 2, 200); ctx.restore();
   ctx.font = `italic 500 28px ${FONT}`; ctx.fillStyle = '#f0e6d0';
-  ctx.fillText(won ? 'De rode vlag op het Valkhof is gestreken. Nijmegen is vrij!' : 'Wyler is gevallen. De orks heersen over het Rijk van Nijmegen.', SW / 2, 270);
+  ctx.fillText(won ? mission.win : 'Wyler is gevallen. De orks heersen over het Rijk van Nijmegen.', SW / 2, 270);
   const m = Math.floor(game.time / 60), sec = Math.floor(game.time % 60);
   const rows = [['Speeltijd', `${m}:${String(sec).padStart(2, '0')}`], ['Units getraind', s.trained], ['Gebouwen gebouwd', s.built], ['Vijanden verslagen', s.killed], ['Eigen verliezen', s.lost], ['Goud verzameld', s.gold], ['Hout verzameld', s.wood]];
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.roundRect(SW / 2 - 260, 315, 520, 300, 14); ctx.fill(); ctx.strokeStyle = '#a8844a'; ctx.lineWidth = 2; ctx.stroke();
   ctx.font = `500 24px ${FONT}`;
   rows.forEach(([a, b], i) => { ctx.textAlign = 'left'; ctx.fillStyle = '#c8b898'; ctx.fillText(a, SW / 2 - 220, 352 + i * 38); ctx.textAlign = 'right'; ctx.fillStyle = '#f0d890'; ctx.fillText(String(b), SW / 2 + 220, 352 + i * 38); });
-  if (performance.now() - endT > 1500) { ctx.textAlign = 'center'; ctx.font = `700 30px ${FONT_TITLE}`; ctx.fillStyle = '#ffffff'; ctx.fillText('Klik om opnieuw te spelen', SW / 2, 680); }
+  if (performance.now() - endT > 1500) { ctx.textAlign = 'center'; ctx.font = `700 30px ${FONT_TITLE}`; ctx.fillStyle = '#ffffff'; ctx.fillText('Klik om terug te gaan naar de kaart', SW / 2, 680); }
 }
 
 function loop(t) {
@@ -114,14 +149,16 @@ function loop(t) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.imageSmoothingEnabled = true;
   if (mode === 'title') { drawTitle(ctx, intro, t / 1000, Math.floor(t / 600) % 2 === 0); rend.work(5); }
-  else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) { rend.warmup(); chooseHero(); } }
+  else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) toCampaign(); }
+  else if (mode === 'campaign') { const hv = drawCampaign(ctx, t / 1000, game.map.mini, MISSIONS, loadProgress(), mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
+  else if (mode === 'briefing') { briefShown += dt * 9; drawBriefing(ctx, intro, t / 1000, mission, briefShown); rend.work(8); }
   else if (mode === 'select') { const hv = drawSelect(ctx, intro, t / 1000, mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else {
     screen.style.cursor = 'default';
     if (mode === 'play') {
       if (!ui.paused) game.update(dt);
       ui.update(dt);
-      if (game.state !== 'play') { mode = 'end'; endT = performance.now(); }
+      if (game.state !== 'play') { mode = 'end'; endT = performance.now(); if (game.state === 'won') saveWin(mission.id); }
     }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
     rend.draw(ctx, ui, dt);

@@ -9,7 +9,6 @@ const PY = SH - PANEL_H;
 const BTN = { x: 20, y: PY + 20, w: 56, h: 52, gx: 62, gy: 58 };
 const INFO = { x: 350, y: PY + 14, w: 650, h: 168 };
 const MM = { cx: 1222, cy: PY + 98, hw: 196, hh: 98 };
-const MS = MM.hw / MAPN;
 const BUILD_KEYS = { farm: 'f', barracks: 'k', lumbermill: 'h', tower: 't', townhall: 'r' };
 const ABILITY_KEYS = ['q', 'e', 'r', 't', 'y', 'u'];
 let PORTRAIT = () => null;
@@ -67,7 +66,7 @@ export class UI {
     if (units.length) {
       const workers = units.filter(u => u.stats.worker);
       if (this.menu === 'build' && workers.length) {
-        for (const k of BUILD_MENU) {
+        for (const k of BUILD_MENU.filter(k => g.allowed(k))) {
           const s = BUILDINGS[k], ok = !s.req || g.hasBuilding('human', s.req);
           out.push({ bsprite: k, label: s.name, cost: s.cost, key: BUILD_KEYS[k], enabled: ok, req: s.req, act: () => this.startPlacing(k) });
         }
@@ -95,7 +94,7 @@ export class UI {
     const b = own[0];
     if (own.length === 1 && !b.isUnit) {
       if (!b.built) return [cancel('Bouw annuleren', () => g.cancelConstruction(b))];
-      for (const k of b.stats.trains || []) {
+      for (const k of (b.stats.trains || []).filter(k => g.allowed(k))) {
         const s = UNITS[k], ok = !s.req || g.hasBuilding('human', s.req);
         out.push({ usprite: k, label: `${s.name} trainen`, cost: g.unitCost(k), key: TRAIN_KEYS[k], enabled: ok, req: s.req, act: () => { if (g.train(b, k)) this.s.play('click'); else this.s.play('error'); } });
       }
@@ -116,7 +115,8 @@ export class UI {
   // ---------- invoer ----------
   inView(x, y) { return x >= 0 && x < SW && y >= VIEW_TOP && y < VIEW_BOTTOM; }
   inMini(x, y) { return Math.abs(x - MM.cx) / MM.hw + Math.abs(y - MM.cy) / MM.hh <= 1; }
-  miniToTile(x, y) { const u = (x - MM.cx) / MS, v = (y - (MM.cy - MM.hh)) / (MS / 2); return [(u + v) / 2, (v - u) / 2]; }
+  get mm() { const b = this.g.bounds, n = Math.max(b.x1 - b.x0, b.y1 - b.y0) + 1; return { x0: b.x0, y0: b.y0, n, ms: MM.hw / n }; }
+  miniToTile(x, y) { const m = this.mm, u = (x - MM.cx) / m.ms, v = (y - (MM.cy - MM.hh)) / (m.ms / 2); return [(u + v) / 2 + m.x0, (v - u) / 2 + m.y0]; }
 
   onMouseDown(x, y, button, shift) {
     this.s.init();
@@ -214,6 +214,9 @@ export class UI {
     if (t.enemy) { g.commandAttack(units, t.enemy); color = '#ff5040'; }
     else if (t.building && t.building.kind === 'goldmine' && workers.length) { g.commandGather(workers, t.building); if (others.length) g.commandMove(others, t.tx, t.ty); }
     else if (t.tree && workers.length) { g.commandGather(workers, t.tree); if (others.length) g.commandMove(others, t.tx, t.ty); }
+    else if (t.building && t.building.team === 'human' && t.building.built && t.building.hp < t.building.maxHp && workers.length && !workers.some(w => w.carry)) {
+      g.commandRepair(workers, t.building); if (others.length) g.commandMove(others, t.tx, t.ty);
+    }
     else if (t.building && t.building.team === 'human' && t.building.stats.dropoff && workers.some(w => w.carry)) {
       for (const w of workers) if (w.carry) { const prev = w.order; w.order = { type: 'gather', res: w.carry.type, stage: 'return', mine: prev && prev.mine, tree: (prev && prev.tree) || [w.tx, w.ty] }; w.path = null; }
       if (others.length) g.commandMove(others, t.tx, t.ty);
@@ -323,9 +326,11 @@ export class UI {
       this.text(o, String(v), x + 40, 23, { size: 21, color: col, bold: true });
       this.text(o, label, x + 144, 23, { size: 13, color: '#bca880', align: 'right' });
     });
-    this.text(o, 'De Slag om Nijmegen', 700, 22, { size: 22, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
+    this.text(o, g.script ? g.script.title : 'De Slag om Nijmegen', 700, 22, { size: 22, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
     const mm = Math.floor(g.time / 60), ss = String(Math.floor(g.time % 60)).padStart(2, '0');
-    this.text(o, `${mm}:${ss}  ·  golf ${g.ai.wave}, volgende over ${Math.max(0, Math.ceil(g.ai.waveT))} s`, 930, 23, { size: 16, color: '#d8c8a8' });
+    const st = g.ai.status || `golf ${g.ai.wave}, volgende over ${Math.max(0, Math.ceil(g.ai.waveT))} s`;
+    this.text(o, `${mm}:${ss}  ·  ${st}`, 930, 23, { size: 16, color: '#d8c8a8' });
+    if (g.script) this.drawObjectives(o);
     this.text(o, 'F1 help · P pauze · N geluid', SW - 16, 23, { size: 15, color: '#bca880', align: 'right' });
 
     // onderpaneel
@@ -346,11 +351,24 @@ export class UI {
     }
   }
 
+  drawObjectives(o) {
+    const g = this.g, list = g.script.objectives, w = 330, h = 52 + list.length * 30, x = SW - w - 14, y = VIEW_TOP + 14;
+    o.fillStyle = 'rgba(14,10,8,0.72)'; o.beginPath(); o.roundRect(x, y, w, h, 10); o.fill(); o.strokeStyle = 'rgba(208,168,80,0.7)'; o.lineWidth = 1.5; o.stroke();
+    this.text(o, 'Doelen', x + 16, y + 22, { size: 20, color: '#f0cc6a', font: FONT_TITLE, bold: true });
+    list.forEach((ob, i) => {
+      const done = ob.done(g), yy = y + 54 + i * 30;
+      o.strokeStyle = done ? '#90e070' : '#c8b898'; o.lineWidth = 2; o.strokeRect(x + 16, yy - 8, 16, 16);
+      if (done) { o.strokeStyle = '#a0ff80'; o.lineWidth = 3; o.beginPath(); o.moveTo(x + 18, yy); o.lineTo(x + 23, yy + 5); o.lineTo(x + 33, yy - 9); o.stroke(); }
+      this.text(o, ob.text(g), x + 42, yy, { size: 18, color: done ? '#a0d890' : '#f0e6d0' });
+    });
+  }
+
   drawMinimap(o) {
     const g = this.g, r = this.r;
     o.save();
     o.beginPath(); o.moveTo(MM.cx, MM.cy - MM.hh); o.lineTo(MM.cx + MM.hw, MM.cy); o.lineTo(MM.cx, MM.cy + MM.hh); o.lineTo(MM.cx - MM.hw, MM.cy); o.closePath(); o.clip();
-    o.transform(MS, MS / 2, -MS, MS / 2, MM.cx, MM.cy - MM.hh);
+    const m = this.mm, MS = m.ms;
+    o.transform(MS, MS / 2, -MS, MS / 2, MM.cx, MM.cy - MM.hh); o.translate(-m.x0, -m.y0);
     o.imageSmoothingEnabled = false;
     o.drawImage(g.map.mini, 0, 0);
     for (const b of g.buildings) { if (!b.alive || !g.isVisible(b)) continue; o.fillStyle = b.team === 'human' ? '#5a9cff' : b.team === 'orc' ? '#ff4a30' : '#f0d040'; o.fillRect(b.tx, b.ty, b.size, b.size); }
@@ -360,7 +378,7 @@ export class UI {
     o.restore();
     g.pings = g.pings.filter(pg => g.time - pg.t < 3);
     // camerabeeld
-    const corners = [[0, VIEW_TOP], [SW, VIEW_TOP], [SW, VIEW_BOTTOM], [0, VIEW_BOTTOM]].map(([x, y]) => r.toTile(x, y)).map(([tx, ty]) => [MM.cx + (tx - ty) * MS, MM.cy - MM.hh + (tx + ty) * MS / 2]);
+    const corners = [[0, VIEW_TOP], [SW, VIEW_TOP], [SW, VIEW_BOTTOM], [0, VIEW_BOTTOM]].map(([x, y]) => r.toTile(x, y)).map(([tx, ty]) => [MM.cx + ((tx - m.x0) - (ty - m.y0)) * MS, MM.cy - MM.hh + ((tx - m.x0) + (ty - m.y0)) * MS / 2]);
     o.save(); o.beginPath(); o.moveTo(MM.cx, MM.cy - MM.hh); o.lineTo(MM.cx + MM.hw, MM.cy); o.lineTo(MM.cx, MM.cy + MM.hh); o.lineTo(MM.cx - MM.hw, MM.cy); o.closePath(); o.clip();
     poly(o, corners, null, '#ffffff', 1.5); o.restore();
   }
@@ -442,7 +460,7 @@ export class UI {
       this.text(o, `Aanval ${Math.round(s.dmg * e.dmgMul)}    Pantser ${s.armor}    ${s.ranged ? 'Bereik ' + s.range : 'Snelheid ' + +(s.speed * e.speedMul).toFixed(1)}`, nx, Y + 116, { size: 17, color: bf ? '#a0ff90' : '#f0e6d0' });
       if (e.ability) this.text(o, `Q: ${e.ability.name}${e.abilityCd > 0 ? ` (nog ${Math.ceil(e.abilityCd)} s)` : ' (klaar)'}`, nx, Y + 144, { size: 17, color: e.abilityCd > 0 ? '#a89878' : '#ffe080' });
       else if (e.carry) this.text(o, `Draagt ${e.carry.amount} ${e.carry.type === 'gold' ? 'goud' : 'hout'}`, nx, Y + 144, { size: 17, color: '#f0d080' });
-      else if (e.order) this.text(o, { move: 'Onderweg', attackmove: 'Valt aan onderweg', attack: 'In gevecht', gather: 'Aan het oogsten', build: 'Gaat bouwen' }[e.order.type] || '', nx, Y + 144, { size: 16, color: '#a89878' });
+      else if (e.order) this.text(o, { move: 'Onderweg', attackmove: 'Valt aan onderweg', attack: 'In gevecht', gather: 'Aan het oogsten', build: 'Gaat bouwen', repair: 'Repareert', cast: 'Gaat toveren' }[e.order.type] || '', nx, Y + 144, { size: 16, color: '#a89878' });
     } else if (e.kind === 'goldmine') this.text(o, `Goud: ${e.gold}`, nx, Y + 100, { size: 20, color: '#f0d040', bold: true });
     else if (!e.built) { this.text(o, `Wordt gebouwd: ${Math.floor(e.progress * 100)}%`, nx, Y + 116, { size: 17 }); this.bar(o, nx, Y + 132, 300, e.progress); }
     else if (e.queue.length) {
@@ -466,7 +484,7 @@ export class UI {
     const lines = [
       'Linksklik of een kader slepen: units selecteren',
       'Dubbelklik: alle units van dat soort in beeld',
-      'Rechtsklik: lopen, aanvallen, of met een boer goud/hout oogsten',
+      'Rechtsklik: lopen, aanvallen, met een boer oogsten of een gebouw repareren',
       'B = bouwmenu, daarna F/K/H/T/R voor het gebouw',
       'M lopen · S stoppen · A aanvallen (ook naar een plek)',
       'Ctrl+1..9 groep maken, 1..9 groep kiezen (2x: camera erheen)',
