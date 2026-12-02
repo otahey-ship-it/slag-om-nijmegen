@@ -72,6 +72,9 @@ export class Game {
     // Wyler
     this.townhall = B('townhall', 'human', 76, 72);
     B('goldmine', 'neutral', 86, 66);
+    // tweede goudmijn verderop (moet je zelf ontdekken)
+    const spot = [[62, 86], [60, 84], [64, 88], [58, 86], [66, 84], [56, 82]].find(([x, y]) => this.map.canBuild(x - 1, y - 1, 5));
+    if (spot) B('goldmine', 'neutral', spot[0], spot[1]);
     B('farm', 'human', 82, 78);
     [[74, 77], [75, 78], [77, 78], [79, 77]].forEach(([x, y]) => U('peasant', 'human', x, y));
     U('footman', 'human', 72, 74); U('footman', 'human', 72, 76);

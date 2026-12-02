@@ -36,7 +36,7 @@ export const BUILDINGS = {
 
 export const BUILD_MENU = ['farm', 'barracks', 'lumbermill', 'tower', 'townhall'];
 
-export const GATHER = { goldTime: 3.0, woodTime: 5.0, carry: 100, treeWood: 200, mineGold: 30000 };
+export const GATHER = { goldTime: 3.0, woodTime: 5.0, carry: 100, treeWood: 200, mineGold: 60000 };
 
 export const MAX_SELECT = 15;
 

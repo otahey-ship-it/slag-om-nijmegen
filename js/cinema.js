@@ -26,6 +26,21 @@ const SCENES = {
   poort: { ambient: 'rgb(150,120,150)', tint: 'rgba(255,190,140,0.22)',
     lights: () => [[88, 150, 1100, '255,190,120', 1], [270, 140, 500, '255,200,150', 0.4]],
     glow: 0.4, rays: [88, 140, 0.15, '255,210,150', 0.16], particles: 'bokeh' },
+  polder: { ambient: 'rgb(110,90,140)', tint: 'rgba(255,150,100,0.18)',
+    lights: t => [[171, 204, 420 * (0.92 + 0.08 * Math.sin(t * 9)), '255,150,60', 1], [300, 150, 700, '255,170,120', 0.35]],
+    glow: 0.5, particles: 'fireflies' },
+  daken: { ambient: 'rgb(70,80,140)', tint: 'rgba(120,150,255,0.15)',
+    lights: t => [[382, 62, 760, '170,190,255', 0.85], ...[0, 1, 2, 3].map(i => [((t * 12 + i * 26) % 560) - 36, 214, 150, '255,150,60', 0.8])],
+    glow: 0.45, particles: null },
+  aalten: { ambient: 'rgb(236,232,224)', tint: 'rgba(255,230,180,0.12)',
+    lights: () => [[440, 10, 1500, '255,240,200', 1]],
+    glow: 0.3, rays: [440, 10, 2.35, '255,245,210', 0.1], particles: null },
+  toren: { ambient: 'rgb(80,70,120)', tint: 'rgba(160,140,255,0.15)',
+    lights: t => [[334, 166, 420 * (0.9 + 0.1 * Math.sin(t * 3)), '140,210,255', 1], [182, 114, 300, '120,220,255', 0.9], ...[0, 1, 2, 3, 4].map(i => [141 + i * 48, 30 + (i % 2) * 14, 160, '255,200,120', 0.7])],
+    glow: 0.55, particles: 'magic' },
+  dubai: { ambient: 'rgb(230,170,140)', tint: 'rgba(255,170,100,0.2)',
+    lights: () => [[150, 150, 1300, '255,200,140', 1]],
+    glow: 0.45, rays: [150, 150, 0.05, '255,215,160', 0.12], particles: 'bokeh' },
   dawn: { ambient: 'rgb(170,140,160)', tint: 'rgba(255,190,130,0.2)',
     lights: () => [[372, 150, 1200, '255,200,140', 1], [300, 200, 600, '255,210,170', 0.4]],
     glow: 0.45, rays: [372, 150, 2.75, '255,220,170', 0.14], particles: 'bokeh' },
@@ -37,8 +52,14 @@ const PORTRAITS = {
   'Loek': i => [i.loek, [3, 0, 34, 34]],
   'Kees': i => [i.kees, [0, 0, 28, 26]],
   'Gorbak Schedelbreker': i => [i.gorbak, [20, 0, 46, 48]],
+  'Heer Knekkenbreut': i => [i.knekkenbreut, [14, 4, 32, 38]],
+  'De Arend': i => [i.arend, [13, 2, 34, 40]],
+  'De ridder uit Aalten': i => [i.ridder, [42, 8, 30, 36]],
+  'De professor': i => [i.professor, [12, 0, 36, 44]],
+  'Wilbo': i => [i.wilbo, [16, 4, 40, 40]],
 };
-const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060' };
+const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060',
+  'Heer Knekkenbreut': '#b8e8a0', 'De Arend': '#c8d0f0', 'De ridder uit Aalten': '#90e0a0', 'De professor': '#c8b0ff', 'Wilbo': '#ffd080' };
 
 function glowAt(o, x, y, r, rgb, a) {
   const g = o.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -57,13 +78,22 @@ function rays(o, x, y, ang, rgb, a, t) {
 
 function particles(o, kind, t) {
   o.save(); o.globalCompositeOperation = 'screen';
-  if (kind === 'embers') for (let i = 0; i < 120; i++) {
+  if (!kind) { /* geen deeltjes */ }
+  else if (kind === 'embers') for (let i = 0; i < 120; i++) {
     const ph = (t * (0.06 + rnd(i, 1) * 0.08) + rnd(i, 2)) % 1, x = rnd(i, 3) * SW + Math.sin(t + i) * 20 + ph * 80, y = SH - 160 - ph * 640, s = 1.5 + rnd(i, 4) * 2.5;
     const a = Math.sin(ph * Math.PI) * 0.9; glowAt(o, x, y, s * 4, '255,150,60', a * 0.35); o.fillStyle = `rgba(255,${180 + rnd(i, 5) * 60 | 0},90,${a})`; o.fillRect(x - s / 2, y - s / 2, s, s);
   }
   else if (kind === 'dust') for (let i = 0; i < 80; i++) {
     const x = (rnd(i, 1) * SW + t * (6 + rnd(i, 2) * 10)) % SW, y = 120 + rnd(i, 3) * 560 + Math.sin(t * 0.7 + i) * 12, a = 0.3 + 0.5 * Math.abs(Math.sin(t * 0.8 + i));
     o.fillStyle = `rgba(255,236,200,${a})`; o.fillRect(x, y, 2.5, 2.5);
+  }
+  else if (kind === 'fireflies') for (let i = 0; i < 40; i++) {
+    const x = (rnd(i, 1) * SW + Math.sin(t * 0.4 + i) * 40), y = 420 + rnd(i, 3) * 260 + Math.sin(t * 0.9 + i * 2) * 20, a = 0.35 + 0.55 * Math.abs(Math.sin(t * 1.3 + i));
+    glowAt(o, x, y, 9, '200,255,120', a * 0.4); o.fillStyle = `rgba(230,255,170,${a})`; o.fillRect(x - 1.5, y - 1.5, 3, 3);
+  }
+  else if (kind === 'magic') for (let i = 0; i < 70; i++) {
+    const a = t * (0.3 + rnd(i, 1) * 0.5) + rnd(i, 2) * 6.283, r = 120 + rnd(i, 3) * 380, x = 560 + Math.cos(a) * r, y = 420 + Math.sin(a) * r * 0.5, al = 0.4 + 0.5 * Math.abs(Math.sin(t * 2 + i));
+    glowAt(o, x, y, 7, '140,220,255', al * 0.45); o.fillStyle = `rgba(220,245,255,${al})`; o.fillRect(x - 1.5, y - 1.5, 3, 3);
   }
   else if (kind === 'bokeh') for (let i = 0; i < 26; i++) {
     const x = (rnd(i, 1) * SW + t * (8 + rnd(i, 2) * 12)) % SW, y = 140 + rnd(i, 3) * 520 + Math.sin(t * 0.5 + i) * 20, r = 10 + rnd(i, 4) * 22;

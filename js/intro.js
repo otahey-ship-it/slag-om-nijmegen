@@ -577,6 +577,239 @@ function poortPixel(x, y) {
   return gradient(DAWN, y / 160, x, y);
 }
 
+// ======================================================================
+// De vrienden van heer Bommel
+// ======================================================================
+function painter(Wd, Hd) {
+  const g = grid(Wd, Hd);
+  const P = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < Wd && y < Hd) g[y][x] = C(c); };
+  const fill = (x0, y0, x1, y1, f) => { for (let y = Math.floor(y0); y <= y1; y++) for (let x = Math.floor(x0); x <= x1; x++) { const c = f(x, y); if (c) P(x, y, c); } };
+  const ell = (cx, cy, rx, ry, f) => fill(cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 ? f(x, y) : null));
+  return { g, P, fill, ell };
+}
+const SKIN = ['#f8d4b0', '#f0c098', '#d8a078', '#b07858'];
+const skinAt = d => (d < -0.45 ? SKIN[0] : d < 0.2 ? SKIN[1] : d < 0.6 ? SKIN[2] : SKIN[3]);
+
+// Heer Knekkenbreut: kaal, lichtblauwe ogen, groot zwaard, buitenmens
+function makeKnekkenbreut() {
+  const { g, P, fill, ell } = painter(66, 140), cx = 30;
+  for (const lx of [20, 34]) { fill(lx, 102, lx + 10, 134, x => (x === lx ? '#6a7a3a' : x > lx + 8 ? '#3a4a1a' : '#55652c')); fill(lx - 2, 128, lx + 12, 139, (x, y) => (y === 128 ? '#7a5a34' : x < lx + 2 ? '#5a3a1e' : '#3e2614')); }
+  // leren wambuis
+  fill(8, 44, 54, 104, (x, y) => { const hw = 24 - Math.max(0, y - 60) * 0.12; if (Math.abs(x - cx) > hw) return null; if (y >= 88 && y <= 92) return Math.abs(x - cx) < 3 ? '#c0a060' : '#3a2410'; if ((x + y) % 11 === 0) return '#5a3a1e'; const d = (x - cx) / hw; return d < -0.5 ? '#8a6438' : d < 0.4 ? '#74522c' : '#5a3e20'; });
+  fill(cx - 1, 50, cx + 1, 88, () => '#3a2410');
+  // bontkraag
+  ell(cx, 46, 22, 7, (x, y) => (h2(x, y) > 0.5 ? '#8a7a68' : '#6a5a4a'));
+  // gespierde armen met leren armbanden
+  for (const [ax, dir] of [[10, -1], [50, 1]]) fill(ax - 8, 48, ax + 8, 96, (x, y) => { const hw = 6 + 2.5 * Math.sin(Math.min(1, (y - 48) / 30) * Math.PI); if (Math.abs(x - ax) > hw) return null; if (y >= 78 && y <= 90) return y === 78 || y === 90 ? '#c0a060' : '#4a2e16'; return skinAt((x - ax) / hw * dir * -1 * -1); });
+  fill(4, 94, 16, 102, x => skinAt((x - 10) / 6)); fill(44, 94, 56, 102, x => skinAt((x - 50) / 6));
+  // groot zwaard, rechtop in de grond met de hand op het gevest
+  fill(56, 62, 59, 134, (x, y) => (y < 90 ? (y < 66 ? '#c0a060' : '#4a2e16') : y > 131 && (x === 56 || x === 59) ? null : x === 56 ? '#f4f6f8' : x === 59 ? '#6a6e78' : '#c8ccd4'));
+  fill(50, 88, 65, 90, () => '#c0a060');
+  fill(53, 78, 62, 86, x => skinAt((x - 57) / 5));
+  // nek en kaal hoofd
+  fill(cx - 5, 34, cx + 5, 44, x => skinAt((x - cx) / 6));
+  ell(cx, 22, 12, 14, (x, y) => skinAt((x - cx) / 12 + (y < 12 ? -0.4 : 0)));
+  P(cx - 5, 11, '#ffffff'); P(cx - 4, 11, '#ffffff'); P(cx - 4, 12, '#ffe8d0');
+  P(cx - 12, 21, SKIN[2]); P(cx - 12, 22, SKIN[2]); P(cx + 12, 21, SKIN[3]); P(cx + 12, 22, SKIN[3]);
+  // stoppelbaard
+  fill(cx - 10, 27, cx + 10, 37, (x, y) => { const d = Math.abs(x - cx); if (y < 30 && d < 7) return null; if (y > 36 - Math.floor(d / 4)) return null; return h2(x, y) > 0.35 ? '#4a3420' : '#6a4a30'; });
+  fill(cx - 3, 31, cx + 3, 31, () => '#8a3a30');
+  // lichtblauwe ogen en wenkbrauwen
+  for (const ex of [cx - 5, cx + 4]) { fill(ex - 1, 20, ex + 2, 21, (x, y) => (x === ex || x === ex + 1 ? (y === 20 ? '#8ad8ff' : '#4aa8e8') : '#ffffff')); fill(ex - 2, 17, ex + 2, 17, () => '#4a3420'); }
+  fill(cx, 22, cx, 26, () => SKIN[2]);
+  return toCanvas(g);
+}
+
+// De Arend: spion met kap, sjaal, scherpe ogen en een veer
+function makeArend() {
+  const { g, P, fill, ell } = painter(60, 136), cx = 30;
+  // mantel
+  fill(4, 34, 56, 134, (x, y) => { const hw = 13 + (y - 34) * 0.16 + Math.sin(y * 0.3) * 0.8; if (Math.abs(x - cx) > hw) return null; const d = (x - cx) / hw; if (y > 130 && (x % 5 === 0)) return null; return d < -0.6 ? '#3a4052' : d < 0.5 ? '#2a2e3a' : '#1a1c26'; });
+  // riemen en dolken
+  fill(cx - 12, 80, cx + 12, 83, () => '#4a2e16'); fill(cx - 10, 52, cx + 8, 54, () => '#4a2e16');
+  fill(cx + 8, 82, cx + 10, 98, (x, y) => (y < 86 ? '#6a4a2a' : '#c8ccd4'));
+  // hand met opgerolde brief
+  fill(cx - 16, 70, cx - 9, 76, x => skinAt((x - cx + 12) / 5));
+  fill(cx - 22, 66, cx - 12, 70, (x, y) => (x === cx - 22 || x === cx - 12 ? '#c8b080' : '#f0e4c0')); P(cx - 17, 68, '#b02020');
+  // kap
+  ell(cx, 22, 15, 18, (x, y) => { const d = (x - cx) / 15; return d < -0.5 ? '#3a4052' : d < 0.5 ? '#2a2e3a' : '#1a1c26'; });
+  // gezicht in de schaduw van de kap
+  ell(cx, 25, 9, 11, (x, y) => (y < 20 ? '#8a6a54' : (x > cx + 4 ? '#b88a6a' : '#d0a080')));
+  // sjaal voor de onderkant van het gezicht
+  fill(cx - 10, 28, cx + 10, 38, (x, y) => (Math.abs(x - cx) > 10 - Math.max(0, 30 - y) ? null : (x + y) % 6 === 0 ? '#3a1e22' : '#5a2a30'));
+  // scherpe amberkleurige ogen
+  for (const ex of [cx - 4, cx + 3]) { fill(ex - 1, 23, ex + 1, 24, (x, y) => (y === 23 ? '#1a1010' : x === ex ? '#e0a020' : '#f0e0c0')); }
+  fill(cx - 7, 21, cx - 2, 21, () => '#2a1a10'); fill(cx + 1, 21, cx + 6, 21, () => '#2a1a10');
+  // arendsveer aan de kap
+  for (let k = 0; k < 14; k++) { P(cx + 12 + Math.floor(k / 3), 12 - k, k < 4 ? '#f4f0e8' : '#8a5a2a'); P(cx + 13 + Math.floor(k / 3), 12 - k, k < 4 ? '#d8d0c0' : '#6a4020'); }
+  return toCanvas(g);
+}
+
+// De koene ridder uit Aalten: lang en slank, te paard, met lans en wimpel
+function makeRidderAalten() {
+  const { g, P, fill, ell } = painter(126, 158), cx = 58;
+  // staart
+  for (let k = 0; k < 22; k++) fill(18 - k * 0.3, 96 + k, 22 - k * 0.3, 96 + k, () => (k % 3 ? '#3a2614' : '#5a3a1e'));
+  // benen van het paard
+  for (const [lx, s] of [[34, 1], [44, -1], [76, 1], [86, -1]]) fill(lx, 108, lx + 6, 150, (x, y) => (y > 144 ? '#2a1a10' : x === lx ? '#9a7a5a' : '#6a4a30'));
+  // lijf
+  ell(60, 100, 36, 17, (x, y) => { const d = (y - 100) / 17; return d < -0.5 ? '#9a7a5a' : d < 0.4 ? '#7a5a3a' : '#5a3e24'; });
+  // hals en hoofd (schuin naar voren)
+  fill(80, 60, 112, 100, (x, y) => { const t = (100 - y) / 40, c0 = 86 + t * 18, hw = 8 - t * 2; if (Math.abs(x - c0) > hw) return null; return x < c0 - hw / 2 ? '#9a7a5a' : '#7a5a3a'; });
+  ell(110, 62, 12, 7, (x, y) => (y > 64 ? '#5a3e24' : x > 116 ? '#6a4a30' : '#7a5a3a'));
+  ell(121, 64, 4, 4, () => '#5a3e24');
+  P(108, 59, '#1a1010'); P(122, 66, '#1a1010');
+  fill(100, 52, 102, 57, () => '#5a3e24'); fill(104, 51, 106, 56, () => '#5a3e24');
+  for (let y = 58; y < 96; y++) { const t = (100 - y) / 40, c0 = 86 + t * 18; fill(c0 - 9, y, c0 - 7, y, () => (y % 3 ? '#3a2614' : '#5a3a1e')); }
+  // dekkleed in groen en wit
+  fill(28, 86, 92, 112, (x, y) => { if (((x - 60) / 34) ** 2 + ((y - 100) / 15) ** 2 > 1.05 && y < 100) return null; if (((x - 60) / 36) ** 2 + ((y - 100) / 17) ** 2 > 1) return null; if (y > 108) return '#f4f4f0'; return (Math.floor((x - 28) / 8) % 2) ? '#2e7a3a' : '#f4f4f0'; });
+  // slanke ruiter: been, romp, hoofd met helm en pluim
+  fill(54, 92, 60, 124, (x, y) => (y > 118 ? '#2a1a10' : x === 54 ? '#f4f6f8' : '#c8ccd4'));
+  fill(cx - 8, 40, cx + 8, 94, (x, y) => { const hw = 8 - Math.max(0, y - 70) * 0.05; if (Math.abs(x - cx) > hw) return null; if (Math.abs(x - cx) <= 4 && y > 54) return (y === 70 || Math.abs(x - cx) === 0) ? '#f4f4f0' : '#2e7a3a'; return x < cx - 4 ? '#f4f6f8' : '#9ca0aa'; });
+  fill(cx - 7, 86, cx + 7, 88, () => '#5a3a1e');
+  fill(cx + 6, 52, cx + 14, 74, x => (x > cx + 11 ? '#6a6a7a' : '#c8ccd4'));
+  fill(cx + 12, 70, cx + 18, 76, () => '#9ca0aa');
+  ell(cx, 30, 7, 9, (x, y) => (y > 31 ? (x > cx + 3 ? '#d8a078' : '#f0c098') : x < cx - 2 ? '#f4f6f8' : '#9ca0aa'));
+  fill(cx - 5, 31, cx + 5, 32, () => '#2a2a32');
+  P(cx - 2, 34, '#3a2a1a'); P(cx + 2, 34, '#3a2a1a'); fill(cx - 1, 37, cx + 1, 37, () => '#a05050');
+  for (let k = 0; k < 14; k++) { P(cx - 2 + Math.floor(k / 2), 21 - k, k % 4 < 2 ? '#2e7a3a' : '#f4f4f0'); P(cx - 1 + Math.floor(k / 2), 21 - k, k % 4 < 2 ? '#2e7a3a' : '#f4f4f0'); }
+  // lans (de wimpel wordt in de scène geanimeerd)
+  fill(cx + 15, 2, cx + 16, 118, (x, y) => (y < 8 ? '#c8ccd4' : x === cx + 15 ? '#c8a060' : '#8a6a3a'));
+  return toCanvas(g);
+}
+
+// De professor: wijze maar betweterige tovenaar uit Beuningen
+function makeProfessor() {
+  const { g, P, fill, ell } = painter(64, 140), cx = 30;
+  // gewaad met sterren
+  fill(4, 40, 58, 138, (x, y) => { const hw = 12 + (y - 40) * 0.17; if (Math.abs(x - cx) > hw) return null; if (h2(x * 3, y * 7) > 0.975) return '#f0e080'; const d = (x - cx) / hw; return d < -0.55 ? '#6a5aaa' : d < 0.45 ? '#4a3a8a' : '#2e2460'; });
+  fill(cx - 2, 44, cx + 2, 136, () => '#f0cc4a');
+  // staf met gloeiend kristal (linkerhand)
+  fill(5, 22, 7, 134, (x, y) => (x === 5 ? '#a07848' : '#6a4a2a'));
+  ell(6, 18, 5, 6, (x, y) => (Math.hypot(x - 5, y - 16) < 2.5 ? '#ffffff' : '#7ad8ff'));
+  fill(2, 72, 12, 80, x => skinAt((x - 7) / 5));
+  fill(8, 52, 18, 78, (x, y) => (x < 11 ? '#6a5aaa' : '#4a3a8a'));
+  // rechterhand met opgeheven wijsvinger ("eigenlijk...")
+  fill(44, 50, 56, 72, (x, y) => (x > 52 ? '#2e2460' : '#4a3a8a'));
+  fill(48, 38, 56, 50, x => skinAt((x - 52) / 5));
+  fill(51, 26, 53, 38, x => skinAt((x - 52) / 2));
+  // lange grijze baard
+  fill(cx - 10, 26, cx + 10, 74, (x, y) => { const hw = 10 - Math.max(0, y - 46) * 0.32; if (Math.abs(x - cx) > hw) return null; return (x + Math.floor(y / 2)) % 4 === 0 ? '#c8c8cc' : h2(x, y) > 0.5 ? '#f0f0f0' : '#dcdce0'; });
+  // gezicht
+  ell(cx, 20, 9, 10, (x, y) => skinAt((x - cx) / 9));
+  fill(cx - 10, 26, cx + 10, 34, (x, y) => (Math.abs(x - cx) > 3 || y > 30 ? (h2(x, y) > 0.5 ? '#f0f0f0' : '#dcdce0') : null));
+  // ronde brilletjes
+  for (const ex of [cx - 4, cx + 4]) { for (let a = 0; a < 16; a++) P(ex + Math.cos(a / 16 * 6.283) * 3, 20 + Math.sin(a / 16 * 6.283) * 2.6, '#c0a040'); P(ex, 20, '#2a2a3a'); }
+  P(cx, 20, '#c0a040');
+  fill(cx - 8, 16, cx - 2, 16, () => '#f0f0f0'); fill(cx + 2, 16, cx + 8, 16, () => '#f0f0f0');
+  fill(cx, 22, cx + 1, 25, () => SKIN[2]);
+  // puntmuts
+  fill(cx - 16, 0, cx + 16, 14, (x, y) => { const hw = 3 + y * 0.9; if (y >= 12) return Math.abs(x - cx) <= 16 ? '#2e2460' : null; if (Math.abs(x - cx - (12 - y) * 0.5) > hw) return null; if (h2(x * 5, y * 3) > 0.92) return '#e0e0f0'; return x < cx ? '#4a3a8a' : '#3a2e70'; });
+  fill(cx - 10, 11, cx + 10, 12, () => '#f0cc4a');
+  return toCanvas(g);
+}
+
+// Wilbo: stevig en sterk, woont in het buitenland (Dubai)
+function makeWilbo() {
+  const { g, P, fill, ell } = painter(72, 140), cx = 36;
+  // wit gewaad met gouden rand
+  fill(6, 44, 66, 138, (x, y) => { const hw = 24 + Math.min(4, (y - 44) * 0.1); if (Math.abs(x - cx) > hw) return null; if (y > 133) return '#f0cc4a'; const d = (x - cx) / hw; return d < -0.55 ? '#ffffff' : d < 0.4 ? '#ecebe4' : '#c8c6bc'; });
+  fill(cx - 1, 46, cx + 1, 132, () => '#d8d4c8');
+  // gouden ketting
+  for (let a = 0; a < 20; a++) P(cx + Math.cos(Math.PI * a / 19) * 12, 48 + Math.sin(Math.PI * a / 19) * 10, '#f0cc4a');
+  ell(cx, 58, 3, 3, () => '#ffe070');
+  // bovenarmen in wijde mouwen
+  fill(8, 48, 22, 76, (x, y) => (x < 11 ? '#ffffff' : '#ecebe4')); fill(50, 48, 64, 76, (x, y) => (x > 61 ? '#b0aea4' : '#c8c6bc'));
+  // gekruiste onderarmen: de linker schuin omhoog, de rechter eroverheen
+  fill(12, 60, 60, 82, (x, y) => { const c = 76 - (x - 12) * 0.25; if (Math.abs(y - c) > 4.5) return null; return y < c - 2 ? SKIN[1] : y > c + 2 ? SKIN[3] : SKIN[2]; });
+  fill(12, 58, 60, 82, (x, y) => { const c = 64 + (x - 12) * 0.25; if (Math.abs(y - c) > 4.5) return null; return y < c - 2 ? SKIN[0] : y > c + 2 ? SKIN[2] : SKIN[1]; });
+  ell(58, 77, 5, 4, () => SKIN[2]); ell(14, 76, 5, 4, () => SKIN[1]);
+  ell(58, 64, 5, 4, () => SKIN[1]); ell(14, 64, 5, 4, () => SKIN[0]);
+  // nek, hoofd, korte haren, baardje en zonnebril
+  fill(cx - 7, 36, cx + 7, 46, x => skinAt((x - cx) / 8));
+  ell(cx, 24, 13, 14, (x, y) => skinAt((x - cx) / 13));
+  fill(cx - 13, 8, cx + 13, 16, (x, y) => (((x - cx) / 13) ** 2 + ((y - 16) / 8) ** 2 <= 1 && y <= 15 + Math.sin(x) ? '#2a1a10' : null));
+  fill(cx - 9, 31, cx + 9, 38, (x, y) => (Math.abs(x - cx) > 9 - Math.max(0, y - 35) * 2 ? null : y < 33 && Math.abs(x - cx) < 5 ? null : '#3a2414'));
+  fill(cx - 4, 33, cx + 4, 33, () => '#ffffff'); fill(cx - 3, 34, cx + 3, 34, () => '#a04040');
+  fill(cx - 11, 20, cx + 11, 24, (x, y) => { const d = Math.abs(x - cx); if (d <= 1) return y === 21 ? '#c0a040' : null; if (d > 10) return y === 20 ? '#c0a040' : null; return y === 20 ? '#c0a040' : (x < cx ? (x === cx - 8 && y === 21 ? '#6a6a7a' : '#1a1a24') : (x === cx + 4 && y === 21 ? '#6a6a7a' : '#1a1a24')); });
+  fill(cx, 25, cx + 1, 28, () => SKIN[2]);
+  return toCanvas(g);
+}
+
+// ---------- achtergronden ----------
+const DUSK = ['#2a2048', '#4a2a5a', '#7a3a5a', '#b05a50', '#e08a50', '#f0b060'].map(C);
+function polderPixel(x, y) {
+  if (y >= 190) { const n = vn(x, y * 3, 6) * 0.6 + h2(x, y) * 0.4; return n > 0.6 ? C('#4a6a24') : n > 0.35 ? C('#3e5a1e') : C('#324a18'); }
+  if (y >= 168) { if (y >= 184 - Math.sin(x / 13) * 2) return C('#3a5a20'); const r = (y % 3 === 0 && (x + y * 3) % 17 < 5); return r ? C('#e0a070') : (y < 176 ? C('#5a4a6a') : C('#3a3a5a')); }
+  if (y >= 150 - 6 * Math.sin(x / 40) - vn(x * 3, 1, 8) * 8) return C('#2a2a3a');
+  return gradient(DUSK, y / 160, x, y);
+}
+function dakenPixel(x, y) {
+  const NIGHT2 = ['#06061a', '#0c0c28', '#141436', '#1c1a40'].map(C);
+  if (Math.hypot(x - 382, y - 62) < 26) return Math.hypot(x - 375, y - 58) < 4 || Math.hypot(x - 390, y - 70) < 3 ? C('#d8d8c0') : C('#f4f0d8');
+  // dakenlandschap
+  const ridge = 150 + Math.floor(h2(Math.floor(x / 22), 4) * 30), bx = x % 22, top = ridge + Math.abs(bx - 11) * 0.9;
+  if (y > 200) { const row = Math.floor(y / 4), off = (row % 2) * 4; return ((x + off) % 8 === 0 || y % 4 === 0) ? C('#1a1418') : C('#3a2a2a'); }
+  if (y >= top) { if (bx === 10 || bx === 11) return y < top + 30 && y > top + 18 && h2(Math.floor(x / 22), 9) > 0.6 ? C('#f0a040') : C('#2a2026'); return h2(Math.floor(x / 22), 7) > 0.5 ? C('#241a20') : C('#1c1418'); }
+  if (x > 40 && x < 86 && y > 70 && y < 160) return (y < 78 && x % 6 < 3) ? gradient(NIGHT2, y / 200, x, y) : C('#16121a');
+  let c = gradient(NIGHT2, y / 200, x, y);
+  if (h2(x * 3, y * 5) > 0.993) c = C('#d0d0e8');
+  if (Math.hypot(x - 382, y - 62) < 60 && (1 - Math.hypot(x - 382, y - 62) / 60) > bayer(x, y)) c = mix(c, C('#4a4a70'), 0.5);
+  return c;
+}
+const DAY = ['#5a8ad0', '#7aa8e0', '#a0c4ec', '#c8dcf0'].map(C);
+function aaltenPixel(x, y) {
+  const hill = 160 + 10 * Math.sin(x / 60) + 6 * Math.sin(x / 23 + 1);
+  if (y >= 196) { const n = vn(x, y * 2, 8) * 0.6 + h2(x, y) * 0.4; if (Math.abs((y - 196) - (x - 300) * 0.3) < 4 + (y - 196) * 0.1) return n > 0.5 ? C('#c8a868') : C('#b09058'); return n > 0.62 ? C('#7ab040') : n > 0.38 ? C('#6aa034') : C('#5a8a2a'); }
+  if (y >= hill) { const band = Math.floor((x + y * 2) / 30) % 2; return band ? C('#86b84a') : C('#76a83e'); }
+  if (y >= hill - 10 && x % 40 < 22 && y >= hill - 10 + Math.abs(x % 40 - 11) * 0.5) return C('#3a6a2a');
+  let c = gradient(DAY, y / 170, x, y);
+  if (vn(x, y * 3, 40) > 0.66 && y < 100) c = mix(c, C('#ffffff'), 0.7);
+  return c;
+}
+function torenPixel(x, y) {
+  if (y >= 204) { const plank = Math.floor(y / 6); return y % 6 === 0 ? C('#2a1a10') : (h2(Math.floor((x + plank * 37) / 50), plank) > 0.5 ? C('#5a3a1e') : C('#4a3018')); }
+  // boekenkasten links en rechts
+  for (const [x0, x1] of [[10, 110], [370, 470]]) if (x >= x0 && x <= x1 && y >= 40) {
+    if (x === x0 || x === x1 || (y - 40) % 34 < 3) return C('#3a2414');
+    const book = Math.floor((x - x0) / 5), cols = ['#8a2a2a', '#2a4a8a', '#2a6a3a', '#8a6a2a', '#5a2a6a', '#3a3a3a'];
+    if ((y - 40) % 34 < 3 + Math.floor(h2(book, Math.floor((y - 40) / 34)) * 6)) return C('#1a1008');
+    return C(cols[Math.floor(h2(book * 7, Math.floor((y - 40) / 34)) * cols.length)]);
+  }
+  // rond raam met nachtlucht
+  if (Math.hypot(x - 240, y - 70) < 34) { if (Math.abs(x - 240) < 2 || Math.abs(y - 70) < 2) return C('#3a2414'); return h2(x * 3, y * 7) > 0.98 ? C('#e0e0ff') : gradient(['#0c0c28', '#1c1a40'].map(C), (y - 36) / 70, x, y); }
+  if (Math.hypot(x - 240, y - 70) < 38) return C('#5a4a3a');
+  const row = Math.floor(y / 8), off = (row % 2) * 10;
+  return (y % 8 === 0 || (x + off) % 20 === 0) ? C('#2a2028') : (h2(Math.floor((x + off) / 20), row) > 0.5 ? C('#4a4050') : C('#3e3646'));
+}
+const DESERT = ['#3a2a5a', '#7a3a5a', '#c05a4a', '#e88a4a', '#f8b860', '#f8d890'].map(C);
+function dubaiPixel(x, y) {
+  const dune1 = 176 + 14 * Math.sin(x / 50 + 1) + 6 * Math.sin(x / 17), dune2 = 196 + 10 * Math.sin(x / 70 + 3);
+  if (y >= dune2) { const l = Math.sin(x / 70 + 3) * 0.5 + (h2(x, y) - 0.5) * 0.3; return l > 0.2 ? C('#f0b868') : l > -0.2 ? C('#e0a058') : C('#c88848'); }
+  if (y >= dune1) return h2(x >> 1, y) > 0.5 ? C('#d89050') : C('#c88040');
+  // skyline in de verte
+  const towers = [[300, 96, 4], [312, 130, 7], [326, 118, 6], [340, 140, 8], [352, 126, 5], [270, 136, 7], [282, 124, 5], [364, 146, 9]];
+  for (const [tx, ty, w] of towers) if (Math.abs(x - tx) <= w * (tx === 300 ? Math.max(0.15, (y - 40) / 140) : 1) && y >= (tx === 300 ? 40 : ty) && y < dune1) return C('#5a3a4a');
+  const sd = Math.hypot(x - 150, y - 150);
+  if (sd < 30) return C('#fff0c0');
+  let c = gradient(DESERT, y / 176, x, y);
+  if (sd < 70 && (1 - sd / 70) > bayer(x, y)) c = mix(c, C('#fff0c0'), 0.4);
+  return c;
+}
+
+const PALM = (ctx, x, y, s) => {
+  for (let k = 0; k < 40 * s; k++) px(ctx, x + Math.sin(k / 12) * 3, y - k, 3, 1, k % 4 ? '#5a3a1e' : '#3a2410');
+  const top = [x + Math.sin(40 * s / 12) * 3, y - 40 * s];
+  for (const a of [-2.6, -2.0, -1.2, -0.5, 0.2]) for (let k = 0; k < 22 * s; k++) px(ctx, top[0] + Math.cos(a) * k, top[1] + Math.sin(a) * k * 0.6 + (k * k) / (60 * s), 2, 2, k % 3 ? '#3a6a2a' : '#2a5020');
+};
+function camel(ctx, x, y, col) {
+  ctx.fillStyle = col;
+  ctx.fillRect(x, y, 16, 5); ctx.fillRect(x + 3, y - 3, 4, 3); ctx.fillRect(x + 9, y - 3, 4, 3);
+  ctx.fillRect(x + 15, y - 6, 2, 8); ctx.fillRect(x + 15, y - 8, 5, 3);
+  for (const lx of [1, 4, 11, 14]) ctx.fillRect(x + lx, y + 5, 1, 7);
+  ctx.fillRect(x + 6, y - 9, 4, 6); ctx.fillRect(x + 7, y - 12, 2, 3);
+}
+
 // ---------------- Scène 4: zonsopgang boven Wyler ----------------
 const DAWN = ['#2a2a5a', '#4a3a6a', '#7a4a6a', '#b05a6a', '#e07a5a', '#f0a860', '#f8d890'].map(C);
 function dawnPixel(x, y) {
@@ -610,7 +843,24 @@ const SCENES = [
     { t: 'Intussen, in de burcht van Wyler...' },
     { t: 'Heer Bommel de Beuker. Knap, sterk, en rijker dan de bisschop van Utrecht.' },
     { t: 'Op zijn Sage Dual Boiler zet hij nog één espresso. Precies 93 graden, perfecte crema.' },
-    { s: 'Heer Bommel', t: 'Een ridder trekt niet ten strijde zonder koffie. En niet zonder goud om een leger te betalen.' }] },
+    { s: 'Heer Bommel', t: 'Een ridder trekt niet ten strijde zonder koffie. En niet zonder goud om een leger te betalen.' },
+    { s: 'Heer Bommel', t: 'Maar tegen Gorbak red ik het niet alleen. Tijd om mijn vrienden op te roepen.' },
+    { t: 'Die nacht vliegen er vijf postduiven uit de burcht van Wyler.' }] },
+  { bg: 'polder', lines: [
+    { t: 'De eerste duif vindt heer Knekkenbreut, diep in de wildernis van de Ooijpolder, waar hij al maanden ondergedoken leeft.' },
+    { s: 'Heer Knekkenbreut', t: 'Orks in Nijmegen? Dan wordt het eindelijk tijd om dit zwaard weer eens te gebruiken.' }] },
+  { bg: 'daken', lines: [
+    { t: 'De tweede duif landt op de daken van Nijmegen, bij de Arend: een spion die ongezien tussen de orks leeft.' },
+    { s: 'De Arend', t: 'Ik weet waar hun wachtposten staan en wanneer ze wisselen. Wacht op mijn teken, Bommel.' }] },
+  { bg: 'aalten', lines: [
+    { t: 'In Aalten zadelt de koene ridder zijn paard.' },
+    { s: 'De ridder uit Aalten', t: 'Mijn ridders te paard staan klaar. Wij rijden dag en nacht door naar Wyler.' }] },
+  { bg: 'toren', lines: [
+    { t: 'In zijn toren in Beuningen bladert de professor door zijn spreukenboeken.' },
+    { s: 'De professor', t: 'Eigenlijk heb je dit helemaal verkeerd aangepakt, Bommel. Maar goed: zonder mijn toverspreuken win je het nooit.' }] },
+  { bg: 'dubai', lines: [
+    { t: 'De laatste duif vliegt helemaal naar Dubai, naar Wilbo: stevig, sterk en altijd in het buitenland.' },
+    { s: 'Wilbo', t: 'Bommel, ouwe reus! Ik stuur je mijn exotische troepen op kamelen. Die zijn nog nooit verslagen.' }] },
   { bg: 'poort', lines: [
     { t: 'Bij de poort van de burcht wachten de jonkvrouw van Wyler, de kleine Loek en Kees de poes.' },
     { s: 'De jonkvrouw', t: 'Kom heelhuids terug, Bommel. En laat die orks niet aan je espressomachine komen.' },
@@ -618,8 +868,8 @@ const SCENES = [
     { s: 'Heer Bommel', t: 'Nog even niet, ridder Loek. Jij bewaakt de burcht, samen met mama en Kees.' },
     { s: 'Kees', t: 'Miauw.' }] },
   { bg: 'dawn', lines: [
-    { t: 'Bij het eerste licht verzamelt heel Wyler zich voor het raadhuis.' },
-    { s: 'Heer Bommel', t: 'Mannen van Wyler! Vandaag halen we Nijmegen terug!' },
+    { t: 'Bij het eerste licht staan heer Bommel en zijn vrienden samen op het plein van Wyler.' },
+    { s: 'Heer Bommel', t: 'Vrienden, mannen en vrouwen van Wyler: vandaag halen we Nijmegen terug!' },
     { s: 'Het leger', t: 'JAO!' }] },
 ];
 
@@ -631,6 +881,8 @@ export class Intro {
     this.jonkvrouw = makeJonkvrouw();
     this.kees = makeKees();
     this.loek = makeLoek();
+    this.knekkenbreut = makeKnekkenbreut(); this.arend = makeArend(); this.ridder = makeRidderAalten(); this.professor = makeProfessor(); this.wilbo = makeWilbo();
+    Object.assign(this.bgs, { polder: bake(polderPixel), daken: bake(dakenPixel), aalten: bake(aaltenPixel), toren: bake(torenPixel), dubai: bake(dubaiPixel) });
     this.bommel = makeBommel();
     this.gorbak = makeGorbak();
     // glinsterplekken op het goud
@@ -671,6 +923,11 @@ export class Intro {
     else if (bg === 'gorbak') this.drawGorbak(ctx, t);
     else if (bg === 'burcht') this.drawBurcht(ctx, t);
     else if (bg === 'poort') this.drawPoort(ctx, t);
+    else if (bg === 'polder') this.drawPolder(ctx, t);
+    else if (bg === 'daken') this.drawDaken(ctx, t);
+    else if (bg === 'aalten') this.drawAalten(ctx, t);
+    else if (bg === 'toren') this.drawToren(ctx, t);
+    else if (bg === 'dubai') this.drawDubai(ctx, t);
     else this.drawDawn(ctx, t);
   }
 
@@ -681,6 +938,7 @@ export class Intro {
     else if (bg === 'gorbak') this.drawGorbak(ctx, t);
     else if (bg === 'burcht') this.drawBurcht(ctx, t);
     else if (bg === 'poort') this.drawPoort(ctx, t);
+    else if (['polder', 'daken', 'aalten', 'toren', 'dubai'].includes(bg)) this.drawScene(ctx, t, bg);
     else this.drawDawn(ctx, t);
     this.drawBox(ctx);
     if (this.fade > 0) { ctx.globalAlpha = this.fade; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
@@ -815,6 +1073,64 @@ export class Intro {
     }
   }
 
+  drawPolder(ctx, t) {
+    // knotwilgen
+    for (const [x, sc] of [[40, 1], [120, 0.8], [338, 0.9], [430, 1.1]]) {
+      const y = 170, h = 20 * sc;
+      px(ctx, x - 4 * sc, y - h, 8 * sc, h + 4, '#2a2028');
+      for (let k = 0; k < 16; k++) { const a = -Math.PI / 2 + (k - 7.5) * 0.14 + Math.sin(t * 0.8 + k) * 0.03, L = (18 + (k % 3) * 6) * sc; for (let i = 0; i < L; i++) px(ctx, x + Math.cos(a) * i, y - h + Math.sin(a) * i, 1, 1, i > L * 0.6 ? '#4a5a3a' : '#2a2028'); }
+    }
+    // schuilhut van takken
+    for (let i = 0; i < 26; i++) { const x0 = 60 + i * 2; for (let k = 0; k < 30 - Math.abs(i - 13) * 2; k++) px(ctx, x0 + k * 0.3, 210 - k, 1, 1, i % 3 ? '#4a3420' : '#3a2614'); }
+    // kampvuur
+    px(ctx, 158, 210, 26, 4, '#3a2410'); px(ctx, 162, 207, 18, 3, '#5a3a1e');
+    flame(ctx, 171, 208, 7, t, 3, 1.3);
+    // riet op de voorgrond
+    for (let i = 0; i < 70; i++) { const x = (i * 37) % 480, h = 14 + (i % 5) * 4, sw = Math.sin(t * 1.5 + i) * 2; for (let k = 0; k < h; k++) px(ctx, x + sw * k / h, 238 - k, 1, 1, k > h - 4 ? '#8a6a3a' : '#2e4a1a'); }
+    ctx.drawImage(this.knekkenbreut, 246, 98 + Math.round(Math.sin(t * 1.6)));
+  }
+
+  drawDaken(ctx, t) {
+    // wolkjes langs de maan
+    for (let i = 0; i < 3; i++) { const x = ((t * 6 + i * 170) % 620) - 70; for (let k = 0; k < 40; k++) px(ctx, x + k, 52 + i * 14 + Math.sin(k * 0.3) * 2, 1, 3, '#2a2a48'); }
+    // rode vlag op het Valkhof
+    px(ctx, 63, 50, 1, 22, '#3a2a1a');
+    for (let x = 0; x < 12; x++) px(ctx, 64 + x, 51 + Math.round(Math.sin(t * 5 - x * 0.5) * x / 8), 1, 7, '#b02a1e');
+    // orkpatrouille met fakkels beneden
+    for (let i = 0; i < 4; i++) { const x = ((t * 12 + i * 26) % 560) - 40; px(ctx, x, 222, 3, 8, '#3e5a1e'); px(ctx, x - 1, 220, 5, 3, '#6a2a1a'); px(ctx, x + 4, 214, 1, 8, '#5a3a1e'); flame(ctx, x + 4, 214, 2, t, i * 7, 0.6); }
+    ctx.drawImage(this.arend, 206, 66);
+  }
+
+  drawAalten(ctx, t) {
+    for (let i = 0; i < 5; i++) { const x = ((t * 14 + i * 90) % 560) - 40, y = 40 + i * 7 + Math.sin(t + i) * 3, w = Math.floor(t * 4 + i) % 2; px(ctx, x, y, 1, 1, '#2a2a3a'); px(ctx, x - 1, y - w, 1, 1, '#2a2a3a'); px(ctx, x + 1, y - w, 1, 1, '#2a2a3a'); }
+    // ridders te paard op de achtergrond
+    const kn = UNIT_SPRITES.knight;
+    for (let i = 0; i < 8; i++) { const x = 300 + i * 22 - ((t * 8) % 22), f = Math.floor(t * 6 + i) % 2; ctx.drawImage(kn.left[f], Math.round(x), 156 + (i % 2) * 4, kn.w * 1.5, kn.h * 1.5); }
+    ctx.drawImage(this.ridder, 150, 78);
+    // wapperende wimpel in groen en wit
+    const lx = 150 + 1 + 58 + 16, ly = 80;
+    for (let x = 0; x < 26; x++) { const dy = Math.round(Math.sin(t * 6 - x * 0.35) * x / 7); for (let y = 0; y < 9 - Math.floor(x / 4); y++) px(ctx, lx + x, ly + y + dy, 1, 1, y < (9 - Math.floor(x / 4)) / 2 ? '#2e7a3a' : '#f4f4f0'); }
+  }
+
+  drawToren(ctx, t) {
+    // tafel met drankjes en een glazen bol
+    px(ctx, 290, 178, 90, 6, '#6a4424'); px(ctx, 296, 184, 6, 20, '#4a2e16'); px(ctx, 368, 184, 6, 20, '#4a2e16');
+    [['#e03050', 300], ['#30c060', 316], ['#a050f0', 352], ['#f0c030', 364]].forEach(([c, x], i) => { px(ctx, x, 166 - (i % 2) * 4, 7, 12 + (i % 2) * 4, c); px(ctx, x + 2, 160 - (i % 2) * 4, 3, 6, '#c8c8d0'); });
+    for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) if (x * x + y * y <= 81) px(ctx, 334 + x, 166 + y, 1, 1, (x * x + y * y < 30 + 10 * Math.sin(t * 3)) ? '#c8f0ff' : '#5aa8e0');
+    // zwevende kaarsen
+    for (let i = 0; i < 5; i++) { const x = 140 + i * 48, y = 30 + (i % 2) * 14 + Math.sin(t * 1.3 + i) * 3; px(ctx, x, y, 3, 9, '#f0e8d0'); flame(ctx, x + 1, y, 1, t, i * 5, 0.5); }
+    ctx.drawImage(this.professor, 176, 96);
+    // tovervonken rond de staf
+    for (let i = 0; i < 8; i++) { const a = t * 2.5 + i * 0.785, r = 9 + Math.sin(t * 3 + i) * 3; px(ctx, 182 + Math.cos(a) * r, 114 + Math.sin(a) * r * 0.8, 2, 2, i % 2 ? '#a0f0ff' : '#ffffff'); }
+  }
+
+  drawDubai(ctx, t) {
+    PALM(ctx, 50, 210, 1.2); PALM(ctx, 432, 214, 1.4);
+    // exotische troepen op kamelen op de duinrug
+    for (let i = 0; i < 7; i++) { const x = 250 + i * 30 + ((t * 5) % 30), y = 176 + 8 * Math.sin((x) / 50 + 1) - 4; camel(ctx, Math.round(x), Math.round(y), '#4a2a2a'); px(ctx, Math.round(x) + 8, Math.round(y) - 16, 1, 6, '#c8ccd4'); }
+    ctx.drawImage(this.wilbo, 160, 96 + Math.round(Math.sin(t * 1.4)));
+  }
+
   drawDawn(ctx, t) {
     // vogels
     for (let i = 0; i < 5; i++) {
@@ -838,10 +1154,14 @@ export class Intro {
       px(ctx, bx, 150, 2, 60, '#3a2a1a');
       for (let x = 0; x < 16; x++) { const dy = Math.round(Math.sin(t * 4 - x * 0.4) * x / 8); px(ctx, bx + 2 + x, 152 + dy, 1, 12, x > 5 && x < 10 ? '#f0cc4a' : '#2c50b0'); }
     }
-    drawKees(ctx, this.kees, 112, 196, t, 1);
-    // heer Bommel te paard, met geheven hamer bij de strijdkreet
-    const raise = this.line >= 1 && Math.floor(t * 2.5) % 2 === 0;
-    big(U('hero').left[raise ? 2 : 0], 282, 176 + (raise ? -2 : 0), 4);
+    // heer Bommel en zijn vrienden vooraan
+    const sm = (img, x, sc = 0.8) => { const w = Math.round(img.width * sc), h = Math.round(img.height * sc); ctx.drawImage(img, Math.round(x), 238 - h, w, h); };
+    sm(this.ridder, 4); sm(this.knekkenbreut, 104); sm(this.arend, 156);
+    const cheer2 = this.line >= 2 && Math.floor(t * 4) % 2 === 0;
+    const bw = Math.round(this.bommel.width * 0.85), bh = Math.round(this.bommel.height * 0.85);
+    ctx.drawImage(this.bommel, 206, 238 - bh - (cheer2 ? 3 : 0), bw, bh);
+    sm(this.professor, 278); sm(this.wilbo, 332);
+    drawKees(ctx, this.kees, 400, 210, t, 1);
   }
 }
 
