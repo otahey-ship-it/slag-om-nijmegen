@@ -25,6 +25,18 @@ Elke missie heeft een eindbaas met eigen aanvallen (grondslag, strijdkreet, kett
 
 Orks: peon, grunt, speerwerper, wolfrijder, berserker, bergtrol, stormram en shamaan. Ridders: boer, voetsoldaat, boogschutter, kruisboogschutter (schiet door pantser heen), hellebaardier (extra schade tegen grote vijanden), ridder te paard, priester en blijde.
 
+## Smederij en upgrades
+
+In de smederij (bouwen met B, M) smeed je per soort twee niveaus:
+
+| Upgrade | Effect per niveau | Zichtbaar aan |
+| --- | --- | --- |
+| Zwaarden (Z) | +2 schade voor voetvolk, hellebaardiers en ridders | Langere, glanzende klingen met gouden pareerstang; op niveau 2 gloeien ze blauw |
+| Pantser (P) | +1 pantser voor al je soldaten | Stalen schouderstukken en maliën; op niveau 2 een glanzend kuras met goud en een rode helmpluim |
+| Pijlen (I) | +2 schade voor boogschutters, kruisbogen en torens | Een pijlkoker op de rug; op niveau 2 gouden bogen |
+
+De orks in het beleg van Nijmegen smeden na verloop van tijd ook beter pantser en betere wapens. De smederij kun je vanaf missie 2 bouwen.
+
 ## Opslaan
 
 Klik in de bovenbalk op **Opslaan** (of druk **Ctrl+S**). Op de campagnekaart verschijnt dan de knop **Verder spelen**. Er is één opslagplek; een nieuwe opslag vervangt de vorige. De opslag staat in je browser, dus alleen op dezelfde computer en in dezelfde browser.

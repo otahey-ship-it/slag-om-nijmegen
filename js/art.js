@@ -269,6 +269,15 @@ const PAINT = {
     poly(o, pts.map(([x, y]) => P(x - 0.1, y - 0.1, z)), '#6e4e30', '#3a2414', 2);
     gable(o, P, 0.3, 0.3, 1.4, 1.4, z + 12, 18, { wall: '#5a3e26', roof: RED, walls: { plank: true }, spikes: true, flag: FLAG_O });
   },
+  blacksmith: (o, P) => {
+    gable(o, P, 0, 0, 2.4, 2.4, 28, 20, { wall: '#8a8478', roof: '#4a4a52', walls: { stone: true, door: true } });
+    const c = P(1.9, 0.5, 28 + 16); poly(o, [[c[0] - 6, c[1]], [c[0] + 6, c[1]], [c[0] + 6, c[1] - 22], [c[0] - 6, c[1] - 22]], '#5a5048', 'rgba(0,0,0,0.4)'); smoke(o, c[0], c[1] - 24);
+    const f = P(2.4, 1.6, 10); const fg = o.createRadialGradient(f[0], f[1], 1, f[0], f[1], 10); fg.addColorStop(0, '#fff0a0'); fg.addColorStop(0.5, '#ff7a20'); fg.addColorStop(1, 'rgba(200,40,0,0)'); o.fillStyle = fg; o.beginPath(); o.arc(f[0], f[1], 10, 0, 7); o.fill();
+    // aambeeld en wapenrek
+    const an = P(2.7, 2.7); o.fillStyle = '#3a3a42'; o.fillRect(an[0] - 4, an[1] - 8, 8, 8); o.fillStyle = '#5a5a64'; o.beginPath(); o.moveTo(an[0] - 10, an[1] - 8); o.lineTo(an[0] + 9, an[1] - 8); o.lineTo(an[0] + 12, an[1] - 12); o.lineTo(an[0] - 8, an[1] - 13); o.fill();
+    const r = P(0.4, 2.8); o.strokeStyle = '#5a3a1c'; o.lineWidth = 2; o.beginPath(); o.moveTo(r[0] - 8, r[1]); o.lineTo(r[0] - 8, r[1] - 18); o.moveTo(r[0] + 8, r[1]); o.lineTo(r[0] + 8, r[1] - 18); o.moveTo(r[0] - 10, r[1] - 14); o.lineTo(r[0] + 10, r[1] - 14); o.stroke();
+    o.strokeStyle = '#d0d4dc'; o.lineWidth = 1.5; for (const dx of [-4, 0, 4]) { o.beginPath(); o.moveTo(r[0] + dx, r[1] - 2); o.lineTo(r[0] + dx, r[1] - 22); o.stroke(); }
+  },
   church: (o, P) => {
     gable(o, P, 0, 0.9, 3, 2.1, 34, 26, { wall: '#c8c0b0', roof: '#5a5c6e', walls: { stone: true, door: true, windows: true } });
     towerRound(o, P, 0.75, 0.7, 15, 84, '#bab2a2', '#4a4c5e', null);
@@ -297,7 +306,7 @@ const PAINT = {
   },
 };
 
-const SIZES = { townhall: 4, farm: 2, barracks: 3, lumbermill: 3, tower: 2, greathall: 4, pigfarm: 2, orcbarracks: 3, orctower: 2, goldmine: 3, church: 3, dock: 2 };
+const SIZES = { townhall: 4, farm: 2, barracks: 3, lumbermill: 3, tower: 2, greathall: 4, pigfarm: 2, orcbarracks: 3, orctower: 2, goldmine: 3, church: 3, dock: 2, blacksmith: 3 };
 export const BUILD = {};
 
 function buildingCanvas(s, paint) {
@@ -364,7 +373,8 @@ function buildMisc() {
 // Units (vooraf getekend: 4 frames, 2 richtingen)
 // ======================================================================
 const TEAM = { human: '#2c58c0', orc: '#b0281c' };
-function figure(o, x, y, kind, team, frame, carry) {
+function figure(o, x, y, kind, team, frame, carry, up = null) {
+  const UA = up ? up.a : 0, UW = up ? up.w : 0;
   const orc = team === 'orc', tc = TEAM[team];
   const villager = kind === 'peasant' || kind === 'peon';
   const skin = orc ? (kind === 'ijzerbuik' ? '#5a7a3a' : '#6a9a34') : '#e8b890', big = kind === 'gorbak' ? 1.25 : orc ? 1.12 : 1;
@@ -382,6 +392,16 @@ function figure(o, x, y, kind, team, frame, carry) {
   if (kind === 'berserker') { o.fillStyle = '#b02010'; o.fillRect(x - 5, y - 18, 3, 1.5); o.fillRect(x + 2, y - 15, 3, 1.5); o.fillStyle = '#4a2a14'; o.fillRect(x - 7, y - 11, 14, 3); }
   if (kind === 'ijzerbuik') { o.strokeStyle = '#4a4e58'; o.lineWidth = 1; for (let i = 0; i < 3; i++) { o.beginPath(); o.moveTo(x - 7, y - 19 + i * 4); o.lineTo(x + 7, y - 19 + i * 4); o.stroke(); } }
   if (kind === 'crossbow' || kind === 'halberd') { o.fillStyle = TEAM.human; o.fillRect(x - 6, y - 15, 12, 2); }
+  // pantser uit de smederij: niveau 1 schouderstukken en maliën, niveau 2 een glanzend borstkuras met goud
+  if (UA >= 2) {
+    const pg = o.createLinearGradient(x - 6, 0, x + 6, 0); pg.addColorStop(0, '#f4f6fa'); pg.addColorStop(0.5, '#b8c0cc'); pg.addColorStop(1, '#6a7280');
+    o.fillStyle = pg; o.beginPath(); o.roundRect(x - 5, y - 20, 10, 9, 3); o.fill();
+    o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.beginPath(); o.moveTo(x, y - 20); o.lineTo(x, y - 11); o.stroke(); o.strokeRect(x - 5, y - 20, 10, 9);
+  }
+  if (UA >= 1) {
+    for (const dx of [-6, 6]) { const sg = o.createRadialGradient(x + dx - 1, y - 21, 0, x + dx, y - 20, 4); sg.addColorStop(0, '#f0f2f6'); sg.addColorStop(1, '#6a7280'); o.fillStyle = sg; o.beginPath(); o.ellipse(x + dx, y - 20, 3.6, 2.8, 0, 0, 7); o.fill(); }
+    o.fillStyle = '#8a92a0'; o.fillRect(x - 6, y - 10, 12, 2); o.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = -5; i < 6; i += 2) o.fillRect(x + i, y - 10, 1, 1);
+  }
   // hoofd
   o.fillStyle = skin; o.beginPath(); o.arc(x, y - 25 * big, 4.5 * big, 0, 7); o.fill();
   if (kind === 'grutsnor') { o.fillStyle = '#c01810'; o.fillRect(x - 5, y - 29 * big, 10, 3); o.fillRect(x + 4, y - 28 * big, 4, 2); }
@@ -394,15 +414,19 @@ function figure(o, x, y, kind, team, frame, carry) {
   else if (kind === 'crossbow') { o.fillStyle = '#8a8e98'; o.beginPath(); o.ellipse(x, y - 28, 7.5, 2, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 28, 4.6, Math.PI, 0); o.fill(); }
   else if (kind === 'halberd') { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); o.fillStyle = '#b02020'; o.fillRect(x - 1, y - 34, 2, 4); }
   else { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); }
+  if (UA >= 2) { o.fillStyle = '#c81818'; o.beginPath(); o.moveTo(x - 1, y - 31); o.quadraticCurveTo(x - 6, y - 38, x - 9, y - 31); o.quadraticCurveTo(x - 5, y - 34, x + 1, y - 30); o.fill(); o.fillStyle = '#f0cc4a'; o.fillRect(x - 1.5, y - 32.5, 3, 2); }
   if (kind === 'gorbak') { o.fillStyle = '#e8dcb8'; for (const dx of [-7, 7]) { o.beginPath(); o.moveTo(x + dx, y - 22 * big); o.lineTo(x + dx * 1.5, y - 32 * big); o.lineTo(x + dx * 0.6, y - 22 * big); o.fill(); } }
   // wapens
   const atk = frame === 3;
   o.lineCap = 'round';
   if (kind === 'footman' || kind === 'grunt' || kind === 'hero' || kind === 'gorbak') {
     const a = atk ? 0.9 : 0;
-    o.strokeStyle = kind === 'hero' || kind === 'gorbak' ? '#c8ccd4' : '#d0d0d8'; o.lineWidth = kind === 'hero' || kind === 'gorbak' ? 3 : 2;
-    const hx = x + 7 * big, hy = y - 14 * big, len = 15 * big;
+    o.strokeStyle = kind === 'hero' || kind === 'gorbak' ? '#c8ccd4' : UW >= 2 ? '#c8ecff' : UW >= 1 ? '#f4f6fc' : '#d0d0d8'; o.lineWidth = kind === 'hero' || kind === 'gorbak' ? 3 : 2 + UW * 0.6;
+    const hx = x + 7 * big, hy = y - 14 * big, len = (15 + UW * 2.5) * big;
+    if (UW >= 2) { o.save(); o.shadowColor = '#60c8ff'; o.shadowBlur = 7; }
     o.beginPath(); o.moveTo(hx, hy); o.lineTo(hx + Math.sin(0.35 + a) * len, hy - Math.cos(0.35 + a) * len); o.stroke();
+    if (UW >= 2) o.restore();
+    if (UW >= 1) { o.strokeStyle = '#f0cc4a'; o.lineWidth = 1.8; const cx3 = hx + Math.sin(0.35 + a) * 3, cy3 = hy - Math.cos(0.35 + a) * 3, px = Math.cos(0.35 + a) * 3.5, py = Math.sin(0.35 + a) * 3.5; o.beginPath(); o.moveTo(cx3 - px, cy3 - py); o.lineTo(cx3 + px, cy3 + py); o.stroke(); }
     if (kind === 'hero' || kind === 'gorbak') { const ex = hx + Math.sin(0.35 + a) * len, ey = hy - Math.cos(0.35 + a) * len; o.fillStyle = '#9ca0aa'; o.fillRect(ex - 5, ey - 4, 10, 7); }
     if (kind !== 'gorbak') { o.fillStyle = kind === 'hero' ? '#b02020' : tc; o.beginPath(); o.ellipse(x - 7 * big, y - 15 * big, 4, 6, 0, 0, 7); o.fill(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.stroke(); }
   }
@@ -430,16 +454,21 @@ function figure(o, x, y, kind, team, frame, carry) {
   if (kind === 'crossbow') {
     const cx2 = x + 7, cy2 = y - 16;
     o.strokeStyle = '#6a4424'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(cx2 - 3, cy2 + 2); o.lineTo(cx2 + 9, cy2 - 1); o.stroke();
-    o.strokeStyle = '#8a8e98'; o.lineWidth = 1.8; o.beginPath(); o.arc(cx2 + 7, cy2 - 1, 5, -1.9, 1.9 - Math.PI * 2 + Math.PI * 2, false); o.stroke();
+    o.strokeStyle = UW >= 2 ? '#e0b030' : UW >= 1 ? '#c8ccd4' : '#8a8e98'; o.lineWidth = 1.8 + UW * 0.4; o.beginPath(); o.arc(cx2 + 7, cy2 - 1, 5, -1.9, 1.9 - Math.PI * 2 + Math.PI * 2, false); o.stroke();
     if (!atk) { o.strokeStyle = '#e8e0c8'; o.lineWidth = 1; o.beginPath(); o.moveTo(cx2, cy2 + 1); o.lineTo(cx2 + 11, cy2 - 1.5); o.stroke(); }
   }
   if (kind === 'halberd') {
     const a = atk ? 0.9 : 0.12, bx = x + 7, by = y - 4, tx2 = bx + Math.sin(a) * 34, ty2 = by - Math.cos(a) * 34;
     o.strokeStyle = '#6a4424'; o.lineWidth = 2; o.beginPath(); o.moveTo(bx, by); o.lineTo(tx2, ty2); o.stroke();
-    o.save(); o.translate(tx2, ty2); o.rotate(a); o.fillStyle = '#c8ccd4'; o.beginPath(); o.moveTo(0, 4); o.lineTo(7, 1); o.lineTo(7, 9); o.closePath(); o.fill(); o.beginPath(); o.moveTo(-1, 0); o.lineTo(0, -6); o.lineTo(1, 0); o.fill(); o.restore();
+    o.save(); o.translate(tx2, ty2); o.rotate(a); if (UW >= 2) { o.shadowColor = '#60c8ff'; o.shadowBlur = 7; }
+    const hs = 1 + UW * 0.25; o.fillStyle = UW >= 2 ? '#d8f0ff' : UW >= 1 ? '#eef2f8' : '#c8ccd4'; o.beginPath(); o.moveTo(0, 4 * hs); o.lineTo(7 * hs, 1); o.lineTo(7 * hs, 9 * hs); o.closePath(); o.fill(); o.beginPath(); o.moveTo(-1, 0); o.lineTo(0, -6 * hs); o.lineTo(1, 0); o.fill();
+    if (UW >= 1) { o.fillStyle = '#f0cc4a'; o.fillRect(-1.5, 3, 3, 2); } o.restore();
     o.fillStyle = TEAM.human; o.beginPath(); o.ellipse(x - 7, y - 15, 4, 6, 0, 0, 7); o.fill();
   }
-  if (kind === 'archer') { o.strokeStyle = '#7a5230'; o.lineWidth = 2; o.beginPath(); o.arc(x + 8, y - 16, 8, -1.2, 1.2); o.stroke(); o.strokeStyle = '#e8e0c8'; o.lineWidth = 1; o.beginPath(); o.moveTo(x + 8 + Math.cos(-1.2) * 8, y - 16 + Math.sin(-1.2) * 8); o.lineTo(x + (atk ? 2 : 8 + Math.cos(1.2) * 8 * 0.3), y - 16); o.lineTo(x + 8 + Math.cos(1.2) * 8, y - 16 + Math.sin(1.2) * 8); o.stroke(); }
+  if ((kind === 'archer' || kind === 'crossbow') && UW >= 1) {
+    o.fillStyle = '#5a3a1c'; o.save(); o.translate(x - 6, y - 20); o.rotate(-0.4); o.fillRect(-2, 0, 4, 11); o.fillStyle = UW >= 2 ? '#f0cc4a' : '#e8e0c8'; for (const dx of [-1.5, 0.5]) o.fillRect(dx, -3, 1.2, 3); o.restore();
+  }
+  if (kind === 'archer') { o.strokeStyle = UW >= 2 ? '#e0b030' : UW >= 1 ? '#4a2a14' : '#7a5230'; o.lineWidth = 2 + UW * 0.4; o.beginPath(); o.arc(x + 8, y - 16, 8, -1.2, 1.2); o.stroke(); o.strokeStyle = '#e8e0c8'; o.lineWidth = 1; o.beginPath(); o.moveTo(x + 8 + Math.cos(-1.2) * 8, y - 16 + Math.sin(-1.2) * 8); o.lineTo(x + (atk ? 2 : 8 + Math.cos(1.2) * 8 * 0.3), y - 16); o.lineTo(x + 8 + Math.cos(1.2) * 8, y - 16 + Math.sin(1.2) * 8); o.stroke(); }
   if (kind === 'spear') { o.strokeStyle = '#7a5a34'; o.lineWidth = 2; const a = atk ? -0.6 : 0.2; o.beginPath(); o.moveTo(x + 6, y - 8); o.lineTo(x + 6 + Math.sin(a) * 26, y - 8 - Math.cos(a) * 26); o.stroke(); o.fillStyle = '#d0d0d8'; const tx2 = x + 6 + Math.sin(a) * 26, ty2 = y - 8 - Math.cos(a) * 26; o.beginPath(); o.moveTo(tx2, ty2 - 4); o.lineTo(tx2 + 3, ty2 + 2); o.lineTo(tx2 - 3, ty2 + 2); o.fill(); }
   if (villager) {
     o.strokeStyle = '#6a4a2a'; o.lineWidth = 2; const a = atk ? 1.2 : 0.4;
@@ -599,7 +628,7 @@ function friend(o, x, y, kind, frame) {
   }
 }
 
-function mount(o, x, y, kind, team, frame) {
+function mount(o, x, y, kind, team, frame, up = null) {
   if (kind === 'camel') return camel(o, x, y, frame);
   if (kind === 'koen') {
     o.fillStyle = shade('#7a4a2a', -0.2); const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
@@ -635,12 +664,14 @@ function mount(o, x, y, kind, team, frame) {
   o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 14, 14, 6.5, 0, 0, 7); o.fill();
   o.beginPath(); o.ellipse(x + 13, y - 20, 4, 6, 0.5, 0, 7); o.fill();
   if (wolf) { o.fillStyle = kind === 'huilbek' ? '#a8a8b0' : '#4a4440'; o.beginPath(); o.moveTo(x + 13, y - 26); o.lineTo(x + 11, y - 31); o.lineTo(x + 16, y - 27); o.fill(); }
+  if (kind === 'knight' && up && up.a >= 1) { o.fillStyle = '#9aa2b0'; o.beginPath(); o.ellipse(x + 13, y - 21, 4.2, 4, 0.5, 0, 7); o.fill(); }
+  if (kind === 'knight' && up && up.a >= 2) { o.fillStyle = '#c8d0dc'; o.fillRect(x - 12, y - 13, 24, 3); o.fillStyle = '#f0cc4a'; o.fillRect(x - 12, y - 10.5, 24, 1); }
   if (kind === 'huilbek') { o.fillStyle = '#ff3020'; o.fillRect(x + 14, y - 22, 2, 1.5); o.fillStyle = '#5a1a14'; o.fillRect(x - 9, y - 17, 18, 5); }
   else { o.fillStyle = kind === 'hero' ? '#b02020' : TEAM[team]; o.fillRect(x - 9, y - 17, 18, 6); o.fillStyle = '#f0cc4a'; o.fillRect(x - 9, y - 12, 18, 1.5); }
   // ruiter
   const rk = kind === 'huilbek' ? 'huilrider' : wolf ? 'grunt' : kind === 'hero' ? 'hero' : 'footman';
-  o.save(); figure(o, x - 1, y - 14, rk, team, frame === 3 ? 3 : 0); o.restore();
-  if (kind === 'knight') { o.strokeStyle = '#c8a060'; o.lineWidth = 2; const a = frame === 3 ? 1.2 : 0.75; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x - 4 + Math.sin(a) * 30, y - 24 - Math.cos(a) * 30); o.stroke(); }
+  o.save(); figure(o, x - 1, y - 14, rk, team, frame === 3 ? 3 : 0, null, kind === 'knight' ? { a: up ? up.a : 0, w: 0 } : null); o.restore();
+  if (kind === 'knight') { const W = up ? up.w : 0; o.strokeStyle = W >= 2 ? '#e0b030' : W >= 1 ? '#e8d8b0' : '#c8a060'; o.lineWidth = 2 + W * 0.5; if (W >= 2) { o.save(); o.shadowColor = '#ffd060'; o.shadowBlur = 6; } const a = frame === 3 ? 1.2 : 0.75; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x - 4 + Math.sin(a) * 30, y - 24 - Math.cos(a) * 30); o.stroke(); if (W >= 2) o.restore(); }
 }
 
 function camel(o, x, y, frame) {
@@ -666,16 +697,16 @@ function camel(o, x, y, frame) {
 
 export const UNITS_ART = {};
 const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel', 'huilbek'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'], ROBED = ['priest', 'anselm', 'shaman', 'zwartveer'];
-function unitCanvas(kind, team, frame, carry) {
+function unitCanvas(kind, team, frame, carry, up = null) {
   const c = mk(80, 84), o = c.getContext('2d');
   o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, MOUNTED.includes(kind) ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
-  if (MOUNTED.includes(kind)) mount(o, 40, 66, kind, team, frame);
+  if (MOUNTED.includes(kind)) mount(o, 40, 66, kind, team, frame, up);
   else if (FRIENDS.includes(kind)) friend(o, 40, 66, kind, frame);
   else if (ROBED.includes(kind)) robed(o, 40, 66, kind, frame);
   else if (kind === 'catapult') siege(o, 40, 66, frame);
   else if (kind === 'troll' || kind === 'krakgrom') brute(o, 40, 66, kind, frame);
   else if (kind === 'ram') ramArt(o, 40, 66, frame);
-  else figure(o, 40, 66, kind, team, frame, carry);
+  else figure(o, 40, 66, kind, team, frame, carry, up);
   return c;
 }
 function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
@@ -689,6 +720,12 @@ function buildUnits() {
       const right = [0, 1, 2, 3].map(f => unitCanvas(kind, team, f, carry));
       UNITS_ART[key] = { right, left: right.map(flipped), ax: 40, ay: 66 };
     }
+  }
+  // varianten met upgrades uit de smederij (pantser a, wapen w)
+  for (const kind of ['footman', 'archer', 'crossbow', 'halberd', 'knight']) for (let a = 0; a <= 2; a++) for (let w = 0; w <= 2; w++) {
+    if (!a && !w) continue;
+    const right = [0, 1, 2, 3].map(f => unitCanvas(kind, 'human', f, null, { a, w }));
+    UNITS_ART[`${kind}~${a}${w}`] = { right, left: right.map(flipped), ax: 40, ay: 66 };
   }
   // geestwolven: doorschijnende, blauw oplichtende wolfrijders
   const ghost = src => { const c = mk(src.width, src.height), o = c.getContext('2d'); o.globalAlpha = 0.78; o.drawImage(src, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-atop'; o.fillStyle = 'rgba(110,230,255,0.6)'; o.fillRect(0, 0, c.width, c.height); return c; };
@@ -718,6 +755,9 @@ function buildIcons() {
   ICONS.kamelen = icon(o => { glow(o, 'rgba(255,154,200,0.45)'); o.fillStyle = '#c89a58'; o.beginPath(); o.ellipse(18, 24, 11, 5, 0, 0, 7); o.fill(); o.beginPath(); o.ellipse(16, 18, 6, 5, 0, 0, 7); o.fill(); o.beginPath(); o.moveTo(26, 22); o.quadraticCurveTo(33, 20, 31, 10); o.lineTo(35, 10); o.quadraticCurveTo(37, 24, 28, 26); o.fill(); o.beginPath(); o.ellipse(34, 10, 4, 2.2, 0, 0, 7); o.fill(); o.fillRect(9, 26, 2.5, 10); o.fillRect(14, 26, 2.5, 10); o.fillRect(21, 26, 2.5, 10); o.fillRect(25, 26, 2.5, 10); o.fillStyle = '#ff9ac8'; o.fillRect(10, 20, 14, 3); });
   ICONS.heilig = icon(o => { glow(o, 'rgba(255,240,170,0.7)'); o.strokeStyle = '#fff6c8'; o.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; o.beginPath(); o.moveTo(20 + Math.cos(a) * 9, 20 + Math.sin(a) * 9); o.lineTo(20 + Math.cos(a) * 17, 20 + Math.sin(a) * 17); o.stroke(); } o.fillStyle = '#fff2b0'; o.beginPath(); o.arc(20, 20, 7, 0, 7); o.fill(); });
   ICONS.kruitvat = icon(o => { o.fillStyle = '#6a4424'; o.beginPath(); o.ellipse(19, 24, 11, 13, 0, 0, 7); o.fill(); o.strokeStyle = '#2a1a0a'; o.lineWidth = 2; for (const y of [16, 24, 32]) { o.beginPath(); o.ellipse(19, y, 10.5, 2.5, 0, 0, 7); o.stroke(); } o.strokeStyle = '#c8b890'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(22, 11); o.quadraticCurveTo(28, 4, 32, 7); o.stroke(); o.fillStyle = '#ffd040'; o.beginPath(); o.arc(32, 7, 3, 0, 7); o.fill(); o.fillStyle = '#ff6020'; o.beginPath(); o.arc(32, 7, 1.5, 0, 7); o.fill(); });
+  ICONS.up_melee = icon(o => { glow(o, 'rgba(120,200,255,0.35)'); o.strokeStyle = '#eef2fa'; o.lineWidth = 4; o.beginPath(); o.moveTo(10, 32); o.lineTo(31, 9); o.stroke(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 3; o.beginPath(); o.moveTo(8, 23); o.lineTo(18, 33); o.stroke(); o.strokeStyle = '#6a4424'; o.beginPath(); o.moveTo(10, 32); o.lineTo(5, 37); o.stroke(); });
+  ICONS.up_armor = icon(o => { const g = o.createLinearGradient(8, 0, 32, 0); g.addColorStop(0, '#f4f6fa'); g.addColorStop(1, '#6a7280'); o.fillStyle = g; o.beginPath(); o.moveTo(8, 7); o.lineTo(32, 7); o.lineTo(32, 20); o.quadraticCurveTo(30, 31, 20, 36); o.quadraticCurveTo(10, 31, 8, 20); o.closePath(); o.fill(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 2; o.stroke(); o.beginPath(); o.moveTo(20, 9); o.lineTo(20, 33); o.stroke(); });
+  ICONS.up_ranged = icon(o => { glow(o, 'rgba(255,220,120,0.3)'); o.strokeStyle = '#7a5230'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(8, 32); o.lineTo(30, 10); o.stroke(); o.fillStyle = '#e8ecf4'; o.beginPath(); o.moveTo(34, 6); o.lineTo(25, 10); o.lineTo(30, 15); o.fill(); o.fillStyle = '#c83020'; o.beginPath(); o.moveTo(8, 32); o.lineTo(5, 27); o.lineTo(11, 29); o.fill(); o.beginPath(); o.moveTo(8, 32); o.lineTo(13, 35); o.lineTo(11, 29); o.fill(); });
   ICONS.back = icon(o => { o.fillStyle = '#e0c070'; o.strokeStyle = '#4a3010'; o.lineWidth = 2; path(o, [[5, 20], [20, 6], [20, 14], [35, 14], [35, 26], [20, 26], [20, 34]]); o.fill(); o.stroke(); });
 }
 

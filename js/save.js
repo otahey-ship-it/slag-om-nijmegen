@@ -52,7 +52,7 @@ const ENTITY_SKIP = ['game', 'stats'];
 const AI_SKIP = ['g', 'objectives', 'bounds', 'tech', 'title'];
 const GAME_REFS = ['hero', 'hero2', 'townhall', 'greathall', 'gorbak', 'orcMine'];
 const GAME_FIELDS = ['time', 'players', 'stats', 'trainedKinds', 'heroId', 'friends', 'friendT', 'revealUntil', 'goldAcc', 'state', 'groups',
-  'darkness', 'sightMul', 'orcDmgMul', 'wolfDmgMul', 'bombs', 'choice', 'bridge', 'orcIncome'];
+  'darkness', 'sightMul', 'orcDmgMul', 'wolfDmgMul', 'bombs', 'choice', 'bridge', 'orcIncome', 'upgrades'];
 
 export function serialize(game, missionId) {
   const m = game.map;

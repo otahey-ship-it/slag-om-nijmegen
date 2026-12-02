@@ -17,7 +17,7 @@ export const MISSIONS = [
     nr: 2, id: 'duivelsberg', title: 'De Duivelsberg', place: 'Duivelsberg', at: [56, 34], scene: 'polder',
     teaser: 'Verover het orkenkamp op de stuwwal.',
     briefing: 'Vanaf de Duivelsberg houden de orks het hele dal in de gaten. Zolang zij daar zitten, komen we geen stap verder. Wie boven staat, schiet verder: gebruik dat, en zorg dat het straks onze boogschutters zijn.',
-    goals: ['Vernietig het orkenkamp op de top', 'Bouw een wachttoren op de top', 'Eindbaas: Krakgrom de Bergbaas', 'Nieuw: boogschutter, hellebaardier, houtzagerij en wachttoren'],
+    goals: ['Vernietig het orkenkamp op de top', 'Bouw een wachttoren op de top', 'Eindbaas: Krakgrom de Bergbaas', 'Nieuw: boogschutter, hellebaardier, houtzagerij, smederij en wachttoren'],
     win: 'De Duivelsberg is van ons. Vanaf de top zie je in de verte Nijmegen liggen, met rook boven het Valkhof.',
     script: () => new DuivelsbergScript(),
   },
@@ -345,7 +345,7 @@ const TOP = [53, 32];
 export class DuivelsbergScript extends Script {
   constructor() {
     super('Missie 2: De Duivelsberg', { x0: 36, y0: 20, x1: 95, y1: 83 },
-      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'halberd'], abilities: [] });
+      { build: ['farm', 'barracks', 'lumbermill', 'blacksmith', 'tower'], units: ['peasant', 'footman', 'archer', 'halberd'], abilities: [] });
     this.hillBonus = MISSION2.hillRange; this.waveN = 0; this.waveT = MISSION2.firstWave;
     const camp = g => g.buildings.filter(b => b.alive && b.team === 'orc').length;
     this.objectives = [
@@ -402,7 +402,8 @@ export class DuivelsbergScript extends Script {
     }
     if (this.objectives[0].done(g)) this.once('camp', () => this.msg('Het kamp is verwoest! Bouw nu een wachttoren op de top.', '#a0ff90'));
   }
-  tipMill() { this.tip('Bouw een houtzagerij (H) om boogschutters te kunnen trainen.'); }
+  tipMill() { this.tip('Bouw een houtzagerij (H) om boogschutters te kunnen trainen.'); this.later(40, 'tipSmith'); }
+  tipSmith() { this.tip('Nieuw: de smederij (B, M). Daar smeed je betere zwaarden, pantser en pijlen. Je ziet het ook aan je soldaten.'); }
   onWin() {
     this.g.camGoal = { tx: 42, ty: 24 };
     this.msg('Vanaf de top zie je in de verte Nijmegen. Boven het Valkhof hangt rook...', '#ffe2a0');
@@ -416,7 +417,7 @@ const CHURCH = [80, 17];
 export class ZyfflichScript extends Script {
   constructor() {
     super('Missie 3: De kerk van Zyfflich', { x0: 44, y0: 10, x1: 95, y1: 83 },
-      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'priest', 'crossbow', 'halberd'], abilities: ['heilig'] });
+      { build: ['farm', 'barracks', 'lumbermill', 'blacksmith', 'tower'], units: ['peasant', 'footman', 'archer', 'priest', 'crossbow', 'halberd'], abilities: ['heilig'] });
     this.freed = false; this.chaseT = 0;
     this.objectives = [
       { text: () => 'Verdrijf de orks rond de kerk', done: () => this.freed },
@@ -599,7 +600,7 @@ const HEAD = [21, 9];
 export class WaalbrugScript extends Script {
   constructor() {
     super('Missie 5: De Waalbrug', { x0: 14, y0: 0, x1: 69, y1: 55 },
-      { build: ['farm', 'barracks', 'lumbermill', 'tower'], units: ['peasant', 'footman', 'archer', 'knight', 'catapult', 'crossbow', 'halberd'], abilities: ['heilig', 'kruitvat'] });
+      { build: ['farm', 'barracks', 'lumbermill', 'blacksmith', 'tower'], units: ['peasant', 'footman', 'archer', 'knight', 'catapult', 'crossbow', 'halberd'], abilities: ['heilig', 'kruitvat'] });
     this.reinfT = 0; this.reinfN = 0; this.chosen = null; this.towers = [];
     this.objectives = [
       { text: () => `Vernietig de ork-wachttorens bij de brug (${this.towers.filter(b => b.alive).length} over)`, done: () => this.towers.every(b => !b.alive) },

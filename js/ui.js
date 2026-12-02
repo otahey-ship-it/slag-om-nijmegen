@@ -1,7 +1,7 @@
 // Interface in RTS-stijl: bovenbalk met grondstoffen, onderpaneel met knoppen, selectie en minimap.
 import { MAPN, TILE, idx, inMap, h2 } from './util.js';
 import { SW, SH, TOP, PANEL_H, VIEW_TOP, VIEW_BOTTOM, FONT, FONT_TITLE } from './layout.js';
-import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT, ABILITIES } from './config.js';
+import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT, ABILITIES, UPGRADES } from './config.js';
 import { UNITS_ART, BUILD, ICONS, poly } from './art.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -9,7 +9,8 @@ const PY = SH - PANEL_H;
 const BTN = { x: 20, y: PY + 20, w: 56, h: 52, gx: 62, gy: 58 };
 const INFO = { x: 350, y: PY + 14, w: 650, h: 168 };
 const MM = { cx: 1222, cy: PY + 98, hw: 196, hh: 98 };
-const BUILD_KEYS = { farm: 'f', barracks: 'k', lumbermill: 'h', tower: 't', townhall: 'r' };
+const BUILD_KEYS = { farm: 'f', barracks: 'k', lumbermill: 'h', blacksmith: 'm', tower: 't', townhall: 'r' };
+const RESEARCH_KEYS = { melee: 'z', armor: 'p', ranged: 'i' };
 const ABILITY_KEYS = ['q', 'e', 'r', 't', 'y', 'u'];
 let PORTRAIT = () => null;
 export function setPortraits(fn) { PORTRAIT = fn; }
@@ -105,6 +106,14 @@ export class UI {
         const s = UNITS[k], ok = !s.req || g.hasBuilding('human', s.req);
         out.push({ usprite: k, label: `${s.name} trainen`, cost: g.unitCost(k), key: TRAIN_KEYS[k], enabled: ok, req: s.req, act: () => { if (g.train(b, k)) this.s.play('click'); else this.s.play('error'); } });
       }
+      for (const id of b.stats.research || []) {
+        const U = UPGRADES[id], lvl = g.upgrades.human[id], max = U.cost.length;
+        if (lvl >= max) { out.push({ icon: 'up_' + id, label: `${U.name}: hoogste niveau bereikt`, desc: U.text, level: lvl, max, enabled: false, act: () => {} }); continue; }
+        const busy = g.researching('human', id) || !!b.research;
+        out.push({ icon: 'up_' + id, label: `${U.name} niveau ${lvl + 1} smeden`, desc: U.text, cost: U.cost[lvl], level: lvl, max, key: RESEARCH_KEYS[id], enabled: !busy,
+          act: () => { if (g.research(b, id)) this.s.play('click'); else this.s.play('error'); } });
+      }
+      if (b.research) out.push(cancel('Smeden annuleren', () => g.cancelResearch(b)));
       if (b.queue.length) out.push(cancel('Training annuleren', () => g.cancelTrain(b)));
     }
     return out;
@@ -426,6 +435,7 @@ export class UI {
     o.strokeStyle = hover ? '#f0d080' : '#a8844a'; o.lineWidth = 2; o.stroke();
     if (!b.enabled) o.globalAlpha = 0.35;
     if (b.icon) o.drawImage(ICONS[b.icon], x + 8, y + 6, 40, 40);
+    if (b.max) for (let i = 0; i < b.max; i++) { o.fillStyle = i < b.level ? '#f0cc4a' : 'rgba(0,0,0,0.55)'; o.beginPath(); o.arc(x + 9 + i * 8, y + h - 8, 3, 0, 7); o.fill(); o.strokeStyle = '#3a2a14'; o.lineWidth = 1; o.stroke(); }
     if (b.usprite) { const img = UNITS_ART[UNITS[b.usprite].sprite].right[0]; o.drawImage(img, 20, 18, 44, 56, x + 6, y - 2, 44, 56); }
     if (b.bsprite) { const a = BUILD[b.bsprite].img, sc = Math.min((w - 6) / a.width, (h - 4) / a.height) * 1.25; o.drawImage(a, x + (w - a.width * sc) / 2, y + (h - a.height * sc) / 2 - 2, a.width * sc, a.height * sc); }
     o.globalAlpha = 1;
@@ -493,12 +503,15 @@ export class UI {
     if (e.isUnit) {
       const s = e.stats;
       const bf = e.buffed;
-      this.text(o, `Aanval ${Math.round(s.dmg * e.dmgMul)}    Pantser ${s.armor}    ${s.ranged ? 'Bereik ' + s.range : 'Snelheid ' + +(s.speed * e.speedMul).toFixed(1)}`, nx, Y + 116, { size: 17, color: bf ? '#a0ff90' : '#f0e6d0' });
+      const ua = this.g.armorOf(e) - s.armor, ud = Math.round(this.g.dmgOf(e) - s.dmg * e.dmgMul);
+      this.text(o, `Aanval ${Math.round(this.g.dmgOf(e))}${ud > 0 ? ` (+${ud})` : ''}    Pantser ${this.g.armorOf(e)}${ua > 0 ? ` (+${ua})` : ''}    ${s.ranged ? 'Bereik ' + s.range : 'Snelheid ' + +(s.speed * e.speedMul).toFixed(1)}`, nx, Y + 116, { size: 17, color: bf ? '#a0ff90' : '#f0e6d0' });
       if (e.ability) this.text(o, `Q: ${e.ability.name}${e.abilityCd > 0 ? ` (nog ${Math.ceil(e.abilityCd)} s)` : ' (klaar)'}`, nx, Y + 144, { size: 17, color: e.abilityCd > 0 ? '#a89878' : '#ffe080' });
       else if (e.carry) this.text(o, `Draagt ${e.carry.amount} ${e.carry.type === 'gold' ? 'goud' : 'hout'}`, nx, Y + 144, { size: 17, color: '#f0d080' });
       else if (e.order) this.text(o, { move: 'Onderweg', attackmove: 'Valt aan onderweg', attack: 'In gevecht', gather: 'Aan het oogsten', build: 'Gaat bouwen', repair: 'Repareert', cast: 'Gaat toveren' }[e.order.type] || '', nx, Y + 144, { size: 16, color: '#a89878' });
     } else if (e.kind === 'goldmine') this.text(o, `Goud: ${e.gold}`, nx, Y + 100, { size: 20, color: '#f0d040', bold: true });
     else if (!e.built) { this.text(o, `Wordt gebouwd: ${Math.floor(e.progress * 100)}%`, nx, Y + 116, { size: 17 }); this.bar(o, nx, Y + 132, 300, e.progress); }
+    else if (e.research) { const U = UPGRADES[e.research.id]; this.text(o, `Smeedt: ${U.name} niveau ${this.g.upgrades.human[e.research.id] + 1}`, nx, Y + 112, { size: 17 }); this.bar(o, nx, Y + 126, 300, e.research.t / U.time); }
+    else if (e.kind === 'blacksmith') { const u = this.g.upgrades.human; this.text(o, `Zwaarden ${u.melee}/2    Pantser ${u.armor}/2    Pijlen ${u.ranged}/2`, nx, Y + 116, { size: 17 }); }
     else if (e.queue.length) {
       const s = UNITS[e.queue[0]];
       this.text(o, `Traint: ${s.name}`, nx, Y + 112, { size: 17 }); this.bar(o, nx, Y + 126, 300, e.trainT / s.time);

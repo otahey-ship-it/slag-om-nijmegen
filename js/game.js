@@ -1,11 +1,13 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
 
 let NEXT_ID = 1;
+// units waarvan je de upgrades ook ziet (pantser en wapens)
+export const UPGRADE_LOOK = ['footman', 'archer', 'crossbow', 'halberd', 'knight'];
 export const getNextId = () => NEXT_ID;
 export const setNextId = n => { NEXT_ID = Math.max(NEXT_ID, n); };
 
@@ -30,6 +32,10 @@ export class Unit {
   get rect() { return [this.tx, this.ty, 1, 1]; }
   get name() { return this.stats.name; }
   get sprite() {
+    if (this.team === 'human' && UPGRADE_LOOK.includes(this.kind)) {
+      const up = this.game.upgrades.human, a = up.armor, w = this.stats.ranged ? up.ranged : up.melee;
+      if (a || w) return `${this.kind}~${a}${w}`;
+    }
     if (this.carry && (this.kind === 'peasant' || this.kind === 'peon')) return this.kind + '_' + this.carry.type;
     return this.stats.sprite;
   }
@@ -74,6 +80,7 @@ export class Game {
     // missie-effecten: nacht, zicht, schade per kant, kruitvaten, een keuzevenster, camera
     this.darkness = 0; this.sightMul = 1; this.orcDmgMul = 1; this.wolfDmgMul = 1; this.bombs = []; this.choice = null; this.camGoal = null;
     this.bridge = opts.bridge || null; this.orcIncome = 1;
+    this.upgrades = { human: { melee: 0, armor: 0, ranged: 0 }, orc: { melee: 0, armor: 0, ranged: 0 } };
     if (this.script) { this.script.g = this; this.script.setup(this); this.ai = this.script; }
     else { this.setup(); this.ai = new OrcAI(this); }
     this.updateFog(true);
@@ -422,6 +429,19 @@ export class Game {
     if (!b.queue.length) b.trainT = 0;
   }
 
+  // ---------- onderzoek in de smederij ----------
+  researching(team, id) { return this.buildings.some(b => b.alive && b.team === team && b.research && b.research.id === id); }
+  canResearch(b, id) { const lvl = this.upgrades[b.team][id]; return lvl < UPGRADES[id].cost.length && !b.research && !this.researching(b.team, id); }
+  research(b, id) {
+    if (!this.canResearch(b, id)) return false;
+    const cost = UPGRADES[id].cost[this.upgrades[b.team][id]];
+    if (!this.canAfford(b.team, cost)) { if (b.team === 'human') this.msg('Niet genoeg grondstoffen.', '#ff9070'); return false; }
+    this.pay(b.team, cost);
+    b.research = { id, t: 0, cost };
+    return true;
+  }
+  cancelResearch(b) { if (!b.research) return; this.pay(b.team, b.research.cost, -1); b.research = null; }
+
   cancelConstruction(b) {
     if (b.built) return;
     this.pay(b.team, b.stats.cost, -1);
@@ -663,8 +683,16 @@ export class Game {
     const r = u.stats.range;
     return r > 1 && this.script && this.script.hill && this.script.hill(u.tx, u.ty) ? r + this.script.hillBonus : r;
   }
+  // pantser en schade inclusief upgrades uit de smederij
+  armorOf(t) {
+    const a = t.stats.armor || 0;
+    if (!t.isUnit || t.stats.worker || !this.upgrades[t.team]) return a;
+    return a + this.upgrades[t.team].armor * UPGRADES.armor.bonus;
+  }
   dmgOf(u) {
     let d = u.stats.dmg * u.dmgMul;
+    const up = this.upgrades[u.team];
+    if (up && !u.stats.worker && !u.stats.boss && !u.stats.siege) d += u.stats.ranged ? up.ranged * UPGRADES.ranged.bonus : up.melee * UPGRADES.melee.bonus;
     if (u.team === 'orc') { d *= this.orcDmgMul; if (u.kind === 'wolf') d *= this.wolfDmgMul; }
     return d;
   }
@@ -708,7 +736,7 @@ export class Game {
     if (!t.alive) return;
     const ss = src && src.stats;
     if (ss && ss.vsBig && t.stats.big) base *= ss.vsBig;
-    const armor = Math.max(0, (t.stats.armor || 0) - ((ss && ss.pierce) || 0));
+    const armor = Math.max(0, this.armorOf(t) - ((ss && ss.pierce) || 0));
     const dmg = Math.max(1, Math.round((base - armor) * (0.6 + Math.random() * 0.4)));
     if (ss && ss.boss && ss.boss.includes('fire') && !t.isUnit && t.team === 'human' && t.built && !t.burning) { t.burning = true; this.msg(`${src.name} steekt de ${t.name.toLowerCase()} in brand!`, '#ff7060'); }
     t.hp -= dmg; t.flash = 0.12;
@@ -910,6 +938,15 @@ export class Game {
       }
       return;
     }
+    if (b.research) {
+      const R = b.research, U = UPGRADES[R.id];
+      R.t += dt;
+      if (R.t >= U.time) {
+        const lvl = ++this.upgrades[b.team][R.id]; b.research = null;
+        if (b.team === 'human') { this.msg(`${U.name} niveau ${lvl} is klaar! ${U.text}`, '#a0ff90'); this.sfx('done'); }
+        for (let i = 0; i < 12; i++) this.particles.push({ kind: 'flame', x: b.x + (Math.random() - 0.5) * 20, y: b.y, vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 30, life: 0.6 });
+      }
+    }
     if (b.queue.length) {
       const k = b.queue[0], s = UNITS[k];
       b.trainT += dt;
@@ -941,7 +978,7 @@ export class Game {
         }
         if (best) {
           b.cd = atk.cd;
-          this.projectiles.push({ x: b.x, y: b.y, ox: b.x, oy: b.y, target: best, tx: best.x, ty: best.y, dmg: atk.dmg * (b.team === 'human' ? this.towerMul : 1), type: atk.ranged, src: b, speed: 170, spin: 0 });
+          this.projectiles.push({ x: b.x, y: b.y, ox: b.x, oy: b.y, target: best, tx: best.x, ty: best.y, dmg: (atk.dmg + (this.upgrades[b.team] ? this.upgrades[b.team].ranged * UPGRADES.ranged.bonus : 0)) * (b.team === 'human' ? this.towerMul : 1), type: atk.ranged, src: b, speed: 170, spin: 0 });
           this.sfx('arrow');
         } else b.cd = 0.3;
       }

@@ -49,6 +49,7 @@ export const BUILDINGS = {
   church:     { name: 'Kerk van Zyfflich', size: 3, hp: 1000, armor: 5, cost: { gold: 0, wood: 0 }, time: 1, trains: ['priest'], sight: 5 },
   dock:       { name: 'Veersteiger', size: 2, hp: 1, armor: 99, cost: { gold: 0, wood: 0 }, time: 1, sight: 0, neutral: true },
   lumbermill: { name: 'Houtzagerij', size: 3, hp: 600, armor: 2, cost: { gold: 600, wood: 450 }, time: 25, dropoff: ['wood'], sight: 4 },
+  blacksmith: { name: 'Smederij', size: 3, hp: 700, armor: 4, cost: { gold: 700, wood: 400 }, time: 35, req: 'barracks', research: ['melee', 'armor', 'ranged'], sight: 4 },
   tower:      { name: 'Wachttoren', size: 2, hp: 500, armor: 5, cost: { gold: 550, wood: 200 }, time: 25, req: 'barracks', attack: { dmg: 7, range: 6, cd: 1.6, ranged: 'arrow' }, sight: 7 },
   // Orks
   greathall:   { name: 'Burcht op het Valkhof', size: 4, cost: { gold: 1200, wood: 800 }, time: 60, hp: 2200, armor: 6, trains: ['peon'], dropoff: ['gold', 'wood'], food: 6, sight: 6 },
@@ -118,7 +119,14 @@ export const MISSION5 = { start: { gold: 2600, wood: 1600 }, reinforceEvery: 100
 // Repareren: een boer herstelt zoveel keer sneller dan bouwen. Brand kost HP per seconde.
 export const REPAIR = { speed: 1.5, burn: 6 };
 
-export const BUILD_MENU = ['farm', 'barracks', 'lumbermill', 'tower', 'townhall'];
+// Upgrades in de smederij: twee niveaus per soort. bonus = per niveau.
+export const UPGRADES = {
+  melee:  { name: 'Zwaarden', bonus: 2, time: 40, cost: [{ gold: 600, wood: 200 }, { gold: 1000, wood: 400 }], text: 'Voetvolk, hellebaardiers en ridders doen +2 schade per niveau.' },
+  armor:  { name: 'Pantser', bonus: 1, time: 40, cost: [{ gold: 600, wood: 300 }, { gold: 1000, wood: 500 }], text: 'Al je soldaten krijgen +1 pantser per niveau.' },
+  ranged: { name: 'Pijlen', bonus: 2, time: 40, cost: [{ gold: 500, wood: 300 }, { gold: 900, wood: 500 }], text: 'Boogschutters, kruisbogen en torens doen +2 schade per niveau.' },
+};
+
+export const BUILD_MENU = ['farm', 'barracks', 'lumbermill', 'blacksmith', 'tower', 'townhall'];
 
 export const GATHER = { goldTime: 3.0, woodTime: 5.0, carry: 100, treeWood: 200, mineGold: 60000 };
 

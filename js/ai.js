@@ -36,6 +36,11 @@ export class OrcAI {
       g.pings.push({ x: 21, y: 3, t: g.time });
     }
 
+    // de orks smeden ook betere wapens en pantser naarmate het spel duurt
+    const ou = g.upgrades.orc;
+    if (this.t > 480 && ou.armor < 1) { ou.armor = 1; }
+    if (this.t > 720 && ou.melee < 1) { ou.melee = 1; }
+    if (this.t > 1000 && ou.armor < 2) { ou.armor = 2; }
     this.trainT -= dt;
     if (this.trainT <= 0) { this.trainT = 5; this.trainTroops(); }
 
