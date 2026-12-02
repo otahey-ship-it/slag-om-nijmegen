@@ -1,0 +1,441 @@
+// Isometrische tekenstijl (geïnspireerd door RTS-games van eind jaren '90).
+// Alles wordt procedureel getekend in losse canvassen, die de renderer per frame neerzet.
+import { vn, h2, idx, MAPN } from './util.js';
+import { T } from './map.js';
+
+export const TW = 32, TH = 16;                       // halve breedte/hoogte van een tile-ruit
+export const iso = (tx, ty) => [(tx - ty) * TW, (tx + ty) * TH];
+export const fromIso = (X, Y) => [(X / TW + Y / TH) / 2, (Y / TH - X / TW) / 2];
+
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const R = (a, b) => h2(a * 7 + 3, b * 13 + 1);
+export function shade(hex, l) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, f = 1 + l;
+  return `rgb(${Math.min(255, r * f) | 0},${Math.min(255, g * f) | 0},${Math.min(255, b * f) | 0})`;
+}
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function path(o, pts) { o.beginPath(); o.moveTo(...pts[0]); for (const q of pts.slice(1)) o.lineTo(...q); o.closePath(); }
+export function poly(o, pts, fill, stroke, lw = 1) { path(o, pts); if (fill) { o.fillStyle = fill; o.fill(); } if (stroke) { o.strokeStyle = stroke; o.lineWidth = lw; o.stroke(); } }
+
+const BLUE = '#3c5aa0', RED = '#7a2e1c', FLAG_H = '#2c58c0', FLAG_O = '#b02a1e';
+
+// ======================================================================
+// Grond (in stukken van 512x256 pixels, pas getekend als ze in beeld komen)
+// ======================================================================
+export const CHUNK_W = 512, CHUNK_H = 256, ORIGIN_X = MAPN * TW;
+
+let NOISE = null, TCOL = null;
+function prepGround(map) {
+  if (!NOISE) { NOISE = new Float32Array(128 * 128); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) NOISE[y * 128 + x] = vn(x, y, 6) * 0.55 + R(x, y) * 0.45; }
+  TCOL = new Float32Array(MAPN * MAPN * 3);
+  for (let y = 0; y < MAPN; y++) for (let x = 0; x < MAPN; x++) {
+    const t = map.type(x, y), n = vn(x * 3, y * 3, 4), k = (y * MAPN + x) * 3;
+    let c;
+    switch (t) {
+      case T.WATER: c = [46, 92, 136]; break;
+      case T.SAND: c = [204, 184, 128]; break;
+      case T.DIRT: c = [148, 114, 72]; break;
+      case T.BRIDGE: c = [110, 76, 44]; break;
+      case T.COBBLE: case T.WALL: c = [136, 126, 110]; break;
+      case T.FIELD: c = [150, 142, 62]; break;
+      default: { const dry = n > 0.62 ? (n - 0.62) * 2.2 : 0; c = [98 + dry * 70, 132 + dry * 30, 50]; }
+    }
+    TCOL[k] = c[0]; TCOL[k + 1] = c[1]; TCOL[k + 2] = c[2];
+  }
+}
+const tcol = (x, y, ch) => { x = x < 0 ? 0 : x >= MAPN ? MAPN - 1 : x; y = y < 0 ? 0 : y >= MAPN ? MAPN - 1 : y; return TCOL[(y * MAPN + x) * 3 + ch]; };
+
+// geeft een "job" terug die de chunk in stukjes tekent (zodat het spel niet hapert)
+export function chunkJob(map, ci, cj) {
+  if (!TCOL) prepGround(map);
+  const c = mk(CHUNK_W, CHUNK_H), o = c.getContext('2d'), img = o.createImageData(CHUNK_W, CHUNK_H), D = img.data;
+  const X0 = ci * CHUNK_W - ORIGIN_X, Y0 = cj * CHUNK_H;
+  let row = 0;
+  const isW = (x, y) => { const t = map.type(x, y); return t === T.WATER; };
+  const job = {
+    canvas: c, done: false,
+    step(budget) {
+      const t0 = performance.now();
+      while (row < CHUNK_H) {
+        const y = row++, Y = Y0 + y;
+        for (let x = 0; x < CHUNK_W; x++) {
+          const X = X0 + x;
+          const tx = (X / TW + Y / TH) / 2, ty = (Y / TH - X / TW) / 2;
+          if (tx < -0.6 || ty < -0.6 || tx > MAPN + 0.6 || ty > MAPN + 0.6) continue;
+          const fx = tx - 0.5, fy = ty - 0.5, ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy;
+          const w00 = (1 - ax) * (1 - ay), w10 = ax * (1 - ay), w01 = (1 - ax) * ay, w11 = ax * ay;
+          let r = tcol(ix, iy, 0) * w00 + tcol(ix + 1, iy, 0) * w10 + tcol(ix, iy + 1, 0) * w01 + tcol(ix + 1, iy + 1, 0) * w11;
+          let g = tcol(ix, iy, 1) * w00 + tcol(ix + 1, iy, 1) * w10 + tcol(ix, iy + 1, 1) * w01 + tcol(ix + 1, iy + 1, 1) * w11;
+          let b = tcol(ix, iy, 2) * w00 + tcol(ix + 1, iy, 2) * w10 + tcol(ix, iy + 1, 2) * w01 + tcol(ix + 1, iy + 1, 2) * w11;
+          const f = NOISE[((Y & 127) << 7) + (X & 127)] - 0.5;
+          const it = Math.floor(tx), jt = Math.floor(ty), t = map.type(it, jt);
+          if (t === T.WATER) {
+            const rp = Math.sin(X * 0.05 + Y * 0.15) * 10;
+            r += rp; g += rp + f * 10; b += rp;
+            const e = 0.12;
+            if (!isW(Math.floor(tx + e), jt) || !isW(Math.floor(tx - e), jt) || !isW(it, Math.floor(ty + e)) || !isW(it, Math.floor(ty - e))) {
+              if (map.type(Math.floor(tx + e), jt) !== T.BRIDGE && map.type(Math.floor(tx - e), jt) !== T.BRIDGE) { r = r * 0.4 + 140; g = g * 0.4 + 150; b = b * 0.4 + 150; }
+            }
+          } else if (t === T.COBBLE || t === T.WALL) {
+            const cc = ((Math.floor(X / 9) + Math.floor(Y / 5)) % 2) ? 8 : -6; r += cc + f * 26; g += cc + f * 24; b += cc + f * 20;
+          } else if (t === T.FIELD) {
+            const st = Math.floor(tx * 6) % 2 ? 24 : -28; r += st + f * 20; g += st * 0.5 + f * 20; b += f * 10;
+          } else if (t === T.BRIDGE) {
+            const pl = Math.floor((tx + ty) * 8) % 2 ? 14 : -10; r += pl + f * 16; g += pl + f * 12; b += pl * 0.5;
+          } else { r += f * 44; g += f * 44; b += f * 20; }
+          if (it >= 0 && jt >= 0 && it < MAPN && jt < MAPN && map.wood[jt * MAPN + it] > 0) { r *= 0.74; g *= 0.74; b *= 0.74; }
+          const edge = Math.min(tx, ty, MAPN - tx, MAPN - ty);
+          if (edge < 0.6) { const k = Math.max(0, edge / 0.6); r *= k; g *= k; b *= k; }
+          const k = (y * CHUNK_W + x) * 4; D[k] = r; D[k + 1] = g; D[k + 2] = b; D[k + 3] = 255;
+        }
+        if (performance.now() - t0 > budget) return false;
+      }
+      o.putImageData(img, 0, 0); this.done = true; return true;
+    },
+  };
+  return job;
+}
+
+// ======================================================================
+// Bouwstenen voor gebouwen
+// ======================================================================
+function wallFace(o, a, b, h, base, light, opts = {}) {
+  const pts = [a, b, [b[0], b[1] - h], [a[0], a[1] - h]];
+  const g = o.createLinearGradient(a[0], a[1] - h, a[0], a[1]); g.addColorStop(0, shade(base, light + 0.06)); g.addColorStop(1, shade(base, light - 0.1));
+  poly(o, pts, g);
+  o.save(); path(o, pts); o.clip();
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (opts.stone) {
+    o.strokeStyle = 'rgba(40,30,20,0.35)'; o.lineWidth = 1;
+    for (let i = 6; i < h; i += 7) { o.beginPath(); o.moveTo(a[0], a[1] - i); o.lineTo(b[0], b[1] - i); o.stroke(); }
+    for (let row = 0; row * 7 < h; row++) for (let s = (row % 2) * 6; s < L; s += 12) { const q = lerp(a, b, s / L); o.beginPath(); o.moveTo(q[0], q[1] - row * 7 - 1); o.lineTo(q[0], q[1] - row * 7 - 7); o.stroke(); }
+  }
+  if (opts.plank) { o.strokeStyle = 'rgba(30,18,8,0.45)'; o.lineWidth = 1; for (let s = 0; s < L; s += 6) { const q = lerp(a, b, s / L); o.beginPath(); o.moveTo(q[0], q[1]); o.lineTo(q[0], q[1] - h); o.stroke(); } }
+  if (opts.timber) {
+    o.strokeStyle = '#4a2e18'; o.lineWidth = 3;
+    o.beginPath(); o.moveTo(a[0], a[1] - h * 0.5); o.lineTo(b[0], b[1] - h * 0.5); o.stroke();
+    for (let s = 0; s <= L; s += 22) {
+      const q = lerp(a, b, s / L); o.beginPath(); o.moveTo(q[0], q[1]); o.lineTo(q[0], q[1] - h); o.stroke();
+      if (s + 22 <= L) { const q2 = lerp(a, b, (s + 22) / L); o.lineWidth = 2; o.beginPath(); o.moveTo(q[0], q[1] - h * 0.5); o.lineTo(q2[0], q2[1] - h); o.stroke(); o.lineWidth = 3; }
+    }
+  }
+  if (opts.windows) for (let s = 14; s < L - 8; s += 26) { const q = lerp(a, b, s / L), q2 = lerp(a, b, (s + 7) / L); poly(o, [[q[0], q[1] - h * 0.72], [q2[0], q2[1] - h * 0.72], [q2[0], q2[1] - h * 0.72 + 9], [q[0], q[1] - h * 0.72 + 9]], '#2a3040'); }
+  if (opts.door) { const q = lerp(a, b, 0.5 - 7 / L), q2 = lerp(a, b, 0.5 + 7 / L); poly(o, [q, q2, [q2[0], q2[1] - 19], [q[0], q[1] - 19]], '#3a2414', '#1a0e06'); }
+  o.restore();
+  o.strokeStyle = 'rgba(0,0,0,0.3)'; o.lineWidth = 1; path(o, pts); o.stroke();
+}
+
+function roofFace(o, pts, base, light) {
+  const g = o.createLinearGradient(pts[0][0], pts[0][1], pts[2][0], pts[2][1]); g.addColorStop(0, shade(base, light + 0.08)); g.addColorStop(1, shade(base, light - 0.1));
+  poly(o, pts, g);
+  o.save(); path(o, pts); o.clip();
+  o.strokeStyle = 'rgba(20,10,10,0.28)'; o.lineWidth = 1.2;
+  for (let t = 0.08; t < 1; t += 0.1) { const a = lerp(pts[0], pts[3] || pts[2], t), b = lerp(pts[1], pts[2], t); o.beginPath(); o.moveTo(...a); o.lineTo(...b); o.stroke(); }
+  o.restore();
+  o.strokeStyle = 'rgba(0,0,0,0.35)'; o.lineWidth = 1; path(o, pts); o.stroke();
+}
+
+function shadowFoot(o, P, tx, ty, w, d, hgt) {
+  const off = hgt * 0.6, A = P(tx, ty + d), B = P(tx + w, ty + d), C = P(tx + w, ty);
+  o.save(); o.globalAlpha = 0.3;
+  poly(o, [A, B, C, [C[0] + off, C[1] + off * 0.35], [B[0] + off, B[1] + off * 0.35], [A[0] + off, A[1] + off * 0.35]], '#10180a');
+  o.restore();
+}
+
+function smoke(o, x, y) {
+  for (let i = 0; i < 5; i++) {
+    const g = o.createRadialGradient(x + i * 5, y - i * 10, 0, x + i * 5, y - i * 10, 7 + i * 3);
+    g.addColorStop(0, `rgba(210,210,210,${0.3 - i * 0.05})`); g.addColorStop(1, 'rgba(210,210,210,0)');
+    o.fillStyle = g; o.fillRect(x - 30, y - 80, 90, 90);
+  }
+}
+
+function flag(o, x, y, col, h = 32) {
+  o.strokeStyle = '#3a2a1a'; o.lineWidth = 2; o.beginPath(); o.moveTo(x, y); o.lineTo(x, y - h); o.stroke();
+  poly(o, [[x, y - h], [x + 20, y - h + 4], [x, y - h + 10]], col, 'rgba(0,0,0,0.4)');
+}
+
+function gable(o, P, tx, ty, w, d, H, Rh, cfg) {
+  shadowFoot(o, P, tx, ty, w, d, H + Rh);
+  const Wn = P(tx, ty + d), S = P(tx + w, ty + d), E = P(tx + w, ty);
+  wallFace(o, Wn, S, H, cfg.wall, 0.06, cfg.walls || {});
+  wallFace(o, S, E, H, cfg.wall, -0.22, { ...(cfg.walls || {}), door: false });
+  const rW = P(tx, ty + d / 2, H + Rh), rE = P(tx + w, ty + d / 2, H + Rh), ov = 0.15;
+  roofFace(o, [P(tx - ov, ty - ov, H - 2), P(tx + w + ov, ty - ov, H - 2), rE, rW], cfg.roof, -0.25);
+  poly(o, [P(tx + w, ty + d, H), P(tx + w, ty, H), rE], shade(cfg.wall, -0.24), 'rgba(0,0,0,0.3)');
+  roofFace(o, [P(tx - ov, ty + d + ov, H - 2), P(tx + w + ov, ty + d + ov, H - 2), rE, rW], cfg.roof, 0.05);
+  if (cfg.chimney) { const c = P(tx + w * 0.7, ty + d * 0.3, H + Rh * 0.8); poly(o, [[c[0] - 4, c[1]], [c[0] + 4, c[1]], [c[0] + 4, c[1] - 14], [c[0] - 4, c[1] - 14]], '#6a5a4a'); smoke(o, c[0], c[1] - 16); }
+  if (cfg.spikes) { o.strokeStyle = '#e8dcb8'; o.lineWidth = 2.5; for (let t = 0.1; t <= 0.91; t += 0.2) { const q = lerp(rW, rE, t); o.beginPath(); o.moveTo(q[0], q[1]); o.lineTo(q[0] - 3, q[1] - 11); o.stroke(); } }
+  if (cfg.flag) { const f = P(tx + w / 2, ty + d / 2, H + Rh); flag(o, f[0], f[1], cfg.flag); }
+}
+
+function towerRound(o, P, tx, ty, r, H, stone, roof, fl) {
+  const c = P(tx, ty);
+  o.save(); o.globalAlpha = 0.3; o.fillStyle = '#10180a'; o.beginPath(); o.ellipse(c[0] + H * 0.35, c[1] + H * 0.1, r * 1.3, r * 0.6, 0.3, 0, 7); o.fill(); o.restore();
+  const g = o.createLinearGradient(c[0] - r, 0, c[0] + r, 0); g.addColorStop(0, shade(stone, 0.12)); g.addColorStop(1, shade(stone, -0.32));
+  o.fillStyle = g; o.beginPath(); o.ellipse(c[0], c[1], r, r / 2, 0, 0, Math.PI); o.lineTo(c[0] - r, c[1] - H); o.ellipse(c[0], c[1] - H, r, r / 2, 0, Math.PI, 0, true); o.closePath(); o.fill();
+  o.strokeStyle = 'rgba(30,20,10,0.3)'; o.lineWidth = 1; for (let i = 7; i < H; i += 7) { o.beginPath(); o.ellipse(c[0], c[1] - i, r, r / 2, 0, 0, Math.PI); o.stroke(); }
+  // raampje
+  o.fillStyle = '#1a1410'; o.fillRect(c[0] - r * 0.35, c[1] - H * 0.6, 4, 8);
+  let top = c[1] - H;
+  if (roof) {
+    const rg = o.createLinearGradient(c[0] - r, 0, c[0] + r, 0); rg.addColorStop(0, shade(roof, 0.12)); rg.addColorStop(1, shade(roof, -0.35));
+    o.fillStyle = rg; o.beginPath(); o.moveTo(c[0] - r - 4, c[1] - H); o.lineTo(c[0], c[1] - H - r * 2.2); o.lineTo(c[0] + r + 4, c[1] - H); o.ellipse(c[0], c[1] - H, r + 4, (r + 4) / 2, 0, 0, Math.PI); o.fill();
+    top = c[1] - H - r * 2.2;
+  } else {
+    o.fillStyle = shade(stone, -0.12); o.beginPath(); o.ellipse(c[0], c[1] - H, r, r / 2, 0, 0, Math.PI * 2); o.fill();
+    for (let a = 0; a < 14; a++) { const x = c[0] + Math.cos(a / 14 * Math.PI * 2) * r * 0.92, y = c[1] - H + Math.sin(a / 14 * Math.PI * 2) * r * 0.46; if (a % 2 === 0) poly(o, [[x - 3, y], [x + 3, y], [x + 3, y - 7], [x - 3, y - 7]], shade(stone, 0.05), 'rgba(0,0,0,0.25)'); }
+  }
+  if (fl) flag(o, c[0], top, fl, 24);
+}
+
+function keep(o, P, tx, ty, s, H, stone, fl) {
+  shadowFoot(o, P, tx, ty, s, s, H);
+  wallFace(o, P(tx, ty + s), P(tx + s, ty + s), H, stone, 0.05, { stone: true });
+  wallFace(o, P(tx + s, ty + s), P(tx + s, ty), H, stone, -0.25, { stone: true });
+  poly(o, [P(tx, ty, H), P(tx + s, ty, H), P(tx + s, ty + s, H), P(tx, ty + s, H)], shade(stone, -0.15));
+  for (let k = 0; k < 4; k++) for (const [a, b] of [[P(tx + s * (k + 0.5) / 4, ty + s, H), 0], [P(tx + s, ty + s * (k + 0.5) / 4, H), 1]]) poly(o, [[a[0] - 3, a[1]], [a[0] + 3, a[1]], [a[0] + 3, a[1] - 8], [a[0] - 3, a[1] - 8]], shade(stone, b ? -0.2 : 0.05), 'rgba(0,0,0,0.3)');
+  const w = P(tx + s * 0.5, ty + s, H * 0.6); o.fillStyle = '#1a1410'; o.fillRect(w[0] - 3, w[1], 5, 10);
+  if (fl) { const f = P(tx + s / 2, ty + s / 2, H); flag(o, f[0], f[1], fl, 30); }
+}
+
+function field(o, P, tx, ty, n, m = n) {
+  const pts = [P(tx, ty), P(tx + n, ty), P(tx + n, ty + m), P(tx, ty + m)];
+  poly(o, pts, '#8a6a3a');
+  o.save(); path(o, pts); o.clip();
+  for (let i = 0; i <= n * 6; i++) { const a = P(tx + i / 6, ty), b = P(tx + i / 6, ty + m); o.strokeStyle = i % 2 ? '#c8a848' : '#6a8a2e'; o.lineWidth = 3; o.beginPath(); o.moveTo(...a); o.lineTo(...b); o.stroke(); }
+  o.restore();
+  poly(o, pts, null, '#5a4020', 2);
+}
+
+function boulders(o, P, tx, ty, n, gold) {
+  for (let i = 0; i < n; i++) {
+    const q = P(tx + 0.4 + R(i, 1) * 2.2, ty + 0.4 + R(i, 2) * 2.2), r = 12 + R(i, 3) * 12;
+    const g = o.createRadialGradient(q[0] - r * 0.4, q[1] - r * 0.8, 1, q[0], q[1] - r * 0.4, r * 1.2);
+    g.addColorStop(0, '#d8d0c0'); g.addColorStop(0.5, '#8a8274'); g.addColorStop(1, '#3a342c');
+    o.fillStyle = g; o.beginPath(); o.ellipse(q[0], q[1] - r * 0.4, r, r * 0.75, 0, 0, 7); o.fill();
+    if (gold) for (let k = 0; k < 4; k++) {
+      const gx = q[0] + (R(i, k + 5) - 0.5) * r, gy = q[1] - r * 0.4 + (R(i, k + 9) - 0.5) * r * 0.6;
+      const gg = o.createRadialGradient(gx - 1, gy - 1, 0, gx, gy, 4); gg.addColorStop(0, '#fff6b0'); gg.addColorStop(0.5, '#f0c030'); gg.addColorStop(1, '#8a6010');
+      o.fillStyle = gg; o.beginPath(); o.arc(gx, gy, 3.5, 0, 7); o.fill();
+    }
+  }
+}
+
+function logs(o, P, tx, ty, n) {
+  for (let i = 0; i < n; i++) {
+    const q = P(tx + (i % 3) * 0.28, ty + Math.floor(i / 3) * 0.3, Math.floor(i / 3) * 4);
+    o.fillStyle = '#8a5a2a'; o.beginPath(); o.ellipse(q[0], q[1] - 4, 13, 4, 0.46, 0, 7); o.fill();
+    o.strokeStyle = 'rgba(0,0,0,0.35)'; o.lineWidth = 1; o.stroke();
+    o.fillStyle = '#d8b080'; o.beginPath(); o.arc(q[0] + 11, q[1], 3.2, 0, 7); o.fill();
+  }
+}
+
+const HS = { wall: '#e6d6b0', roof: '#a84a2a', walls: { timber: true, windows: true, door: true }, chimney: true };
+
+const PAINT = {
+  townhall: (o, P) => {
+    gable(o, P, 0, 0, 4, 4, 40, 36, { wall: '#d8c8a0', roof: BLUE, walls: { timber: true, windows: true, door: true }, flag: FLAG_H, chimney: true });
+    towerRound(o, P, 4.1, -0.1, 18, 70, '#a8a090', BLUE, '#f0cc4a');
+  },
+  farm: (o, P) => { field(o, P, 0, 0, 2); gable(o, P, 0.1, 0.1, 1, 1, 20, 14, { wall: '#d8c8a0', roof: '#a84a2a', walls: { timber: true, door: true } }); },
+  barracks: (o, P) => gable(o, P, 0, 0, 3, 3, 34, 26, { wall: '#9a9488', roof: BLUE, walls: { stone: true, door: true, windows: true }, flag: FLAG_H }),
+  lumbermill: (o, P) => {
+    gable(o, P, 0, 0, 2, 2.4, 26, 18, { wall: '#c8b088', roof: '#6a4a2a', walls: { timber: true, door: true } });
+    logs(o, P, 2.15, 0.4, 9); logs(o, P, 0.4, 2.5, 6);
+    const c = P(2.6, 2.4, 14); o.strokeStyle = '#c0c0c8'; o.lineWidth = 2; o.beginPath(); o.ellipse(c[0], c[1], 9, 9, 0, 0, 7); o.stroke();
+  },
+  tower: (o, P) => towerRound(o, P, 1, 1, 20, 92, '#a8a090', BLUE, '#f0cc4a'),
+  greathall: (o, P) => {
+    keep(o, P, 0, 0, 1.6, 100, '#8a8274', FLAG_O);
+    gable(o, P, 0, 1.5, 4, 2.5, 46, 32, { wall: '#8a8274', roof: RED, walls: { stone: true, door: true }, spikes: true, flag: FLAG_O });
+    gable(o, P, 1.7, 0, 2.3, 1.5, 36, 22, { wall: '#7a7266', roof: RED, walls: { stone: true }, spikes: true });
+  },
+  pigfarm: (o, P) => {
+    const pen = [P(0.1, 0.9), P(1.9, 0.9), P(1.9, 1.95), P(0.1, 1.95)];
+    poly(o, pen, '#6a5030'); poly(o, pen, null, '#3a2414', 2);
+    for (const [x, y] of [[0.6, 1.4], [1.3, 1.6]]) { const q = P(x, y); o.fillStyle = '#e8a0a0'; o.beginPath(); o.ellipse(q[0], q[1] - 4, 8, 5, 0, 0, 7); o.fill(); o.beginPath(); o.arc(q[0] + 8, q[1] - 6, 3.5, 0, 7); o.fill(); }
+    gable(o, P, 0.2, 0, 1.4, 0.9, 22, 16, { wall: '#6e4e30', roof: RED, walls: { plank: true, door: true }, spikes: true });
+  },
+  orcbarracks: (o, P) => gable(o, P, 0, 0, 3, 3, 34, 26, { wall: '#6e4e30', roof: RED, walls: { plank: true, door: true }, spikes: true, flag: FLAG_O }),
+  orctower: (o, P) => {
+    const z = 62, pts = [[0.4, 0.4], [1.6, 0.4], [1.6, 1.6], [0.4, 1.6]];
+    o.save(); o.globalAlpha = 0.3; o.fillStyle = '#10180a'; const s0 = P(1, 1); o.beginPath(); o.ellipse(s0[0] + 30, s0[1] + 8, 30, 12, 0.3, 0, 7); o.fill(); o.restore();
+    o.strokeStyle = '#4a3220'; o.lineWidth = 4;
+    for (const [x, y] of pts) { const a = P(x, y), b = P(x, y, z); o.beginPath(); o.moveTo(...a); o.lineTo(...b); o.stroke(); }
+    o.lineWidth = 2; o.strokeStyle = '#5a4028';
+    for (let i = 0; i < 4; i++) { const a = pts[i], b = pts[(i + 1) % 4]; o.beginPath(); o.moveTo(...P(a[0], a[1], 8)); o.lineTo(...P(b[0], b[1], z - 8)); o.stroke(); }
+    poly(o, pts.map(([x, y]) => P(x - 0.1, y - 0.1, z)), '#6e4e30', '#3a2414', 2);
+    gable(o, P, 0.3, 0.3, 1.4, 1.4, z + 12, 18, { wall: '#5a3e26', roof: RED, walls: { plank: true }, spikes: true, flag: FLAG_O });
+  },
+  goldmine: (o, P) => {
+    boulders(o, P, 0, 0, 10, true);
+    const e = P(1.5, 2.9); poly(o, [[e[0] - 14, e[1]], [e[0] + 14, e[1]], [e[0] + 12, e[1] - 22], [e[0] - 12, e[1] - 22]], '#0e0a06', '#7a5230', 4);
+  },
+};
+
+const SIZES = { townhall: 4, farm: 2, barracks: 3, lumbermill: 3, tower: 2, greathall: 4, pigfarm: 2, orcbarracks: 3, orctower: 2, goldmine: 3 };
+export const BUILD = {};
+
+function buildingCanvas(s, paint) {
+  const ax = s * TW + 40, ay = 190, c = mk(s * TW * 2 + 140, ay + s * TH * 2 + 40), o = c.getContext('2d');
+  const P = (tx, ty, z = 0) => [ax + (tx - ty) * TW, ay + (tx + ty) * TH - z];
+  paint(o, P);
+  return { img: c, ax, ay };
+}
+
+// ======================================================================
+// Bomen, stronken, muren, decals
+// ======================================================================
+export const TREES = [];
+export let STUMP, CORPSE, WALL_BLOCK, WALL_TOWER = {};
+export const RUBBLE = {};
+
+function treeCanvas(seed) {
+  const c = mk(100, 120), o = c.getContext('2d'), x = 50, y = 100, s = 0.85 + R(seed, 1) * 0.4, pine = seed % 4 === 3;
+  o.save(); o.globalAlpha = 0.28; o.fillStyle = '#0a1205'; o.beginPath(); o.ellipse(x + 18 * s, y + 3, 22 * s, 9 * s, 0.2, 0, 7); o.fill(); o.restore();
+  o.fillStyle = '#4a3020'; o.fillRect(x - 2, y - 16 * s, 4, 16 * s);
+  if (pine) {
+    for (let i = 0; i < 4; i++) { const yy = y - 14 * s - i * 11 * s, w = (18 - i * 4) * s; const g = o.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, '#4a7a36'); g.addColorStop(1, '#16301a'); poly(o, [[x - w, yy], [x + w, yy], [x, yy - 18 * s]], g, 'rgba(0,0,0,0.25)'); }
+  } else {
+    const blobs = [[0, -38, 17], [-11, -30, 13], [11, -29, 13], [-4, -48, 12], [7, -43, 11]];
+    const hue = R(seed, 3) > 0.5;
+    for (const [bx, by, br] of blobs) {
+      const cx = x + bx * s, cy = y + by * s, r = br * s;
+      const g = o.createRadialGradient(cx - r * 0.4, cy - r * 0.5, 1, cx, cy, r);
+      g.addColorStop(0, hue ? '#8ab04a' : '#7aa040'); g.addColorStop(0.6, hue ? '#4a7a2a' : '#3e6e2a'); g.addColorStop(1, '#1e3a14');
+      o.fillStyle = g; o.beginPath(); o.arc(cx, cy, r, 0, 7); o.fill();
+    }
+  }
+  return { img: c, ax: x, ay: y };
+}
+
+function buildMisc() {
+  for (let i = 0; i < 8; i++) TREES.push(treeCanvas(i));
+  STUMP = mk(30, 20); { const o = STUMP.getContext('2d'); o.fillStyle = '#5a3a1e'; o.beginPath(); o.ellipse(15, 12, 8, 4, 0, 0, 7); o.fill(); o.fillRect(7, 6, 16, 6); o.fillStyle = '#c8a070'; o.beginPath(); o.ellipse(15, 6, 8, 3.5, 0, 0, 7); o.fill(); }
+  CORPSE = mk(44, 24); { const o = CORPSE.getContext('2d'); o.fillStyle = 'rgba(120,16,16,0.85)'; o.beginPath(); o.ellipse(22, 12, 18, 7, 0, 0, 7); o.fill(); o.fillStyle = '#e8dcb8'; o.fillRect(12, 10, 10, 2); o.beginPath(); o.arc(26, 10, 3, 0, 7); o.fill(); o.fillRect(29, 12, 7, 2); }
+  for (const s of [2, 3, 4]) {
+    const c = mk(s * 64 + 20, s * 32 + 30), o = c.getContext('2d');
+    for (let i = 0; i < s * 26; i++) { const tx = R(i, s) * s, ty = R(i + 50, s) * s, x = 10 + (tx - ty) * TW + s * TW, y = 20 + (tx + ty) * TH, r = 3 + R(i, 9) * 6; o.fillStyle = R(i, 4) > 0.5 ? '#5a5448' : '#2a2620'; o.beginPath(); o.ellipse(x, y, r, r * 0.6, 0, 0, 7); o.fill(); }
+    RUBBLE[s] = { img: c, ax: 10 + s * TW, ay: 20 };
+  }
+  // muurblok (1x1 tile, kantelen)
+  {
+    const c = mk(100, 140), o = c.getContext('2d'), ax = 50, ay = 90, H = 46;
+    const P = (tx, ty, z = 0) => [ax + (tx - ty) * TW, ay + (tx + ty) * TH - z];
+    wallFace(o, P(0, 1), P(1, 1), H, '#a09888', 0.05, { stone: true });
+    wallFace(o, P(1, 1), P(1, 0), H, '#a09888', -0.25, { stone: true });
+    poly(o, [P(0, 0, H), P(1, 0, H), P(1, 1, H), P(0, 1, H)], '#8a8274', 'rgba(0,0,0,0.3)');
+    for (let k = 0; k < 2; k++) { for (const [q, l] of [[P(0.25 + k * 0.5, 1, H), 0.05], [P(1, 0.25 + k * 0.5, H), -0.2]]) poly(o, [[q[0] - 4, q[1]], [q[0] + 4, q[1]], [q[0] + 4, q[1] - 8], [q[0] - 4, q[1] - 8]], shade('#a09888', l), 'rgba(0,0,0,0.3)'); }
+    WALL_BLOCK = { img: c, ax, ay };
+  }
+  for (const [team, fl] of [['orc', FLAG_O], ['human', FLAG_H]]) {
+    const c = mk(110, 190), o = c.getContext('2d'), ax = 55, ay = 160;
+    const P = (tx, ty, z = 0) => [ax + (tx - ty) * TW, ay + (tx + ty) * TH - z];
+    towerRound(o, P, 0, 0, 24, 74, '#a8a090', null, fl);
+    WALL_TOWER[team] = { img: c, ax, ay };
+  }
+}
+
+// ======================================================================
+// Units (vooraf getekend: 4 frames, 2 richtingen)
+// ======================================================================
+const TEAM = { human: '#2c58c0', orc: '#b0281c' };
+function figure(o, x, y, kind, team, frame, carry) {
+  const orc = team === 'orc', tc = TEAM[team];
+  const villager = kind === 'peasant' || kind === 'peon';
+  const skin = orc ? '#6a9a34' : '#e8b890', big = kind === 'gorbak' ? 1.25 : orc ? 1.12 : 1;
+  const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
+  // benen
+  o.fillStyle = '#3a2a1a'; o.fillRect(x - 4 * big + leg, y - 9 * big, 3, 9 * big); o.fillRect(x + 1 * big - leg, y - 9 * big, 3, 9 * big);
+  // lijf
+  const body = villager ? (orc ? '#7a5634' : '#9a7a4a') : kind === 'hero' ? '#f0cc4a' : kind === 'gorbak' ? '#2a2a32' : tc;
+  const g = o.createLinearGradient(x - 6, 0, x + 6, 0); g.addColorStop(0, shade(body, 0.18)); g.addColorStop(1, shade(body, -0.32));
+  o.fillStyle = g; o.beginPath(); o.roundRect(x - 6 * big, y - 21 * big, 12 * big, 13 * big, 3); o.fill();
+  if (villager) { o.fillStyle = tc; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 2); }
+  if (kind === 'hero') { o.fillStyle = TEAM.human; o.fillRect(x - 2, y - 20, 4, 11); }
+  // hoofd
+  o.fillStyle = skin; o.beginPath(); o.arc(x, y - 25 * big, 4.5 * big, 0, 7); o.fill();
+  if (orc) { o.fillStyle = '#f4ecd0'; o.fillRect(x - 3, y - 23 * big, 1.5, 2.5); o.fillRect(x + 2, y - 23 * big, 1.5, 2.5); o.fillStyle = '#ff3010'; o.fillRect(x + 1, y - 26 * big, 1.5, 1.5); }
+  else if (villager) { o.fillStyle = '#7a5a2a'; o.beginPath(); o.ellipse(x, y - 28, 6.5, 2.5, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 29, 3.5, Math.PI, 0); o.fill(); }
+  else if (kind === 'hero') { o.fillStyle = '#4a2e16'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI * 0.9, Math.PI * 2.1); o.fill(); }
+  else if (kind === 'archer') { o.fillStyle = '#2e6a24'; o.beginPath(); o.arc(x, y - 26, 5, Math.PI, 0); o.fill(); }
+  else { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); }
+  if (kind === 'gorbak') { o.fillStyle = '#e8dcb8'; for (const dx of [-7, 7]) { o.beginPath(); o.moveTo(x + dx, y - 22 * big); o.lineTo(x + dx * 1.5, y - 32 * big); o.lineTo(x + dx * 0.6, y - 22 * big); o.fill(); } }
+  // wapens
+  const atk = frame === 3;
+  o.lineCap = 'round';
+  if (kind === 'footman' || kind === 'grunt' || kind === 'hero' || kind === 'gorbak') {
+    const a = atk ? 0.9 : 0;
+    o.strokeStyle = kind === 'hero' || kind === 'gorbak' ? '#c8ccd4' : '#d0d0d8'; o.lineWidth = kind === 'hero' || kind === 'gorbak' ? 3 : 2;
+    const hx = x + 7 * big, hy = y - 14 * big, len = 15 * big;
+    o.beginPath(); o.moveTo(hx, hy); o.lineTo(hx + Math.sin(0.35 + a) * len, hy - Math.cos(0.35 + a) * len); o.stroke();
+    if (kind === 'hero' || kind === 'gorbak') { const ex = hx + Math.sin(0.35 + a) * len, ey = hy - Math.cos(0.35 + a) * len; o.fillStyle = '#9ca0aa'; o.fillRect(ex - 5, ey - 4, 10, 7); }
+    if (kind !== 'gorbak') { o.fillStyle = kind === 'hero' ? '#b02020' : tc; o.beginPath(); o.ellipse(x - 7 * big, y - 15 * big, 4, 6, 0, 0, 7); o.fill(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.stroke(); }
+  }
+  if (kind === 'archer') { o.strokeStyle = '#7a5230'; o.lineWidth = 2; o.beginPath(); o.arc(x + 8, y - 16, 8, -1.2, 1.2); o.stroke(); o.strokeStyle = '#e8e0c8'; o.lineWidth = 1; o.beginPath(); o.moveTo(x + 8 + Math.cos(-1.2) * 8, y - 16 + Math.sin(-1.2) * 8); o.lineTo(x + (atk ? 2 : 8 + Math.cos(1.2) * 8 * 0.3), y - 16); o.lineTo(x + 8 + Math.cos(1.2) * 8, y - 16 + Math.sin(1.2) * 8); o.stroke(); }
+  if (kind === 'spear') { o.strokeStyle = '#7a5a34'; o.lineWidth = 2; const a = atk ? -0.6 : 0.2; o.beginPath(); o.moveTo(x + 6, y - 8); o.lineTo(x + 6 + Math.sin(a) * 26, y - 8 - Math.cos(a) * 26); o.stroke(); o.fillStyle = '#d0d0d8'; const tx2 = x + 6 + Math.sin(a) * 26, ty2 = y - 8 - Math.cos(a) * 26; o.beginPath(); o.moveTo(tx2, ty2 - 4); o.lineTo(tx2 + 3, ty2 + 2); o.lineTo(tx2 - 3, ty2 + 2); o.fill(); }
+  if (villager) {
+    o.strokeStyle = '#6a4a2a'; o.lineWidth = 2; const a = atk ? 1.2 : 0.4;
+    o.beginPath(); o.moveTo(x + 5, y - 12); o.lineTo(x + 5 + Math.sin(a) * 13, y - 12 - Math.cos(a) * 13); o.stroke();
+    o.fillStyle = '#9ca0a8'; o.fillRect(x + 3 + Math.sin(a) * 13, y - 14 - Math.cos(a) * 13, 7, 3);
+    if (carry === 'gold') { const gg = o.createRadialGradient(x - 8, y - 22, 1, x - 7, y - 20, 6); gg.addColorStop(0, '#fff6b0'); gg.addColorStop(0.5, '#e0b030'); gg.addColorStop(1, '#8a6010'); o.fillStyle = gg; o.beginPath(); o.arc(x - 7, y - 20, 5.5, 0, 7); o.fill(); }
+    if (carry === 'wood') { o.fillStyle = '#8a5a2a'; o.save(); o.translate(x, y - 24); o.rotate(-0.35); o.fillRect(-12, -2.5, 24, 5); o.fillStyle = '#d8b080'; o.beginPath(); o.arc(12, 0, 2.6, 0, 7); o.fill(); o.restore(); }
+  }
+}
+
+function mount(o, x, y, kind, team, frame) {
+  const wolf = kind === 'wolf', hb = wolf ? '#6a6460' : kind === 'hero' ? '#3a2a20' : '#e8e0d0';
+  const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
+  o.fillStyle = shade(hb, -0.2); for (const [dx, s] of [[-10, 1], [-6, -1], [6, 1], [10, -1]]) o.fillRect(x + dx + leg * s, y - 10, 3, 10);
+  const g = o.createLinearGradient(0, y - 22, 0, y - 8); g.addColorStop(0, shade(hb, 0.1)); g.addColorStop(1, shade(hb, -0.3));
+  o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 14, 14, 6.5, 0, 0, 7); o.fill();
+  o.beginPath(); o.ellipse(x + 13, y - 20, 4, 6, 0.5, 0, 7); o.fill();
+  if (wolf) { o.fillStyle = '#4a4440'; o.beginPath(); o.moveTo(x + 13, y - 26); o.lineTo(x + 11, y - 31); o.lineTo(x + 16, y - 27); o.fill(); }
+  else { o.fillStyle = kind === 'hero' ? '#b02020' : TEAM[team]; o.fillRect(x - 9, y - 17, 18, 6); o.fillStyle = '#f0cc4a'; o.fillRect(x - 9, y - 12, 18, 1.5); }
+  // ruiter
+  const rk = wolf ? 'grunt' : kind === 'hero' ? 'hero' : 'footman';
+  o.save(); figure(o, x - 1, y - 14, rk, team, frame === 3 ? 3 : 0); o.restore();
+  if (kind === 'knight') { o.strokeStyle = '#c8a060'; o.lineWidth = 2; const a = frame === 3 ? 1.2 : 0.75; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x - 4 + Math.sin(a) * 30, y - 24 - Math.cos(a) * 30); o.stroke(); }
+}
+
+export const UNITS_ART = {};
+function unitCanvas(kind, team, frame, carry) {
+  const c = mk(80, 84), o = c.getContext('2d');
+  o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, kind === 'knight' || kind === 'wolf' || kind === 'hero' ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
+  if (kind === 'knight' || kind === 'wolf' || kind === 'hero') mount(o, 40, 66, kind, team, frame); else figure(o, 40, 66, kind, team, frame, carry);
+  return c;
+}
+function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
+
+const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
+function buildUnits() {
+  for (const [kind, team] of UNIT_LIST) {
+    const carries = kind === 'peasant' || kind === 'peon' ? [null, 'gold', 'wood'] : [null];
+    for (const carry of carries) {
+      const key = carry ? `${kind}_${carry}` : kind;
+      const right = [0, 1, 2, 3].map(f => unitCanvas(kind, team, f, carry));
+      UNITS_ART[key] = { right, left: right.map(flipped), ax: 40, ay: 66 };
+    }
+  }
+}
+
+// ======================================================================
+// Iconen (40x40)
+// ======================================================================
+export const ICONS = {};
+function icon(draw) { const c = mk(40, 40), o = c.getContext('2d'); o.lineCap = 'round'; o.lineJoin = 'round'; draw(o); return c; }
+function buildIcons() {
+  ICONS.move = icon(o => { o.fillStyle = '#58d048'; o.strokeStyle = '#1a3a10'; o.lineWidth = 2; path(o, [[20, 4], [34, 20], [25, 20], [25, 36], [15, 36], [15, 20], [6, 20]]); o.fill(); o.stroke(); });
+  ICONS.stop = icon(o => { const g = o.createLinearGradient(0, 4, 0, 36); g.addColorStop(0, '#4a74d4'); g.addColorStop(1, '#1c3470'); o.fillStyle = g; path(o, [[6, 6], [34, 6], [34, 20], [20, 36], [6, 20]]); o.fill(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 2.5; o.stroke(); o.fillStyle = '#f0cc4a'; o.fillRect(18, 9, 4, 22); o.fillRect(9, 16, 22, 4); });
+  ICONS.attack = icon(o => { o.strokeStyle = '#e8ecf4'; o.lineWidth = 5; o.beginPath(); o.moveTo(9, 31); o.lineTo(32, 8); o.stroke(); o.strokeStyle = '#9ca0aa'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(11, 29); o.lineTo(32, 8); o.stroke(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 4; o.beginPath(); o.moveTo(6, 22); o.lineTo(17, 33); o.stroke(); o.strokeStyle = '#6a4424'; o.beginPath(); o.moveTo(9, 31); o.lineTo(4, 36); o.stroke(); });
+  ICONS.gather = icon(o => { o.strokeStyle = '#7a5230'; o.lineWidth = 4; o.beginPath(); o.moveTo(10, 34); o.lineTo(26, 12); o.stroke(); o.strokeStyle = '#c8ccd4'; o.lineWidth = 4; o.beginPath(); o.arc(24, 16, 12, Math.PI * 1.05, Math.PI * 1.75); o.stroke(); const g = o.createRadialGradient(31, 30, 1, 31, 31, 7); g.addColorStop(0, '#fff6b0'); g.addColorStop(0.6, '#e0b030'); g.addColorStop(1, '#8a6010'); o.fillStyle = g; o.beginPath(); o.arc(31, 31, 6, 0, 7); o.fill(); });
+  ICONS.build = icon(o => { o.strokeStyle = '#7a5230'; o.lineWidth = 4; o.beginPath(); o.moveTo(12, 34); o.lineTo(24, 16); o.stroke(); o.fillStyle = '#9ca0aa'; o.save(); o.translate(26, 12); o.rotate(0.6); o.fillRect(-10, -5, 20, 10); o.fillStyle = '#c8ccd4'; o.fillRect(-10, -5, 20, 3); o.restore(); });
+  ICONS.cancel = icon(o => { o.strokeStyle = '#e04030'; o.lineWidth = 6; o.beginPath(); o.moveTo(9, 9); o.lineTo(31, 31); o.moveTo(31, 9); o.lineTo(9, 31); o.stroke(); });
+  ICONS.back = icon(o => { o.fillStyle = '#e0c070'; o.strokeStyle = '#4a3010'; o.lineWidth = 2; path(o, [[5, 20], [20, 6], [20, 14], [35, 14], [35, 26], [20, 26], [20, 34]]); o.fill(); o.stroke(); });
+}
+
+export function buildArt() {
+  for (const [k, s] of Object.entries(SIZES)) BUILD[k] = buildingCanvas(s, PAINT[k]);
+  buildMisc(); buildUnits(); buildIcons();
+}

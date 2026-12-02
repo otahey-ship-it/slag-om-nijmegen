@@ -38,7 +38,7 @@ export const BUILD_MENU = ['farm', 'barracks', 'lumbermill', 'tower', 'townhall'
 
 export const GATHER = { goldTime: 3.0, woodTime: 5.0, carry: 100, treeWood: 200, mineGold: 30000 };
 
-export const MAX_SELECT = 12;
+export const MAX_SELECT = 15;
 
 export const VOICES = {
   human: { select: ['Jao?', 'Tot uw dienst!', 'Wat moet er gebeuren?', 'Zeg het maar, heer.'],

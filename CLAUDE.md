@@ -1,13 +1,17 @@
 # CLAUDE.md
 
-Browser-RTS "De Slag om Nijmegen" in 1995-stijl (tussen Warcraft 1 en 2 in). Gepubliceerd via GitHub Pages vanaf de `main`-branch.
+Browser-RTS "De Slag om Nijmegen". Het spel heeft een isometrische stijl (zoals RTS-games van eind jaren '90); de intro is pixel-art met een filmische laag. Gepubliceerd via GitHub Pages vanaf de `main`-branch.
 
 ## Regels
 
 - Geen build-stap en geen npm-dependencies: gewone ES-modules die direct in de browser draaien. Houd dat zo, zodat GitHub Pages blijft werken.
-- Alle graphics zijn eigen pixel-art in code. Gebruik geen materiaal van Blizzard of andere bestaande games.
-- Interne resolutie 480x300, tiles van 16 px, kaart van 96x96 tiles. Teken nooit met anti-aliasing of sub-pixels.
-- Spelbalans hoort in `js/config.js`, kleuren in de paletten bovenaan `js/sprites.js` en `js/map.js`.
+- Alle graphics worden in code getekend. Gebruik geen materiaal van bestaande games.
+- Spellogica werkt in tiles (kaart 96x96, `TILE` = 16 logische pixels per tile in `game.js`). Alleen de weergave is isometrisch.
+- Logisch scherm is 1440x900 (`js/layout.js`) en wordt geschaald naar het venster.
+- `js/art.js` tekent de isometrische art (grond, bomen, gebouwen, units, iconen), `js/render.js` zet de wereld neer, `js/ui.js` is de interface.
+- De intro (`js/intro.js`, pixel-art 480x300 met `js/sprites.js`) krijgt licht en effecten via `js/cinema.js`.
+- Drie grondstoffen: hout, voedsel (bevolkingslimiet via boerderijen) en goud.
+- Spelbalans hoort in `js/config.js`.
 - Teksten in het spel zijn Nederlands. Ridders praten soms Nijmeegs.
 
 ## Testen

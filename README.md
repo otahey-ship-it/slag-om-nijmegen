@@ -25,8 +25,8 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 ## Techniek
 
 - Gewone JavaScript (ES-modules) en een HTML5-canvas: geen build-stap, geen dependencies.
-- Alles wordt op 480x300 pixels getekend en pixel-perfect opgeschaald.
-- Alle sprites zijn pixel-maps in code (`js/sprites.js`): een letter per kleur. Pas de letters aan om een sprite te veranderen.
+- Het spel is isometrisch, met in code getekende gebouwen, bomen, units en zachte grondtexturen (`js/art.js`).
+- De intro is pixel-art (`js/sprites.js`, `js/intro.js`) met een filmische laag van licht, gloed en deeltjes (`js/cinema.js`).
 - Geluid en muziek worden live gesynthetiseerd met de Web Audio API (`js/audio.js`).
 - De spelbalans (kosten, HP, schade, snelheid) staat in `js/config.js`.
 
@@ -38,8 +38,10 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 | `js/ai.js` | De ork-AI met aanvalsgolven |
 | `js/map.js` | Kaartgeneratie en terrein |
 | `js/path.js` | A*-pathfinding |
-| `js/render.js` | Tekenen van de wereld |
-| `js/ui.js` | Paneel, minimap, knoppen en invoer |
+| `js/art.js` | Isometrische art: grond, bomen, gebouwen, units, iconen |
+| `js/render.js` | Isometrische weergave van de wereld |
+| `js/ui.js` | Bovenbalk, onderpaneel, minimap, knoppen en invoer |
+| `js/cinema.js` | Filmische weergave van de intro en het titelscherm |
 
 ## Lokaal draaien
 

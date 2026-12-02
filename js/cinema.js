@@ -1,0 +1,161 @@
+// Filmische weergave van de pixel-art intro: licht, gloed, deeltjes, breedbeeld en dialogen met portretten.
+import { SW, SH, FONT, FONT_TITLE } from './layout.js';
+import { FIRES } from './intro.js';
+
+const Z = SW / 480, BAR = 64;
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const buf = mk(480, 300), bctx = buf.getContext('2d');
+const LW = SW / 2, LH = SH / 2, light = mk(LW, LH), lctx = light.getContext('2d');
+const bloom = mk(SW / 4, SH / 4), blctx = bloom.getContext('2d');
+let vignette = null;
+
+const rnd = (i, k) => { const x = Math.sin((i + 1) * 12.9898 * (k + 1) + 78.233) * 43758.5453; return x - Math.floor(x); };
+const P = (x, y) => [x * Z, y * Z];
+
+// licht per scène: [x, y (in 480x300), straal (in pixels van 1440 breed), kleur, sterkte]
+const SCENES = {
+  nijmegen: { ambient: 'rgb(90,90,160)', tint: 'rgba(255,140,80,0.18)',
+    lights: t => FIRES.map((f, i) => [f.x, f.y - 4, 330 * (0.92 + 0.08 * Math.sin(t * 8 + i * 1.7)), '255,140,60', 1]),
+    glow: 0.55, particles: 'embers' },
+  gorbak: { ambient: 'rgb(85,75,130)', tint: 'rgba(255,110,70,0.18)',
+    lights: t => [...[0, 1, 2, 3, 4, 5].map(i => [30 + i * 80, 158, 260 * (0.9 + 0.1 * Math.sin(t * 7 + i)), '255,130,50', 0.9]), [41, 160, 150, '255,170,90', 1], [141, 160, 150, '255,170,90', 1], [441, 160, 150, '255,170,90', 1], [200, 120, 380, '255,120,90', 0.45]],
+    glow: 0.5, particles: 'embers' },
+  burcht: { ambient: 'rgb(95,85,120)', tint: 'rgba(255,190,120,0.15)',
+    lights: t => [[424, 175, 900 * (0.95 + 0.05 * Math.sin(t * 6)), '255,170,90', 1], [61, 76, 380, '150,170,255', 0.8], [224, 130, 220, '255,230,190', 0.35], [336, 120, 300, '255,210,150', 0.35]],
+    glow: 0.4, rays: [61, 60, 0.62, '170,190,255', 0.12], particles: 'dust' },
+  poort: { ambient: 'rgb(150,120,150)', tint: 'rgba(255,190,140,0.22)',
+    lights: () => [[88, 150, 1100, '255,190,120', 1], [270, 140, 500, '255,200,150', 0.4]],
+    glow: 0.4, rays: [88, 140, 0.15, '255,210,150', 0.16], particles: 'bokeh' },
+  dawn: { ambient: 'rgb(170,140,160)', tint: 'rgba(255,190,130,0.2)',
+    lights: () => [[372, 150, 1200, '255,200,140', 1], [300, 200, 600, '255,210,170', 0.4]],
+    glow: 0.45, rays: [372, 150, 2.75, '255,220,170', 0.14], particles: 'bokeh' },
+};
+
+const PORTRAITS = {
+  'Heer Bommel': i => [i.bommel, [14, 0, 46, 60]],
+  'De jonkvrouw': i => [i.jonkvrouw, [14, 4, 34, 40]],
+  'Loek': i => [i.loek, [3, 0, 34, 34]],
+  'Kees': i => [i.kees, [0, 0, 28, 26]],
+  'Gorbak Schedelbreker': i => [i.gorbak, [20, 0, 46, 48]],
+};
+const NAME_COLOR = { 'De jonkvrouw': '#ffb0c0', 'Loek': '#a8d8ff', 'Kees': '#d0d0d8', 'Gorbak Schedelbreker': '#ff8060' };
+
+function glowAt(o, x, y, r, rgb, a) {
+  const g = o.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  o.fillStyle = g; o.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+function rays(o, x, y, ang, rgb, a, t) {
+  o.save(); o.globalCompositeOperation = 'screen'; o.translate(x, y);
+  for (let i = 0; i < 6; i++) {
+    o.save(); o.rotate(ang + (i - 3) * 0.07 + Math.sin(t * 0.3 + i) * 0.01);
+    const g = o.createLinearGradient(0, 0, 1300, 0); g.addColorStop(0, `rgba(${rgb},${a * (0.7 + 0.3 * Math.sin(t * 0.8 + i * 2))})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    o.fillStyle = g; o.beginPath(); o.moveTo(0, 0); o.lineTo(1300, -24 - i * 6); o.lineTo(1300, 24 + i * 6); o.closePath(); o.fill(); o.restore();
+  }
+  o.restore();
+}
+
+function particles(o, kind, t) {
+  o.save(); o.globalCompositeOperation = 'screen';
+  if (kind === 'embers') for (let i = 0; i < 120; i++) {
+    const ph = (t * (0.06 + rnd(i, 1) * 0.08) + rnd(i, 2)) % 1, x = rnd(i, 3) * SW + Math.sin(t + i) * 20 + ph * 80, y = SH - 160 - ph * 640, s = 1.5 + rnd(i, 4) * 2.5;
+    const a = Math.sin(ph * Math.PI) * 0.9; glowAt(o, x, y, s * 4, '255,150,60', a * 0.35); o.fillStyle = `rgba(255,${180 + rnd(i, 5) * 60 | 0},90,${a})`; o.fillRect(x - s / 2, y - s / 2, s, s);
+  }
+  else if (kind === 'dust') for (let i = 0; i < 80; i++) {
+    const x = (rnd(i, 1) * SW + t * (6 + rnd(i, 2) * 10)) % SW, y = 120 + rnd(i, 3) * 560 + Math.sin(t * 0.7 + i) * 12, a = 0.3 + 0.5 * Math.abs(Math.sin(t * 0.8 + i));
+    o.fillStyle = `rgba(255,236,200,${a})`; o.fillRect(x, y, 2.5, 2.5);
+  }
+  else if (kind === 'bokeh') for (let i = 0; i < 26; i++) {
+    const x = (rnd(i, 1) * SW + t * (8 + rnd(i, 2) * 12)) % SW, y = 140 + rnd(i, 3) * 520 + Math.sin(t * 0.5 + i) * 20, r = 10 + rnd(i, 4) * 22;
+    glowAt(o, x, y, r, '255,215,170', 0.18 + 0.12 * Math.sin(t + i));
+  }
+  o.restore();
+}
+
+function wrapLines(o, text, w) {
+  const out = []; let line = '';
+  for (const wd of text.split(' ')) { if (o.measureText(line + wd).width > w && line) { out.push(line.trim()); line = ''; } line += wd + ' '; }
+  if (line.trim()) out.push(line.trim());
+  return out;
+}
+
+// teken de achtergrondscène met licht en effecten
+export function cinematic(o, intro, t, bg) {
+  const S = SCENES[bg];
+  bctx.imageSmoothingEnabled = false;
+  intro.drawScene(bctx, t, bg);
+  o.imageSmoothingEnabled = false;
+  o.drawImage(buf, 0, 0, SW, SH);
+  o.imageSmoothingEnabled = true;
+  o.globalCompositeOperation = 'soft-light'; o.fillStyle = S.tint; o.fillRect(0, 0, SW, SH); o.globalCompositeOperation = 'source-over';
+  // licht (op halve resolutie)
+  lctx.globalCompositeOperation = 'source-over'; lctx.fillStyle = S.ambient; lctx.fillRect(0, 0, LW, LH);
+  lctx.globalCompositeOperation = 'lighter';
+  const L = S.lights(t);
+  for (const [x, y, r, rgb, a] of L) glowAt(lctx, x * Z / 2, y * Z / 2, r / 2, rgb, a);
+  o.globalCompositeOperation = 'multiply'; o.drawImage(light, 0, 0, SW, SH);
+  o.globalCompositeOperation = 'screen';
+  for (const [x, y, r, rgb, a] of L) glowAt(o, x * Z, y * Z, r * 0.42, rgb, a * S.glow * 0.6);
+  o.globalCompositeOperation = 'source-over';
+  if (S.rays) { const [x, y, ang, rgb, a] = S.rays; rays(o, x * Z, y * Z, ang, rgb, a, t); }
+  particles(o, S.particles, t);
+  // gloed (bloom) via een verkleinde kopie
+  blctx.imageSmoothingEnabled = true; blctx.clearRect(0, 0, bloom.width, bloom.height); blctx.drawImage(o.canvas, 0, 0, bloom.width, bloom.height);
+  o.save(); o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 0.32; o.globalCompositeOperation = 'screen'; o.drawImage(bloom, 0, 0, o.canvas.width, o.canvas.height); o.restore();
+  // vignet en breedbeeldbalken
+  if (!vignette) { vignette = mk(SW, SH); const v = vignette.getContext('2d'), g = v.createRadialGradient(SW / 2, SH / 2, SH * 0.3, SW / 2, SH / 2, SW * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.62)'); v.fillStyle = g; v.fillRect(0, 0, SW, SH); }
+  o.drawImage(vignette, 0, 0);
+  o.fillStyle = '#000'; o.fillRect(0, 0, SW, BAR); o.fillRect(0, SH - BAR, SW, BAR);
+}
+
+export function drawIntro(o, intro) {
+  const t = intro.t, bg = intro.cur.bg, L = intro.lineObj, text = L.t.slice(0, intro.typed);
+  cinematic(o, intro, t, bg);
+  if (intro.scene === 0 && intro.line === 0) {
+    o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.font = `700 64px ${FONT_TITLE}`;
+    o.shadowColor = 'rgba(255,120,40,0.9)'; o.shadowBlur = 30; o.fillStyle = '#ffe6b0'; o.globalAlpha = Math.min(1, intro.lineT); o.fillText('Anno 1247', SW / 2, 160); o.restore();
+  }
+  if (!L.s) {
+    o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.font = `italic 500 34px ${FONT}`;
+    o.shadowColor = 'rgba(0,0,0,0.95)'; o.shadowBlur = 12; o.fillStyle = '#f4ead4';
+    const lines = wrapLines(o, text, 1180);
+    lines.forEach((ln, i) => o.fillText(ln, SW / 2, SH - BAR - 40 - (lines.length - 1 - i) * 42));
+    o.restore();
+  } else dialog(o, intro, L.s, text);
+  o.save(); o.textAlign = 'right'; o.textBaseline = 'middle'; o.font = `500 18px ${FONT}`; o.fillStyle = 'rgba(220,200,160,0.75)';
+  o.fillText('Klik: verder   ·   Esc: overslaan', SW - 28, SH - BAR / 2); o.restore();
+}
+
+function dialog(o, intro, name, text) {
+  const x = 190, y = SH - BAR - 178, w = 1060, h = 150, pf = PORTRAITS[name];
+  o.save();
+  o.fillStyle = 'rgba(10,8,14,0.74)'; o.beginPath(); o.roundRect(x, y, w, h, 20); o.fill();
+  const g = o.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(1, 'rgba(255,255,255,0)'); o.fillStyle = g; o.fill();
+  o.strokeStyle = 'rgba(232,196,110,0.9)'; o.lineWidth = 2; o.stroke();
+  let tx = x + 40;
+  if (pf) {
+    const [img, [sx, sy, sw, sh]] = pf(intro), cx = x + 90, cy = y + h / 2 - 10, sc = 150 / sw;
+    o.save(); o.beginPath(); o.arc(cx, cy, 82, 0, 7); o.clip();
+    const bg = o.createRadialGradient(cx, cy - 20, 10, cx, cy, 90); bg.addColorStop(0, '#5a4a7a'); bg.addColorStop(1, '#151020'); o.fillStyle = bg; o.fillRect(cx - 90, cy - 90, 180, 180);
+    o.imageSmoothingEnabled = false; o.drawImage(img, sx, sy, sw, sh, cx - sw * sc / 2, cy - 72, sw * sc, sh * sc); o.restore();
+    o.strokeStyle = '#e8c46e'; o.lineWidth = 5; o.beginPath(); o.arc(cx, cy, 82, 0, 7); o.stroke();
+    tx = x + 200;
+  }
+  o.textAlign = 'left'; o.textBaseline = 'alphabetic';
+  o.font = `700 30px ${FONT_TITLE}`; o.fillStyle = NAME_COLOR[name] || '#f0cc6a'; o.fillText(name, tx, y + 48);
+  o.font = `500 29px ${FONT}`; o.fillStyle = '#f4ead4';
+  wrapLines(o, text, x + w - tx - 40).slice(0, 3).forEach((ln, i) => o.fillText(ln, tx, y + 90 + i * 34));
+  o.restore();
+}
+
+export function drawTitle(o, intro, t, blink) {
+  cinematic(o, intro, t, 'nijmegen');
+  o.save(); o.textAlign = 'center'; o.textBaseline = 'middle';
+  o.font = `700 84px ${FONT_TITLE}`; o.shadowColor = 'rgba(255,120,40,0.85)'; o.shadowBlur = 36; o.fillStyle = '#ffe2a0'; o.fillText('De Slag om Nijmegen', SW / 2, 220);
+  o.shadowBlur = 0; o.fillStyle = '#d0a850'; o.fillRect(SW / 2 - 330, 280, 660, 2);
+  o.font = `italic 500 30px ${FONT}`; o.shadowColor = 'rgba(0,0,0,0.9)'; o.shadowBlur = 10; o.fillStyle = '#f4ead4';
+  o.fillText('Heer Bommel de Beuker moet Nijmegen heroveren op de orks.', SW / 2, 322);
+  if (blink) { o.font = `700 34px ${FONT_TITLE}`; o.fillStyle = '#ffffff'; o.fillText('Klik om te beginnen', SW / 2, 640); }
+  o.font = `500 20px ${FONT}`; o.fillStyle = 'rgba(230,210,170,0.8)'; o.fillText('Een real-time strategy game · gebouwd met Claude', SW / 2, SH - BAR / 2);
+  o.restore();
+}

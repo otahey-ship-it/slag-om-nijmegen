@@ -1,12 +1,15 @@
-// Paneel links (minimap, info, knoppen), bovenbalk en alle muis/toetsenbord-invoer.
-import { W, H, TILE, MAPN, PANEL, TOPBAR, VIEW_X, VIEW_Y, VIEW_W, VIEW_H, idx, h2, vn, canvas, inMap } from './util.js';
+// Interface in RTS-stijl: bovenbalk met grondstoffen, onderpaneel met knoppen, selectie en minimap.
+import { MAPN, TILE, idx, inMap, h2 } from './util.js';
+import { SW, SH, TOP, PANEL_H, VIEW_TOP, VIEW_BOTTOM, FONT, FONT_TITLE } from './layout.js';
 import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT } from './config.js';
-import { UNIT_SPRITES, BUILDING_SPRITES, ICONS } from './sprites.js';
+import { UNITS_ART, BUILD, ICONS, poly } from './art.js';
 
-const MM = { x: 8, y: 18 };
-const INFO = { x: 4, y: 119, w: 104, h: 58 };
-const BTN = { x: 6, y: 182, w: 32, h: 24, gx: 34, gy: 26 };
-const TIP = { x: 4, y: 262, w: 104, h: 35 };
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const PY = SH - PANEL_H;
+const BTN = { x: 20, y: PY + 20, w: 56, h: 52, gx: 62, gy: 58 };
+const INFO = { x: 350, y: PY + 14, w: 650, h: 168 };
+const MM = { cx: 1222, cy: PY + 98, hw: 196, hh: 98 };
+const MS = MM.hw / MAPN;
 const BUILD_KEYS = { farm: 'f', barracks: 'k', lumbermill: 'h', tower: 't', townhall: 'r' };
 const TRAIN_KEYS = { peasant: 'b', footman: 'v', archer: 'o', knight: 'r', peon: 'p', grunt: 'g', spear: 's', wolf: 'w' };
 
@@ -20,40 +23,31 @@ export class UI {
     this.clicks = { id: 0, n: 0, t: 0 }; this.lastGroupKey = { k: null, t: 0 };
     this.keys = new Set();
     this.panelBg = this.makePanel(); this.topBg = this.makeTop();
-    this.fogMini = canvas(MAPN, MAPN); this.fogT = 0;
   }
 
   // ---------- achtergronden ----------
-  makePanel() {
-    const c = canvas(PANEL, H), x = c.getContext('2d');
-    for (let y = TOPBAR; y < H; y++) for (let i = 0; i < PANEL - 2; i++) {
-      const row = Math.floor(y / 6), off = (row % 2) * 6, bx = Math.floor((i + off) / 12);
-      let col;
-      if (y % 6 === 0 || (i + off) % 12 === 0) col = '#2a2218';
-      else { const v = h2(bx, row) * 0.6 + vn(i, y, 3) * 0.4; col = v > 0.66 ? '#62553f' : v > 0.4 ? '#56493a' : '#4a3f32'; }
-      x.fillStyle = col; x.fillRect(i, y, 1, 1);
-    }
-    x.fillStyle = '#6a4a18'; x.fillRect(PANEL - 2, TOPBAR, 1, H);
-    x.fillStyle = '#d8b050'; x.fillRect(PANEL - 1, TOPBAR, 1, H);
-    const frame = (fx, fy, w, h, fill) => {
-      if (fill) { x.fillStyle = fill; x.fillRect(fx, fy, w, h); }
-      x.fillStyle = '#d8b050'; x.fillRect(fx, fy, w, 1); x.fillRect(fx, fy, 1, h);
-      x.fillStyle = '#6a4a18'; x.fillRect(fx, fy + h - 1, w, 1); x.fillRect(fx + w - 1, fy, 1, h);
-    };
-    frame(MM.x - 2, MM.y - 2, 100, 100, '#000');
-    frame(INFO.x, INFO.y, INFO.w, INFO.h, '#2a2218');
-    frame(TIP.x, TIP.y, TIP.w, TIP.h, '#2a2218');
+  makeTop() {
+    const c = mk(SW, TOP + 6), o = c.getContext('2d');
+    const g = o.createLinearGradient(0, 0, 0, TOP); g.addColorStop(0, '#4e3822'); g.addColorStop(1, '#271a0e');
+    o.fillStyle = g; o.fillRect(0, 0, SW, TOP);
+    for (let i = 0; i < 260; i++) { o.fillStyle = `rgba(0,0,0,${h2(i, 3) * 0.18})`; o.fillRect(h2(i, 1) * SW, h2(i, 2) * TOP, 20 + h2(i, 4) * 60, 1); }
+    o.fillStyle = '#d0a850'; o.fillRect(0, TOP, SW, 2); o.fillStyle = '#5a3e14'; o.fillRect(0, TOP + 2, SW, 2);
+    o.fillStyle = 'rgba(0,0,0,0.35)'; o.fillRect(0, TOP + 4, SW, 2);
     return c;
   }
-
-  makeTop() {
-    const c = canvas(W, TOPBAR), x = c.getContext('2d');
-    for (let y = 0; y < TOPBAR - 2; y++) for (let i = 0; i < W; i++) {
-      const v = vn(i, y * 8, 14) * 0.7 + h2(i, y) * 0.3;
-      x.fillStyle = v > 0.62 ? '#553417' : v > 0.38 ? '#44290f' : '#341f0c'; x.fillRect(i, y, 1, 1);
-    }
-    x.fillStyle = '#6a4a18'; x.fillRect(0, TOPBAR - 2, W, 1);
-    x.fillStyle = '#d8b050'; x.fillRect(0, TOPBAR - 1, W, 1);
+  makePanel() {
+    const c = mk(SW, PANEL_H), o = c.getContext('2d');
+    const g = o.createLinearGradient(0, 0, 0, PANEL_H); g.addColorStop(0, '#5c4630'); g.addColorStop(1, '#2a1e12');
+    o.fillStyle = g; o.fillRect(0, 0, SW, PANEL_H);
+    for (let y = 0; y < PANEL_H; y += 4) for (let i = 0; i < 40; i++) { o.fillStyle = `rgba(0,0,0,${h2(i, y) * 0.12})`; o.fillRect(h2(i * 3, y) * SW, y, 40 + h2(i, y + 1) * 90, 2); }
+    o.fillStyle = 'rgba(0,0,0,0.4)'; o.fillRect(0, 0, SW, 8);
+    o.fillStyle = '#d0a850'; o.fillRect(0, 0, SW, 3); o.fillStyle = '#5a3e14'; o.fillRect(0, 3, SW, 2);
+    // vakken
+    const box = (x, y, w, h) => { o.fillStyle = 'rgba(0,0,0,0.35)'; o.beginPath(); o.roundRect(x, y, w, h, 10); o.fill(); o.strokeStyle = '#a8844a'; o.lineWidth = 2; o.stroke(); o.strokeStyle = 'rgba(0,0,0,0.5)'; o.lineWidth = 1; o.beginPath(); o.roundRect(x + 3, y + 3, w - 6, h - 6, 8); o.stroke(); };
+    box(10, 10, 326, 176); box(INFO.x, INFO.y, INFO.w, INFO.h);
+    // minimap-ruit
+    o.fillStyle = '#0a0806';
+    poly(o, [[MM.cx, MM.cy - PY - MM.hh - 4], [MM.cx + MM.hw + 8, MM.cy - PY], [MM.cx, MM.cy - PY + MM.hh + 4], [MM.cx - MM.hw - 8, MM.cy - PY]], '#0a0806', '#d0a850', 3);
     return c;
   }
 
@@ -63,7 +57,7 @@ export class UI {
   // ---------- knoppen ----------
   buttons() {
     const g = this.g, own = this.ownSel, out = [];
-    const cancel = (label, act) => ({ slot: 8, icon: 'cancel', label, key: 'Escape', enabled: true, act });
+    const cancel = (label, act, ic = 'cancel') => ({ slot: 14, icon: ic, label, key: 'Escape', enabled: true, act });
     if (this.placing || this.targeting) return [cancel('Annuleren', () => this.cancelMode())];
     if (!own.length) return out;
     const units = own.filter(e => e.isUnit);
@@ -74,14 +68,14 @@ export class UI {
           const s = BUILDINGS[k], ok = !s.req || g.hasBuilding('human', s.req);
           out.push({ bsprite: k, label: s.name, cost: s.cost, key: BUILD_KEYS[k], enabled: ok, req: s.req, act: () => this.startPlacing(k) });
         }
-        out.push(cancel('Terug', () => { this.menu = 'main'; }));
+        out.push(cancel('Terug', () => { this.menu = 'main'; }, 'back'));
         return out;
       }
       out.push({ icon: 'move', label: 'Verplaatsen', key: 'm', enabled: true, act: () => { this.targeting = 'move'; } });
       out.push({ icon: 'stop', label: 'Stoppen', key: 's', enabled: true, act: () => g.commandStop(units) });
       out.push({ icon: 'attack', label: 'Aanvallen', key: 'a', enabled: true, act: () => { this.targeting = 'attack'; } });
       if (workers.length) {
-        out.push({ icon: 'gather', label: 'Oogsten (mijn of boom)', key: 'o', enabled: true, act: () => { this.targeting = 'gather'; } });
+        out.push({ icon: 'gather', label: 'Oogsten (goudmijn of boom)', key: 'o', enabled: true, act: () => { this.targeting = 'gather'; } });
         out.push({ icon: 'build', label: 'Bouwen', key: 'b', enabled: true, act: () => { this.menu = 'build'; } });
       }
       return out;
@@ -97,75 +91,63 @@ export class UI {
     }
     return out;
   }
-
   layout(btns) {
     let slot = 0;
-    return btns.map(b => {
-      const s = b.slot != null ? b.slot : slot++;
-      return { ...b, x: BTN.x + (s % 3) * BTN.gx, y: BTN.y + Math.floor(s / 3) * BTN.gy };
-    });
+    return btns.map(b => { const s = b.slot != null ? b.slot : slot++; return { ...b, x: BTN.x + (s % 5) * BTN.gx, y: BTN.y + Math.floor(s / 5) * BTN.gy }; });
   }
-
   cancelMode() { this.placing = null; this.targeting = null; this.menu = 'main'; }
-
   startPlacing(k) {
-    const s = BUILDINGS[k];
-    if (!this.g.canAfford('human', s.cost)) { this.g.msg('Niet genoeg grondstoffen.', '#ff9070'); this.s.play('error'); return; }
+    if (!this.g.canAfford('human', BUILDINGS[k].cost)) { this.g.msg('Niet genoeg grondstoffen.', '#ff9070'); this.s.play('error'); return; }
     this.placing = k;
   }
 
   // ---------- invoer ----------
-  inView(x, y) { return x >= VIEW_X && y >= VIEW_Y && x < W && y < H; }
-  inMini(x, y) { return x >= MM.x && y >= MM.y && x < MM.x + MAPN && y < MM.y + MAPN; }
+  inView(x, y) { return x >= 0 && x < SW && y >= VIEW_TOP && y < VIEW_BOTTOM; }
+  inMini(x, y) { return Math.abs(x - MM.cx) / MM.hw + Math.abs(y - MM.cy) / MM.hh <= 1; }
+  miniToTile(x, y) { const u = (x - MM.cx) / MS, v = (y - (MM.cy - MM.hh)) / (MS / 2); return [(u + v) / 2, (v - u) / 2]; }
 
   onMouseDown(x, y, button, shift) {
     this.s.init();
-    const g = this.g;
     if (button === 2) {
       if (this.placing || this.targeting) { this.cancelMode(); return; }
-      if (this.inMini(x, y)) { const tx = x - MM.x, ty = y - MM.y; this.moveCommand(tx, ty); return; }
+      if (this.inMini(x, y)) { const [tx, ty] = this.miniToTile(x, y); this.moveCommand(Math.floor(tx), Math.floor(ty)); return; }
       if (this.inView(x, y)) this.rightClick(x, y);
       return;
     }
-    if (this.inMini(x, y)) { this.mmDrag = true; this.r.centerOn((x - MM.x) * TILE, (y - MM.y) * TILE); return; }
-    for (const b of this.layout(this.buttons())) {
-      if (x >= b.x && y >= b.y && x < b.x + BTN.w && y < b.y + BTN.h) { this.pressButton(b); return; }
-    }
+    if (this.inMini(x, y)) { this.mmDrag = true; const [tx, ty] = this.miniToTile(x, y); this.r.centerOn(tx, ty); return; }
+    for (const b of this.layout(this.buttons())) if (x >= b.x && y >= b.y && x < b.x + BTN.w && y < b.y + BTN.h) { this.pressButton(b); return; }
     if (!this.inView(x, y)) return;
     if (this.placing) { this.tryPlace(); return; }
     if (this.targeting) { this.doTarget(x, y); return; }
     this.drag = { x, y, shift }; this.dragging = false;
   }
-
   onMouseMove(x, y) {
-    this.mouse.x = x; this.mouse.y = y; this.mouse.inside = x >= 0 && y >= 0 && x < W && y < H;
-    if (this.mmDrag) this.r.centerOn((Math.max(0, Math.min(MAPN - 1, x - MM.x))) * TILE, (Math.max(0, Math.min(MAPN - 1, y - MM.y))) * TILE);
-    if (this.drag && (Math.abs(x - this.drag.x) > 3 || Math.abs(y - this.drag.y) > 3)) this.dragging = true;
+    this.mouse.x = x; this.mouse.y = y; this.mouse.inside = x >= 0 && y >= 0 && x < SW && y < SH;
+    if (this.mmDrag && this.inMini(x, y)) { const [tx, ty] = this.miniToTile(x, y); this.r.centerOn(tx, ty); }
+    if (this.drag && (Math.abs(x - this.drag.x) > 4 || Math.abs(y - this.drag.y) > 4)) this.dragging = true;
   }
-
   onMouseUp(x, y, button, dbl) {
     if (button !== 0) return;
     this.mmDrag = false;
     if (!this.drag) return;
     const d = this.drag; this.drag = null;
-    if (this.dragging) { this.dragging = false; this.selectBox(d.x, d.y, x, y, d.shift); }
+    if (this.dragging) { this.dragging = false; this.selectBox(d.x, d.y, x, Math.min(y, VIEW_BOTTOM), d.shift); }
     else this.selectAt(x, y, d.shift, dbl);
   }
-
   pressButton(b) {
-    if (!b.enabled) {
-      this.g.msg(b.req ? `Eerst een ${BUILDINGS[b.req].name.toLowerCase()} bouwen.` : 'Dat kan nu niet.', '#ff9070');
-      this.s.play('error'); return;
-    }
-    this.s.play('click');
-    b.act();
+    if (!b.enabled) { this.g.msg(b.req ? `Eerst een ${BUILDINGS[b.req].name.toLowerCase()} bouwen.` : 'Dat kan nu niet.', '#ff9070'); this.s.play('error'); return; }
+    this.s.play('click'); b.act();
+  }
+
+  pick(x, y, filterU = () => true, filterB = () => true) {
+    const g = this.g;
+    const u = this.r.unitAt(x, y, v => g.isVisible(v) && filterU(v));
+    if (u) return u;
+    return this.r.buildingAt(x, y, b => g.isVisible(b) && filterB(b));
   }
 
   selectAt(x, y, add, dbl) {
-    const g = this.g, [wx, wy] = this.r.toWorld(x, y);
-    const u = g.unitAtPx(wx, wy, u => g.isVisible(u));
-    let pick = u;
-    if (!pick) { const b = g.buildingAt(Math.floor(wx / TILE), Math.floor(wy / TILE)); if (b && g.isVisible(b)) pick = b; }
+    const g = this.g, pick = this.pick(x, y);
     this.menu = 'main';
     if (!pick) { if (!add) g.selection = []; return; }
     if (dbl && pick.isUnit && pick.team === 'human') {
@@ -182,32 +164,27 @@ export class UI {
       const c = this.clicks;
       if (c.id === pick.id && g.time - c.t < 2.5) c.n++; else c.n = 1;
       c.id = pick.id; c.t = g.time;
-      g.voice(pick, c.n >= 5 ? 'annoyed' : 'select');
-      this.s.play('select');
+      g.voice(pick, c.n >= 5 ? 'annoyed' : 'select'); this.s.play('select');
     } else this.s.play('click');
   }
-
-  onScreen(e) { return e.x >= this.r.cam.x && e.y >= this.r.cam.y && e.x < this.r.cam.x + VIEW_W && e.y < this.r.cam.y + VIEW_H; }
-
+  onScreen(e) { const [x, y] = this.r.toScreen(e.x / TILE, e.y / TILE); return x >= 0 && x < SW && y >= VIEW_TOP && y < VIEW_BOTTOM; }
   selectBox(x0, y0, x1, y1, add) {
-    const g = this.g;
-    const [ax, ay] = this.r.toWorld(Math.min(x0, x1), Math.min(y0, y1));
-    const [bx, by] = this.r.toWorld(Math.max(x0, x1), Math.max(y0, y1));
-    let list = g.units.filter(u => u.alive && !u.hidden && u.team === 'human' && u.x >= ax - 3 && u.x <= bx + 3 && u.y >= ay - 3 && u.y <= by + 6);
+    const g = this.g, ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1);
+    let list = g.units.filter(u => { if (!u.alive || u.hidden || u.team !== 'human') return false; const [x, y] = this.r.toScreen(u.x / TILE, u.y / TILE); return x >= ax - 6 && x <= bx + 6 && y - 16 >= ay - 14 && y - 16 <= by + 14; });
     if (list.some(u => !u.stats.worker)) list = list.filter(u => !u.stats.worker).concat(list.filter(u => u.stats.worker));
     if (!list.length) return;
     g.selection = (add ? [...new Set([...g.selection.filter(e => e.isUnit && e.team === 'human'), ...list])] : list).slice(0, MAX_SELECT);
     this.menu = 'main';
-    g.voice(g.selection[0], 'select');
-    this.s.play('select');
+    g.voice(g.selection[0], 'select'); this.s.play('select');
   }
 
   targetAt(x, y) {
-    const g = this.g, [wx, wy] = this.r.toWorld(x, y), tx = Math.floor(wx / TILE), ty = Math.floor(wy / TILE);
-    const u = g.unitAtPx(wx, wy, u => u.team !== 'human' && g.isVisible(u));
-    const b = g.buildingAt(tx, ty);
-    const tree = inMap(tx, ty) && g.map.wood[idx(tx, ty)] > 0 && g.explored[idx(tx, ty)] ? [tx, ty] : null;
-    return { wx, wy, tx, ty, enemy: u || (b && b.team === 'orc' && g.isVisible(b) ? b : null), building: b && g.isVisible(b) ? b : null, tree };
+    const g = this.g, [ftx, fty] = this.r.toTile(x, y), tx = Math.floor(ftx), ty = Math.floor(fty);
+    const enemyU = this.r.unitAt(x, y, u => u.team === 'orc' && g.isVisible(u));
+    const b = this.r.buildingAt(x, y, b => g.isVisible(b));
+    let tree = null;
+    for (const [dx, dy] of [[0, 0], [-1, -1], [0, -1], [-1, 0]]) { const a = tx + dx, c = ty + dy; if (inMap(a, c) && g.map.wood[idx(a, c)] > 0 && g.explored[idx(a, c)]) { tree = [a, c]; break; } }
+    return { tx, ty, ftx, fty, enemy: enemyU || (b && b.team === 'orc' ? b : null), building: b, tree };
   }
 
   rightClick(x, y) {
@@ -216,72 +193,49 @@ export class UI {
       const own = this.ownSel;
       if (own.length === 1 && !own[0].isUnit && own[0].stats.trains) {
         own[0].rally = { tx: t.tx, ty: t.ty, mine: t.building && t.building.kind === 'goldmine' ? t.building : null, tree: t.tree };
-        this.r.markers.push({ x: Math.round(t.wx), y: Math.round(t.wy), t: g.time, color: '#3cff3c' });
-        this.s.play('order');
+        this.r.markers.push({ tx: t.ftx, ty: t.fty, t: g.time, color: '#60ff60' }); this.s.play('order');
       }
       return;
     }
     const workers = units.filter(u => u.stats.worker), others = units.filter(u => !u.stats.worker);
-    if (t.enemy) {
-      g.commandAttack(units, t.enemy);
-      this.r.markers.push({ x: Math.round(t.wx), y: Math.round(t.wy), t: g.time, color: '#ff3c3c' });
-    } else if (t.building && t.building.kind === 'goldmine' && workers.length) {
-      g.commandGather(workers, t.building);
+    let color = '#60ff60';
+    if (t.enemy) { g.commandAttack(units, t.enemy); color = '#ff5040'; }
+    else if (t.building && t.building.kind === 'goldmine' && workers.length) { g.commandGather(workers, t.building); if (others.length) g.commandMove(others, t.tx, t.ty); }
+    else if (t.tree && workers.length) { g.commandGather(workers, t.tree); if (others.length) g.commandMove(others, t.tx, t.ty); }
+    else if (t.building && t.building.team === 'human' && t.building.stats.dropoff && workers.some(w => w.carry)) {
+      for (const w of workers) if (w.carry) { const prev = w.order; w.order = { type: 'gather', res: w.carry.type, stage: 'return', mine: prev && prev.mine, tree: (prev && prev.tree) || [w.tx, w.ty] }; w.path = null; }
       if (others.length) g.commandMove(others, t.tx, t.ty);
-    } else if (t.tree && workers.length) {
-      g.commandGather(workers, t.tree);
-      if (others.length) g.commandMove(others, t.tx, t.ty);
-    } else if (t.building && t.building.team === 'human' && !t.building.built && workers.length) {
-      g.commandMove(units, t.tx, t.ty);
-    } else if (t.building && t.building.team === 'human' && t.building.stats.dropoff && workers.some(w => w.carry)) {
-      for (const w of workers) if (w.carry) { const prev = w.order; w.order = { type: 'gather', res: w.carry.type, stage: 'return', mine: prev && prev.mine, tree: prev && prev.tree || [w.tx, w.ty] }; w.path = null; }
-      if (others.length) g.commandMove(others, t.tx, t.ty);
-    } else {
-      g.commandMove(units, t.tx, t.ty);
-      this.r.markers.push({ x: Math.round(t.wx), y: Math.round(t.wy), t: g.time, color: '#3cff3c' });
-    }
-    g.voice(units[0], 'order');
-    this.s.play('order');
+    } else g.commandMove(units, t.tx, t.ty);
+    this.r.markers.push({ tx: t.ftx, ty: t.fty, t: g.time, color });
+    g.voice(units[0], 'order'); this.s.play('order');
   }
-
-  moveCommand(tx, ty) {
-    const units = this.ownUnits;
-    if (!units.length) return;
-    this.g.commandMove(units, tx, ty);
-    this.s.play('order');
-  }
+  moveCommand(tx, ty) { const units = this.ownUnits; if (!units.length) return; this.g.commandMove(units, tx, ty); this.s.play('order'); }
 
   doTarget(x, y) {
     const g = this.g, units = this.ownUnits, t = this.targetAt(x, y), mode = this.targeting;
     this.targeting = null;
     if (!units.length) return;
-    if (mode === 'move') { g.commandMove(units, t.tx, t.ty); }
-    else if (mode === 'attack') {
-      if (t.enemy) g.commandAttack(units, t.enemy);
-      else { g.commandMove(units.filter(u => !u.stats.worker), t.tx, t.ty, true); }
-    } else if (mode === 'gather') {
+    if (mode === 'move') g.commandMove(units, t.tx, t.ty);
+    else if (mode === 'attack') { if (t.enemy) g.commandAttack(units, t.enemy); else g.commandMove(units.filter(u => !u.stats.worker), t.tx, t.ty, true); }
+    else if (mode === 'gather') {
       if (t.building && t.building.kind === 'goldmine') g.commandGather(units, t.building);
       else if (t.tree) g.commandGather(units, t.tree);
       else { g.msg('Klik op een goudmijn of een boom.', '#ff9070'); this.s.play('error'); return; }
     }
-    this.r.markers.push({ x: Math.round(t.wx), y: Math.round(t.wy), t: g.time, color: mode === 'attack' ? '#ff3c3c' : '#3cff3c' });
-    g.voice(units[0], 'order');
-    this.s.play('order');
+    this.r.markers.push({ tx: t.ftx, ty: t.fty, t: g.time, color: mode === 'attack' ? '#ff5040' : '#60ff60' });
+    g.voice(units[0], 'order'); this.s.play('order');
   }
 
   tryPlace() {
-    const g = this.g, k = this.placing, s = BUILDINGS[k];
-    const [bx, by] = this.placeTile || [0, 0];
+    const g = this.g, k = this.placing, s = BUILDINGS[k], [bx, by] = this.placeTile || [0, 0];
     let explored = true;
     for (let j = 0; j < s.size; j++) for (let i = 0; i < s.size; i++) if (!inMap(bx + i, by + j) || !g.explored[idx(bx + i, by + j)]) explored = false;
     if (!explored || !g.map.canBuild(bx, by, s.size)) { g.msg('Je kunt hier niet bouwen.', '#ff9070'); this.s.play('error'); return; }
     const workers = this.ownUnits.filter(u => u.stats.worker);
     if (!workers.length) { this.cancelMode(); return; }
     workers.sort((a, b) => Math.hypot(a.tx - bx, a.ty - by) - Math.hypot(b.tx - bx, b.ty - by));
-    if (g.commandBuild(workers[0], k, bx, by)) {
-      g.voice(workers[0], 'order'); this.s.play('order');
-      if (!this.keys.has('Shift')) { this.placing = null; this.menu = 'main'; }
-    } else this.s.play('error');
+    if (g.commandBuild(workers[0], k, bx, by)) { g.voice(workers[0], 'order'); this.s.play('order'); if (!this.keys.has('Shift')) { this.placing = null; this.menu = 'main'; } }
+    else this.s.play('error');
   }
 
   onKey(e, down) {
@@ -293,14 +247,14 @@ export class UI {
     if (k === 'p' || k === 'P' || k === 'Pause') { this.paused = !this.paused; return; }
     if (k === 'n' || k === 'N') { const on = this.s.toggle(); g.msg(on ? 'Geluid aan' : 'Geluid uit'); return; }
     if (k === 'Escape') { if (this.help) this.help = false; else if (this.placing || this.targeting || this.menu !== 'main') this.cancelMode(); else g.selection = []; return; }
-    if (k === ' ') { const e0 = g.selection[0] || g.townhall; if (e0) this.r.centerOn(e0.x, e0.y); e.preventDefault(); return; }
+    if (k === ' ') { const e0 = g.selection[0] || g.townhall; if (e0) this.r.centerOn(e0.x / TILE, e0.y / TILE); e.preventDefault(); return; }
     if (/^[0-9]$/.test(k)) {
-      if (e.ctrlKey || e.metaKey) { g.groups[k] = this.ownSel.filter(e => e.isUnit); g.msg(`Groep ${k} opgeslagen.`); e.preventDefault(); return; }
+      if (e.ctrlKey || e.metaKey) { g.groups[k] = this.ownSel.filter(e2 => e2.isUnit); g.msg(`Groep ${k} opgeslagen.`); e.preventDefault(); return; }
       const grp = (g.groups[k] || []).filter(u => u.alive);
       if (grp.length) {
         g.selection = grp;
         const now = performance.now();
-        if (this.lastGroupKey.k === k && now - this.lastGroupKey.t < 400) this.r.centerOn(grp[0].x, grp[0].y);
+        if (this.lastGroupKey.k === k && now - this.lastGroupKey.t < 400) this.r.centerOn(grp[0].x / TILE, grp[0].y / TILE);
         this.lastGroupKey = { k, t: now };
       }
       return;
@@ -311,207 +265,188 @@ export class UI {
   }
 
   update(dt) {
-    const sp = 320 * dt;
-    let dx = 0, dy = 0;
+    const sp = 950 * dt; let dx = 0, dy = 0;
     if (this.keys.has('ArrowLeft')) dx -= sp; if (this.keys.has('ArrowRight')) dx += sp;
     if (this.keys.has('ArrowUp')) dy -= sp; if (this.keys.has('ArrowDown')) dy += sp;
     const m = this.mouse;
-    if (m.inside && !this.drag && !this.mmDrag) {
-      if (m.x <= 2) dx -= sp; if (m.x >= W - 3) dx += sp;
-      if (m.y <= 2) dy -= sp; if (m.y >= H - 3) dy += sp;
-    }
+    if (m.inside && !this.drag && !this.mmDrag) { if (m.x <= 4) dx -= sp; if (m.x >= SW - 5) dx += sp; if (m.y <= 4) dy -= sp; if (m.y >= SH - 5) dy += sp; }
     if (dx || dy) this.r.scroll(dx, dy);
     this.hoverBtn = null;
     for (const b of this.layout(this.buttons())) if (m.x >= b.x && m.y >= b.y && m.x < b.x + BTN.w && m.y < b.y + BTN.h) this.hoverBtn = b;
-    this.fogT -= dt;
-    if (this.fogT <= 0) { this.fogT = 0.25; this.updateFogMini(); }
-  }
-
-  updateFogMini() {
-    const g = this.g, c = this.fogMini.getContext('2d'), img = c.createImageData(MAPN, MAPN), D = img.data;
-    for (let i = 0; i < MAPN * MAPN; i++) {
-      D[i * 4 + 3] = !g.explored[i] ? 255 : !g.visible[i] ? 110 : 0;
-    }
-    c.putImageData(img, 0, 0);
   }
 
   // ---------- tekenen ----------
-  draw(ctx) {
-    const g = this.g, r = this.r, p = g.players.human;
-    ctx.drawImage(this.topBg, 0, 0);
-    ctx.drawImage(this.panelBg, 0, 0);
+  text(o, s, x, y, { size = 18, color = '#f0e6d0', align = 'left', font = FONT, bold = false, shadow = true } = {}) {
+    o.font = `${bold ? '700 ' : '500 '}${size}px ${font}`; o.textAlign = align; o.textBaseline = 'middle';
+    if (shadow) { o.fillStyle = 'rgba(0,0,0,0.8)'; o.fillText(s, x + 1.5, y + 1.5); }
+    o.fillStyle = color; o.fillText(s, x, y);
+  }
+
+  resIcon(o, kind, x, y) {
+    o.save(); o.translate(x, y);
+    if (kind === 'wood') { o.fillStyle = '#8a5a2a'; o.save(); o.rotate(-0.4); o.fillRect(-12, -4, 24, 8); o.fillStyle = '#d8b080'; o.beginPath(); o.ellipse(12, 0, 3, 4, 0, 0, 7); o.fill(); o.restore(); o.fillStyle = '#6a4424'; o.save(); o.rotate(0.3); o.fillRect(-11, 2, 22, 6); o.restore(); }
+    else if (kind === 'food') { o.fillStyle = '#e0c060'; for (let i = -2; i <= 2; i++) { o.save(); o.rotate(i * 0.22); o.beginPath(); o.ellipse(0, -9, 3, 7, 0, 0, 7); o.fill(); o.fillRect(-0.8, -4, 1.6, 14); o.restore(); } o.fillStyle = '#8a6a2a'; o.fillRect(-6, 2, 12, 3); }
+    else { const g = o.createRadialGradient(-3, -3, 1, 0, 0, 11); g.addColorStop(0, '#fff6c0'); g.addColorStop(0.5, '#f0c030'); g.addColorStop(1, '#8a6010'); o.fillStyle = g; o.beginPath(); o.arc(0, 0, 10, 0, 7); o.fill(); o.strokeStyle = '#6a4a08'; o.lineWidth = 1; o.stroke(); }
+    o.restore();
+  }
+
+  draw(o) {
+    const g = this.g, p = g.players.human;
+    // berichten
+    const msgs = g.messages.filter(m => g.time - m.t < 7);
+    msgs.forEach((m, i) => this.text(o, m.text, 18, VIEW_TOP + 26 + i * 26, { size: 20, color: m.color }));
     // bovenbalk
-    const icon = (x, col, col2) => { ctx.fillStyle = '#120c06'; ctx.fillRect(x - 1, 2, 8, 7); ctx.fillStyle = col; ctx.fillRect(x, 3, 6, 5); ctx.fillStyle = col2; ctx.fillRect(x + 1, 4, 2, 2); };
-    icon(122, '#e8c040', '#fff0a0'); r.text(`Goud ${Math.floor(p.gold)}`, 132, 6, '#f0d890');
-    icon(190, '#8a5a2a', '#c8a060'); r.text(`Hout ${Math.floor(p.wood)}`, 200, 6, '#f0d890');
-    icon(256, '#b04030', '#e07060');
+    o.drawImage(this.topBg, 0, 0);
     const fu = g.foodUsed('human'), fc = g.foodCap('human');
-    r.text(`Voedsel ${fu}/${fc}`, 266, 6, fu >= fc ? '#ff8060' : '#f0d890');
-    r.text('F1 help  P pauze  N geluid', W - 4, 6, '#c8a878', 7, 'right');
-    r.text('Slag om Nijmegen', 4, 6, '#f0d890', 7);
+    const res = [['wood', 'Hout', Math.floor(p.wood), '#f0e6d0'], ['food', 'Voedsel', `${fu}/${fc}`, fu >= fc ? '#ff8a70' : '#f0e6d0'], ['gold', 'Goud', Math.floor(p.gold), '#f0e6d0']];
+    res.forEach(([k, label, v, col], i) => {
+      const x = 16 + i * 168;
+      o.fillStyle = 'rgba(0,0,0,0.35)'; o.beginPath(); o.roundRect(x, 7, 152, 30, 7); o.fill(); o.strokeStyle = 'rgba(208,168,80,0.45)'; o.lineWidth = 1; o.stroke();
+      this.resIcon(o, k, x + 20, 22);
+      this.text(o, String(v), x + 40, 23, { size: 21, color: col, bold: true });
+      this.text(o, label, x + 144, 23, { size: 13, color: '#bca880', align: 'right' });
+    });
+    this.text(o, 'De Slag om Nijmegen', 700, 22, { size: 22, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
+    const mm = Math.floor(g.time / 60), ss = String(Math.floor(g.time % 60)).padStart(2, '0');
+    this.text(o, `${mm}:${ss}  ·  golf ${g.ai.wave}, volgende over ${Math.max(0, Math.ceil(g.ai.waveT))} s`, 930, 23, { size: 16, color: '#d8c8a8' });
+    this.text(o, 'F1 help · P pauze · N geluid', SW - 16, 23, { size: 15, color: '#bca880', align: 'right' });
 
-    // minimap
-    ctx.drawImage(g.map.mini, MM.x, MM.y);
-    for (const b of g.buildings) {
-      if (!b.alive || !g.isVisible(b)) continue;
-      ctx.fillStyle = b.team === 'human' ? '#5090ff' : b.team === 'orc' ? '#ff4030' : '#f0d040';
-      ctx.fillRect(MM.x + b.tx, MM.y + b.ty, b.size, b.size);
-    }
-    ctx.drawImage(this.fogMini, MM.x, MM.y);
-    for (const u of g.units) {
-      if (!u.alive || u.hidden || !g.isVisible(u)) continue;
-      ctx.fillStyle = u.team === 'human' ? '#80c0ff' : '#ff5040';
-      ctx.fillRect(MM.x + u.tx, MM.y + u.ty, 1, 1);
-    }
-    for (const pg of g.pings) {
-      const age = g.time - pg.t;
-      if (age > 3) continue;
-      const rr = Math.round(2 + (age * 4) % 4);
-      ctx.strokeStyle = '#ff3c3c'; ctx.strokeRect(MM.x + pg.x - rr + 0.5, MM.y + pg.y - rr + 0.5, rr * 2, rr * 2);
-    }
-    g.pings = g.pings.filter(pg => g.time - pg.t < 3);
-    ctx.strokeStyle = '#ffffff';
-    ctx.strokeRect(MM.x + Math.floor(r.cam.x / TILE) + 0.5, MM.y + Math.floor(r.cam.y / TILE) + 0.5, Math.round(VIEW_W / TILE) - 1, Math.round(VIEW_H / TILE) - 1);
-
-    this.drawInfo(ctx);
-
-    // knoppen
-    for (const b of this.layout(this.buttons())) this.drawButton(ctx, b);
-
-    // tooltip
-    const hb = this.hoverBtn;
-    if (hb) {
-      r.text(hb.label, TIP.x + 4, TIP.y + 8, hb.enabled ? '#f0d890' : '#a08870');
-      if (hb.cost) r.text(`Goud ${hb.cost.gold}  Hout ${hb.cost.wood}`, TIP.x + 4, TIP.y + 17, '#c8b898');
-      if (!hb.enabled && hb.req) r.text(`Vereist: ${BUILDINGS[hb.req].name}`, TIP.x + 4, TIP.y + 26, '#ff9070');
-      else if (hb.key) r.text(`Sneltoets: ${hb.key === 'Escape' ? 'Esc' : hb.key.toUpperCase()}`, TIP.x + 4, TIP.y + 26, '#8a7a60');
-    } else if (this.placing) {
-      r.text('Klik om te bouwen', TIP.x + 4, TIP.y + 8, '#f0d890');
-      r.text('Rechtsklik: annuleren', TIP.x + 4, TIP.y + 17, '#c8b898');
-    } else if (this.targeting) {
-      r.text({ move: 'Klik waar ze heen moeten', attack: 'Klik op een vijand of plek', gather: 'Klik op mijn of boom' }[this.targeting], TIP.x + 4, TIP.y + 8, '#f0d890');
-    } else {
-      const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60);
-      r.text(`Tijd ${m}:${String(s).padStart(2, '0')}`, TIP.x + 4, TIP.y + 8, '#c8b898');
-      r.text(`Verslagen: ${g.stats.killed}`, TIP.x + 4, TIP.y + 17, '#c8b898');
-      r.text(`Golf ${g.ai.wave}  volgende ~${Math.max(0, Math.ceil(g.ai.waveT))}s`, TIP.x + 4, TIP.y + 26, '#8a7a60');
-    }
-    // cursor bij doelmodus
+    // onderpaneel
+    o.drawImage(this.panelBg, 0, PY);
+    this.drawMinimap(o);
+    this.drawInfo(o);
+    for (const b of this.layout(this.buttons())) this.drawButton(o, b);
+    this.drawTooltip(o);
     if (this.targeting && this.inView(this.mouse.x, this.mouse.y)) {
-      ctx.fillStyle = this.targeting === 'attack' ? '#ff3c3c' : '#3cff3c';
-      const { x, y } = this.mouse;
-      ctx.fillRect(x - 4, y, 3, 1); ctx.fillRect(x + 2, y, 3, 1); ctx.fillRect(x, y - 4, 1, 3); ctx.fillRect(x, y + 2, 1, 3);
+      const { x, y } = this.mouse; o.strokeStyle = this.targeting === 'attack' ? '#ff5040' : '#60ff60'; o.lineWidth = 2;
+      o.beginPath(); o.arc(x, y, 9, 0, 7); o.moveTo(x - 14, y); o.lineTo(x - 5, y); o.moveTo(x + 5, y); o.lineTo(x + 14, y); o.moveTo(x, y - 14); o.lineTo(x, y - 5); o.moveTo(x, y + 5); o.lineTo(x, y + 14); o.stroke();
     }
-    if (this.help) this.drawHelp(ctx);
-    if (this.paused) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(VIEW_X, VIEW_Y, VIEW_W, VIEW_H); r.text('PAUZE', VIEW_X + VIEW_W / 2, VIEW_Y + VIEW_H / 2, '#f0d890', 20, 'center'); r.text('Druk op P om verder te spelen', VIEW_X + VIEW_W / 2, VIEW_Y + VIEW_H / 2 + 16, '#c8b898', 8, 'center'); }
+    if (this.help) this.drawHelp(o);
+    if (this.paused) {
+      o.fillStyle = 'rgba(0,0,0,0.5)'; o.fillRect(0, VIEW_TOP, SW, VIEW_BOTTOM - VIEW_TOP);
+      this.text(o, 'Pauze', SW / 2, 360, { size: 54, color: '#f0cc6a', align: 'center', font: FONT_TITLE, bold: true });
+      this.text(o, 'Druk op P om verder te spelen', SW / 2, 410, { size: 22, align: 'center' });
+    }
   }
 
-  drawButton(ctx, b) {
-    const { x, y } = b, w = BTN.w, h = BTN.h;
-    const hover = this.hoverBtn && this.hoverBtn.x === x && this.hoverBtn.y === y;
-    ctx.fillStyle = '#120c06'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = hover ? '#6a5a44' : '#5a4a36'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-    ctx.fillStyle = '#a08860'; ctx.fillRect(x + 1, y + 1, w - 2, 1); ctx.fillRect(x + 1, y + 1, 1, h - 2);
-    ctx.fillStyle = '#241a10'; ctx.fillRect(x + 1, y + h - 2, w - 2, 1); ctx.fillRect(x + w - 2, y + 1, 1, h - 2);
-    if (!b.enabled) ctx.globalAlpha = 0.35;
-    if (b.icon) { const ic = ICONS[b.icon]; ctx.drawImage(ic, x + Math.floor((w - ic.width) / 2), y + Math.floor((h - ic.height) / 2)); }
-    if (b.usprite) { const s = UNIT_SPRITES[UNITS[b.usprite].sprite].right[0]; ctx.drawImage(s, x + Math.floor((w - s.width) / 2), y + Math.floor((h - s.height) / 2)); }
-    if (b.bsprite) { const s = BUILDING_SPRITES[b.bsprite].img, sc = Math.min((w - 6) / s.width, (h - 4) / s.height); ctx.drawImage(s, x + Math.round((w - s.width * sc) / 2), y + Math.round((h - s.height * sc) / 2), Math.round(s.width * sc), Math.round(s.height * sc)); }
-    ctx.globalAlpha = 1;
+  drawMinimap(o) {
+    const g = this.g, r = this.r;
+    o.save();
+    o.beginPath(); o.moveTo(MM.cx, MM.cy - MM.hh); o.lineTo(MM.cx + MM.hw, MM.cy); o.lineTo(MM.cx, MM.cy + MM.hh); o.lineTo(MM.cx - MM.hw, MM.cy); o.closePath(); o.clip();
+    o.transform(MS, MS / 2, -MS, MS / 2, MM.cx, MM.cy - MM.hh);
+    o.imageSmoothingEnabled = false;
+    o.drawImage(g.map.mini, 0, 0);
+    for (const b of g.buildings) { if (!b.alive || !g.isVisible(b)) continue; o.fillStyle = b.team === 'human' ? '#5a9cff' : b.team === 'orc' ? '#ff4a30' : '#f0d040'; o.fillRect(b.tx, b.ty, b.size, b.size); }
+    o.imageSmoothingEnabled = true; o.drawImage(r.fog, 0, 0);
+    for (const u of g.units) { if (!u.alive || u.hidden || !g.isVisible(u)) continue; o.fillStyle = u.team === 'human' ? '#a0d0ff' : '#ff6a50'; o.fillRect(u.tx - 0.3, u.ty - 0.3, 1.6, 1.6); }
+    for (const pg of g.pings) { const age = g.time - pg.t; if (age > 3) continue; o.strokeStyle = '#ff3c3c'; o.lineWidth = 0.6; const rr = 2 + (age * 4) % 4; o.strokeRect(pg.x - rr, pg.y - rr, rr * 2, rr * 2); }
+    o.restore();
+    g.pings = g.pings.filter(pg => g.time - pg.t < 3);
+    // camerabeeld
+    const corners = [[0, VIEW_TOP], [SW, VIEW_TOP], [SW, VIEW_BOTTOM], [0, VIEW_BOTTOM]].map(([x, y]) => r.toTile(x, y)).map(([tx, ty]) => [MM.cx + (tx - ty) * MS, MM.cy - MM.hh + (tx + ty) * MS / 2]);
+    o.save(); o.beginPath(); o.moveTo(MM.cx, MM.cy - MM.hh); o.lineTo(MM.cx + MM.hw, MM.cy); o.lineTo(MM.cx, MM.cy + MM.hh); o.lineTo(MM.cx - MM.hw, MM.cy); o.closePath(); o.clip();
+    poly(o, corners, null, '#ffffff', 1.5); o.restore();
   }
 
-  drawInfo(ctx) {
-    const g = this.g, r = this.r, sel = g.selection;
+  drawButton(o, b) {
+    const { x, y } = b, w = BTN.w, h = BTN.h, hover = this.hoverBtn && this.hoverBtn.x === x && this.hoverBtn.y === y;
+    const g = o.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, hover ? '#7a6248' : '#6a5440'); g.addColorStop(1, hover ? '#3a2a1a' : '#2a1e14');
+    o.fillStyle = g; o.beginPath(); o.roundRect(x, y, w, h, 7); o.fill();
+    o.strokeStyle = hover ? '#f0d080' : '#a8844a'; o.lineWidth = 2; o.stroke();
+    if (!b.enabled) o.globalAlpha = 0.35;
+    if (b.icon) o.drawImage(ICONS[b.icon], x + 8, y + 6, 40, 40);
+    if (b.usprite) { const img = UNITS_ART[UNITS[b.usprite].sprite].right[0]; o.drawImage(img, 20, 18, 44, 56, x + 6, y - 2, 44, 56); }
+    if (b.bsprite) { const a = BUILD[b.bsprite].img, sc = Math.min((w - 6) / a.width, (h - 4) / a.height) * 1.25; o.drawImage(a, x + (w - a.width * sc) / 2, y + (h - a.height * sc) / 2 - 2, a.width * sc, a.height * sc); }
+    o.globalAlpha = 1;
+    if (b.key && b.key !== 'Escape') this.text(o, b.key.toUpperCase(), x + w - 8, y + 10, { size: 13, color: '#ffe9b0', align: 'right', bold: true });
+  }
+
+  drawTooltip(o) {
+    const hb = this.hoverBtn;
+    let lines = null;
+    if (hb) { lines = [[hb.label, '#f0cc6a', 19]]; if (hb.cost) lines.push([`Goud ${hb.cost.gold}   Hout ${hb.cost.wood}`, '#e0d4bc', 16]); if (!hb.enabled && hb.req) lines.push([`Vereist: ${BUILDINGS[hb.req].name}`, '#ff9070', 16]); else if (hb.key) lines.push([`Sneltoets: ${hb.key === 'Escape' ? 'Esc' : hb.key.toUpperCase()}`, '#a89878', 15]); }
+    else if (this.placing) lines = [['Klik om te bouwen', '#f0cc6a', 19], ['Shift: meer bouwen · rechtsklik: annuleren', '#e0d4bc', 15]];
+    else if (this.targeting) lines = [[{ move: 'Klik waar ze heen moeten', attack: 'Klik op een vijand of een plek', gather: 'Klik op een goudmijn of boom' }[this.targeting], '#f0cc6a', 19]];
+    if (!lines) return;
+    const x = 14, h = 16 + lines.length * 24, y = PY - h - 8;
+    o.fillStyle = 'rgba(14,10,8,0.88)'; o.beginPath(); o.roundRect(x, y, 330, h, 8); o.fill(); o.strokeStyle = '#a8844a'; o.lineWidth = 1.5; o.stroke();
+    lines.forEach(([t, c, sz], i) => this.text(o, t, x + 14, y + 20 + i * 24, { size: sz, color: c, bold: i === 0 }));
+  }
+
+  drawInfo(o) {
+    const g = this.g, sel = g.selection, X = INFO.x, Y = INFO.y;
     if (!sel.length) {
-      r.text('Niets geselecteerd', INFO.x + 6, INFO.y + 10, '#8a7a60');
-      r.text('Sleep een kader om', INFO.x + 6, INFO.y + 24, '#8a7a60');
-      r.text('units te kiezen.', INFO.x + 6, INFO.y + 33, '#8a7a60');
+      this.text(o, 'Niets geselecteerd', X + 24, Y + 40, { size: 22, color: '#c8b898', font: FONT_TITLE });
+      this.text(o, 'Sleep een kader om units te kiezen, of klik op een gebouw.', X + 24, Y + 78, { size: 17, color: '#a89878' });
+      this.text(o, 'Rechtsklik geeft bevelen: lopen, aanvallen, oogsten.', X + 24, Y + 104, { size: 17, color: '#a89878' });
       return;
     }
     if (sel.length > 1) {
       sel.forEach((u, i) => {
-        const cx = INFO.x + 4 + (i % 6) * 16, cy = INFO.y + 4 + Math.floor(i / 6) * 26;
-        ctx.fillStyle = '#1a140e'; ctx.fillRect(cx, cy, 15, 22);
-        const s = UNIT_SPRITES[u.sprite] || UNIT_SPRITES[u.stats.sprite], img = s.right[0];
-        const sc = Math.min(1, 14 / img.width);
-        ctx.drawImage(img, cx + Math.round((15 - img.width * sc) / 2), cy + 2, Math.round(img.width * sc), Math.round(img.height * sc));
-        const hp = u.hp / u.maxHp;
-        ctx.fillStyle = '#400'; ctx.fillRect(cx + 1, cy + 19, 13, 2);
-        ctx.fillStyle = hp > 0.5 ? '#40d030' : hp > 0.25 ? '#e0c020' : '#e03020'; ctx.fillRect(cx + 1, cy + 19, Math.max(1, Math.round(13 * hp)), 2);
+        const cx = X + 16 + (i % 8) * 78, cy = Y + 14 + Math.floor(i / 8) * 76;
+        o.fillStyle = 'rgba(40,52,80,0.9)'; o.beginPath(); o.roundRect(cx, cy, 70, 68, 6); o.fill(); o.strokeStyle = '#a8844a'; o.lineWidth = 1; o.stroke();
+        const img = (UNITS_ART[u.sprite] || UNITS_ART[u.stats.sprite]).right[0];
+        o.drawImage(img, 16, 16, 48, 54, cx + 11, cy + 2, 48, 54);
+        const f = u.hp / u.maxHp; o.fillStyle = '#300'; o.fillRect(cx + 6, cy + 58, 58, 5); o.fillStyle = f > 0.5 ? '#40c030' : f > 0.25 ? '#e0c020' : '#e03020'; o.fillRect(cx + 6, cy + 58, 58 * f, 5);
       });
       return;
     }
     const e = sel[0];
-    // portret
-    ctx.fillStyle = e.team === 'human' ? '#3a5a8a' : e.team === 'orc' ? '#6a2a1a' : '#5a5040';
-    ctx.fillRect(INFO.x + 4, INFO.y + 4, 32, 32);
-    if (e.isUnit) {
-      const s = UNIT_SPRITES[e.sprite] || UNIT_SPRITES[e.stats.sprite], img = s.right[0];
-      const sc = Math.min(3, Math.floor(30 / Math.max(img.width, img.height)));
-      ctx.drawImage(img, INFO.x + 4 + Math.round((32 - img.width * sc) / 2), INFO.y + 4 + Math.round((32 - img.height * sc) / 2), img.width * sc, img.height * sc);
-    } else {
-      const img = BUILDING_SPRITES[e.kind].img, sc = 30 / img.width;
-      ctx.drawImage(img, INFO.x + 5, INFO.y + 5 + Math.round((30 - img.height * sc) / 2), 30, Math.round(img.height * sc));
-    }
-    const nx = INFO.x + 40;
-    const name = e.name.length > 15 ? e.name.slice(0, 14) + '.' : e.name;
-    r.text(name, nx, INFO.y + 8, '#f0d890');
+    o.fillStyle = e.team === 'human' ? 'rgba(40,60,110,0.95)' : e.team === 'orc' ? 'rgba(110,40,30,0.95)' : 'rgba(80,70,50,0.95)';
+    o.beginPath(); o.roundRect(X + 16, Y + 16, 136, 136, 10); o.fill(); o.strokeStyle = '#d0a850'; o.lineWidth = 2; o.stroke();
+    o.save(); o.beginPath(); o.roundRect(X + 16, Y + 16, 136, 136, 10); o.clip();
+    if (e.isUnit) { const img = (UNITS_ART[e.sprite] || UNITS_ART[e.stats.sprite]).right[0]; o.drawImage(img, 10, 10, 60, 64, X + 24, Y + 10, 120, 128); }
+    else { const a = BUILD[e.kind].img, sc = Math.min(128 / a.width, 128 / a.height) * 1.15; o.drawImage(a, X + 84 - a.width * sc / 2, Y + 84 - a.height * sc / 2, a.width * sc, a.height * sc); }
+    o.restore();
+    const nx = X + 172;
+    this.text(o, e.name, nx, Y + 32, { size: 26, color: '#f0cc6a', font: FONT_TITLE, bold: true });
+    this.text(o, e.team === 'human' ? 'Wyler' : e.team === 'orc' ? 'Orks van Gorbak' : 'Neutraal', nx, Y + 60, { size: 16, color: '#bca880' });
     if (e.kind !== 'goldmine') {
-      const hp = Math.max(0, e.hp / e.maxHp);
-      ctx.fillStyle = '#401010'; ctx.fillRect(nx, INFO.y + 14, 60, 4);
-      ctx.fillStyle = hp > 0.5 ? '#40c030' : hp > 0.25 ? '#e0c020' : '#e03020'; ctx.fillRect(nx, INFO.y + 14, Math.max(1, Math.round(60 * hp)), 4);
-      r.text(`${Math.ceil(e.hp)}/${e.maxHp}`, nx, INFO.y + 24, '#c8b898', 7);
+      const f = Math.max(0, e.hp / e.maxHp);
+      o.fillStyle = 'rgba(0,0,0,0.6)'; o.beginPath(); o.roundRect(nx, Y + 76, 300, 16, 8); o.fill();
+      const hg = o.createLinearGradient(0, Y + 76, 0, Y + 92); hg.addColorStop(0, f > 0.5 ? '#9df07a' : f > 0.25 ? '#f0d060' : '#f07050'); hg.addColorStop(1, f > 0.5 ? '#2f9a38' : f > 0.25 ? '#a08010' : '#a02010');
+      o.fillStyle = hg; o.beginPath(); o.roundRect(nx, Y + 76, Math.max(8, 300 * f), 16, 8); o.fill();
+      this.text(o, `${Math.ceil(e.hp)} / ${e.maxHp}`, nx + 150, Y + 85, { size: 14, align: 'center', bold: true, color: '#fff' });
     }
     if (e.isUnit) {
       const s = e.stats;
-      r.text(`Schade ${s.dmg}  Pantser ${s.armor}`, INFO.x + 6, INFO.y + 44, '#c8b898', 7);
-      const st = e.carry ? `Draagt ${e.carry.amount} ${e.carry.type === 'gold' ? 'goud' : 'hout'}` : s.ranged ? `Bereik ${s.range}` : `Snelheid ${s.speed}`;
-      r.text(st, INFO.x + 6, INFO.y + 52, '#c8b898', 7);
-    } else if (e.kind === 'goldmine') {
-      r.text(`Goud: ${e.gold}`, nx, INFO.y + 20, '#f0d040');
-    } else if (!e.built) {
-      r.text(`Bouwen... ${Math.floor(e.progress * 100)}%`, INFO.x + 6, INFO.y + 44, '#c8b898', 7);
-      this.bar(ctx, INFO.x + 6, INFO.y + 49, 92, e.progress);
-    } else if (e.queue.length) {
-      const k = e.queue[0], s = UNITS[k];
-      r.text(`Traint: ${s.name}`, INFO.x + 6, INFO.y + 42, '#c8b898', 7);
-      this.bar(ctx, INFO.x + 6, INFO.y + 46, 60, e.trainT / s.time);
-      e.queue.slice(1).forEach((q, i) => { const img = UNIT_SPRITES[UNITS[q].sprite].right[0]; ctx.drawImage(img, INFO.x + 70 + i * 8, INFO.y + 42, 8, 10); });
-    } else if (e.stats.attack) {
-      r.text(`Schade ${e.stats.attack.dmg}  Bereik ${e.stats.attack.range}`, INFO.x + 6, INFO.y + 44, '#c8b898', 7);
-    } else if (e.stats.food) {
-      r.text(`Voedsel +${e.stats.food}`, INFO.x + 6, INFO.y + 44, '#c8b898', 7);
-    }
+      this.text(o, `Aanval ${s.dmg}    Pantser ${s.armor}    ${s.ranged ? 'Bereik ' + s.range : 'Snelheid ' + s.speed}`, nx, Y + 116, { size: 17 });
+      if (e.carry) this.text(o, `Draagt ${e.carry.amount} ${e.carry.type === 'gold' ? 'goud' : 'hout'}`, nx, Y + 144, { size: 17, color: '#f0d080' });
+      else if (e.order) this.text(o, { move: 'Onderweg', attackmove: 'Valt aan onderweg', attack: 'In gevecht', gather: 'Aan het oogsten', build: 'Gaat bouwen' }[e.order.type] || '', nx, Y + 144, { size: 16, color: '#a89878' });
+    } else if (e.kind === 'goldmine') this.text(o, `Goud: ${e.gold}`, nx, Y + 100, { size: 20, color: '#f0d040', bold: true });
+    else if (!e.built) { this.text(o, `Wordt gebouwd: ${Math.floor(e.progress * 100)}%`, nx, Y + 116, { size: 17 }); this.bar(o, nx, Y + 132, 300, e.progress); }
+    else if (e.queue.length) {
+      const s = UNITS[e.queue[0]];
+      this.text(o, `Traint: ${s.name}`, nx, Y + 112, { size: 17 }); this.bar(o, nx, Y + 126, 300, e.trainT / s.time);
+      e.queue.slice(1).forEach((q, i) => { const img = UNITS_ART[UNITS[q].sprite].right[0]; o.fillStyle = 'rgba(40,52,80,0.9)'; o.fillRect(nx + i * 40, Y + 140, 36, 26); o.drawImage(img, 22, 30, 36, 40, nx + i * 40 + 4, Y + 138, 28, 30); });
+    } else if (e.stats.attack) this.text(o, `Aanval ${e.stats.attack.dmg}    Bereik ${e.stats.attack.range}`, nx, Y + 116, { size: 17 });
+    else if (e.stats.food) this.text(o, `Voedsel +${e.stats.food}`, nx, Y + 116, { size: 17 });
+    else if (e.stats.dropoff) this.text(o, 'Hier leveren boeren hout af.', nx, Y + 116, { size: 17 });
   }
 
-  bar(ctx, x, y, w, f) {
-    ctx.fillStyle = '#120c06'; ctx.fillRect(x, y, w, 5);
-    ctx.fillStyle = '#d8b050'; ctx.fillRect(x + 1, y + 1, Math.max(0, Math.round((w - 2) * Math.min(1, f))), 3);
+  bar(o, x, y, w, f) {
+    o.fillStyle = 'rgba(0,0,0,0.6)'; o.beginPath(); o.roundRect(x, y, w, 10, 5); o.fill();
+    o.fillStyle = '#e0b850'; o.beginPath(); o.roundRect(x, y, Math.max(6, w * Math.min(1, f)), 10, 5); o.fill();
   }
 
-  drawHelp(ctx) {
-    const r = this.r, x = VIEW_X + 24, y = VIEW_Y + 16, w = VIEW_W - 48, h = VIEW_H - 32;
-    ctx.fillStyle = 'rgba(20,14,8,0.92)'; ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#d8b050'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  drawHelp(o) {
+    const x = SW / 2 - 380, y = 110, w = 760, h = 520;
+    o.fillStyle = 'rgba(16,12,8,0.94)'; o.beginPath(); o.roundRect(x, y, w, h, 14); o.fill(); o.strokeStyle = '#d0a850'; o.lineWidth = 2; o.stroke();
+    this.text(o, 'Besturing', x + 34, y + 40, { size: 28, color: '#f0cc6a', font: FONT_TITLE, bold: true });
     const lines = [
-      ['Besturing', '#f0d890'],
-      ['Linksklik / sleep een kader: selecteren', '#c8b898'],
-      ['Dubbelklik: alle units van dat soort', '#c8b898'],
-      ['Rechtsklik: lopen, aanvallen, oogsten', '#c8b898'],
-      ['Boer + rechtsklik op mijn of boom: oogsten', '#c8b898'],
-      ['B = bouwmenu, daarna F/K/H/T/R', '#c8b898'],
-      ['M lopen  S stop  A aanvallen (ook naar een plek)', '#c8b898'],
-      ['Ctrl+1..9 groep maken, 1..9 groep kiezen', '#c8b898'],
-      ['Pijltjes of muis aan de rand: scrollen', '#c8b898'],
-      ['Spatie: naar je selectie springen', '#c8b898'],
-      ['', '#c8b898'],
-      ['Doel', '#f0d890'],
-      ['Verwoest de burcht op het Valkhof in Nijmegen.', '#c8b898'],
-      ['Verlies je raadhuis in Wyler, dan is het voorbij.', '#c8b898'],
-      ['', '#c8b898'],
-      ['Tip: bouw eerst boerderijen en een kazerne.', '#a0d890'],
-      ['De orks vallen in golven aan. F1 sluit dit venster.', '#a0d890'],
+      'Linksklik of een kader slepen: units selecteren',
+      'Dubbelklik: alle units van dat soort in beeld',
+      'Rechtsklik: lopen, aanvallen, of met een boer goud/hout oogsten',
+      'B = bouwmenu, daarna F/K/H/T/R voor het gebouw',
+      'M lopen · S stoppen · A aanvallen (ook naar een plek)',
+      'Ctrl+1..9 groep maken, 1..9 groep kiezen (2x: camera erheen)',
+      'Pijltjestoetsen, muis aan de rand of klik op de minimap: camera',
+      'Spatie: naar je selectie springen · P pauze · N geluid',
     ];
-    lines.forEach(([t, c], i) => r.text(t, x + 10, y + 12 + i * 14, c, 8));
+    lines.forEach((l, i) => this.text(o, l, x + 34, y + 90 + i * 32, { size: 19 }));
+    this.text(o, 'Doel', x + 34, y + 368, { size: 24, color: '#f0cc6a', font: FONT_TITLE, bold: true });
+    this.text(o, 'Verwoest de burcht op het Valkhof in Nijmegen. Verlies je het raadhuis in Wyler, dan is het voorbij.', x + 34, y + 404, { size: 18 });
+    this.text(o, 'Tip: laat boeren goud en hout halen, bouw boerderijen voor voedsel en een kazerne voor soldaten.', x + 34, y + 440, { size: 17, color: '#a8d890' });
+    this.text(o, 'F1 of Esc sluit dit venster.', x + 34, y + 480, { size: 16, color: '#a89878' });
   }
 }

@@ -5,6 +5,8 @@ import { GATHER } from './config.js';
 export const T = { GRASS: 0, DIRT: 1, WATER: 2, SAND: 3, COBBLE: 4, WALL: 5, BRIDGE: 6, FIELD: 7 };
 
 export const CITY = { x0: 4, y0: 12, x1: 38, y1: 42 };
+export const WALL_TOWERS = [[CITY.x0, CITY.y0], [CITY.x1, CITY.y0], [CITY.x0, CITY.y1], [CITY.x1, CITY.y1],
+  [19, CITY.y0], [23, CITY.y0], [CITY.x1, 25], [CITY.x1, 29], [19, CITY.y1], [23, CITY.y1], [CITY.x0, 27], [12, CITY.y0], [30, CITY.y1]];
 const GATES = [
   (x, y) => y === CITY.y0 && x >= 20 && x <= 22,
   (x, y) => x === CITY.x1 && y >= 26 && y <= 28,
@@ -63,7 +65,6 @@ export class GameMap {
     this.stump = new Uint8Array(N);
     this.occ = new Int32Array(N).fill(-1);
     this.generate();
-    this.renderTerrain();
     this.renderMinimap();
   }
 
@@ -203,9 +204,7 @@ export class GameMap {
     }
     x.putImageData(img, 0, 0);
     // torens op de stadsmuur
-    const towers = [[CITY.x0, CITY.y0], [CITY.x1, CITY.y0], [CITY.x0, CITY.y1], [CITY.x1, CITY.y1],
-      [19, CITY.y0], [23, CITY.y0], [CITY.x1, 25], [CITY.x1, 29], [19, CITY.y1], [23, CITY.y1], [CITY.x0, 27], [12, CITY.y0], [30, CITY.y1]];
-    for (const [tx, ty] of towers) this.drawTower(x, tx * TILE + 8, ty * TILE + 8);
+    for (const [tx, ty] of WALL_TOWERS) this.drawTower(x, tx * TILE + 8, ty * TILE + 8);
   }
 
   drawTower(ctx, cx, cy) {

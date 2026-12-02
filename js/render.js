@@ -1,205 +1,278 @@
-// Tekent de wereld (terrein, bomen, gebouwen, units, effecten, fog of war).
-import { TILE, MAPN, VIEW_X, VIEW_Y, VIEW_W, VIEW_H, idx, clamp, canvas } from './util.js';
-import { UNIT_SPRITES, BUILDING_SPRITES, TREES, STUMP, CORPSE, RUBBLE } from './sprites.js';
+// Isometrische weergave van de spelwereld.
+import { MAPN, TILE, idx, h2 } from './util.js';
+import { SW, VIEW_TOP, VIEW_BOTTOM, VIEW_H } from './layout.js';
+import { iso, fromIso, TW, TH, BUILD, TREES, STUMP, CORPSE, RUBBLE, WALL_BLOCK, WALL_TOWER, UNITS_ART, chunkJob, CHUNK_W, CHUNK_H, ORIGIN_X, poly } from './art.js';
+import { T, WALL_TOWERS } from './map.js';
 import { BUILDINGS } from './config.js';
 
-function ditherTile(level) {
-  const c = canvas(TILE, TILE), x = c.getContext('2d');
-  x.fillStyle = '#000';
-  for (let y = 0; y < TILE; y++) for (let i = 0; i < TILE; i++) {
-    const on = level === 2 ? (i + y) % 2 === 0 : level === 3 ? !(i % 2 === 1 && y % 2 === 1) : (i % 2 === 0 && y % 2 === 0);
-    if (on) x.fillRect(i, y, 1, 1);
-  }
-  return c;
-}
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 export class Renderer {
-  constructor(game, ctx) {
-    this.g = game; this.ctx = ctx;
+  constructor(game) {
+    this.g = game;
     this.cam = { x: 0, y: 0 };
-    this.texts = [];
-    this.D50 = ditherTile(2); this.D75 = ditherTile(3); this.D25 = ditherTile(1);
+    this.chunks = new Map(); this.jobs = new Map();
+    this.fog = mk(MAPN, MAPN); this.fogT = 0;
     this.markers = [];
+    this.towerSet = new Set(WALL_TOWERS.map(([x, y]) => y * MAPN + x));
   }
 
-  centerOn(px, py) {
-    this.cam.x = clamp(Math.round(px - VIEW_W / 2), 0, MAPN * TILE - VIEW_W);
-    this.cam.y = clamp(Math.round(py - VIEW_H / 2), 0, MAPN * TILE - VIEW_H);
+  // ---------- camera & coördinaten ----------
+  toScreen(tx, ty) { const [X, Y] = iso(tx, ty); return [X - this.cam.x, Y - this.cam.y + VIEW_TOP]; }
+  toTile(sx, sy) { return fromIso(sx + this.cam.x, sy - VIEW_TOP + this.cam.y); }
+  centerOn(tx, ty) { const [X, Y] = iso(tx, ty); this.cam.x = X - SW / 2; this.cam.y = Y - VIEW_H / 2; this.clamp(); }
+  scroll(dx, dy) { this.cam.x += dx; this.cam.y += dy; this.clamp(); }
+  clamp() {
+    const cx = this.cam.x + SW / 2, cy = this.cam.y + VIEW_H / 2;
+    const ncx = Math.max(-MAPN * TW * 0.92, Math.min(MAPN * TW * 0.92, cx));
+    const ncy = Math.max(VIEW_H * 0.25, Math.min(MAPN * TH * 2 - VIEW_H * 0.25, cy));
+    this.cam.x = Math.round(ncx - SW / 2); this.cam.y = Math.round(ncy - VIEW_H / 2);
   }
 
-  scroll(dx, dy) { this.centerOn(this.cam.x + VIEW_W / 2 + dx, this.cam.y + VIEW_H / 2 + dy); }
+  // ---------- grond ----------
+  chunkKeysInView(margin = 0) {
+    const out = [];
+    const ci0 = Math.floor((this.cam.x + ORIGIN_X - margin) / CHUNK_W), ci1 = Math.floor((this.cam.x + SW + ORIGIN_X + margin) / CHUNK_W);
+    const cj0 = Math.floor((this.cam.y - margin) / CHUNK_H), cj1 = Math.floor((this.cam.y + VIEW_H + margin) / CHUNK_H);
+    for (let j = Math.max(0, cj0); j <= Math.min(Math.ceil(MAPN * TH * 2 / CHUNK_H), cj1); j++)
+      for (let i = Math.max(0, ci0); i <= Math.min(Math.ceil(ORIGIN_X * 2 / CHUNK_W), ci1); i++) out.push([i, j]);
+    return out;
+  }
+  job(i, j) {
+    const k = i + ',' + j;
+    if (this.chunks.has(k)) return null;
+    if (!this.jobs.has(k)) this.jobs.set(k, chunkJob(this.g.map, i, j));
+    return this.jobs.get(k);
+  }
+  work(budget) {
+    const t0 = performance.now();
+    const keys = [...this.chunkKeysInView(0), ...this.chunkKeysInView(700)];
+    for (const [i, j] of keys) {
+      const left = budget - (performance.now() - t0);
+      if (left <= 0) return;
+      const jb = this.job(i, j);
+      if (jb && jb.step(left)) { this.chunks.set(i + ',' + j, jb.canvas); this.jobs.delete(i + ',' + j); }
+    }
+  }
+  warmup() { for (const [i, j] of this.chunkKeysInView(0)) { const jb = this.job(i, j); if (jb) { jb.step(1e9); this.chunks.set(i + ',' + j, jb.canvas); this.jobs.delete(i + ',' + j); } } }
 
-  text(str, x, y, color = '#f0e0b0', size = 8, align = 'left') { this.texts.push({ str, x, y, color, size, align }); }
+  // ---------- fog ----------
+  updateFog() {
+    const g = this.g, c = this.fog.getContext('2d'), img = c.createImageData(MAPN, MAPN), D = img.data;
+    for (let i = 0; i < MAPN * MAPN; i++) D[i * 4 + 3] = !g.explored[i] ? 255 : !g.visible[i] ? 120 : 0;
+    c.putImageData(img, 0, 0);
+  }
 
-  toWorld(ix, iy) { return [ix - VIEW_X + this.cam.x, iy - VIEW_Y + this.cam.y]; }
+  tileBounds() {
+    const corners = [[0, VIEW_TOP], [SW, VIEW_TOP], [0, VIEW_BOTTOM], [SW, VIEW_BOTTOM]].map(([x, y]) => this.toTile(x, y));
+    const xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
+    return [Math.max(0, Math.floor(Math.min(...xs)) - 3), Math.max(0, Math.floor(Math.min(...ys)) - 3), Math.min(MAPN - 1, Math.ceil(Math.max(...xs)) + 3), Math.min(MAPN - 1, Math.ceil(Math.max(...ys)) + 3)];
+  }
 
-  draw(ui, fog = true, full = false) {
-    const g = this.g, ctx = this.ctx, map = g.map, cam = this.cam;
-    const VX = full ? 0 : VIEW_X, VY = full ? 0 : VIEW_Y, VW = full ? 480 : VIEW_W, VH = full ? 300 : VIEW_H;
-    cam.x = Math.round(cam.x); cam.y = Math.round(cam.y);
-    const ox = VX - cam.x, oy = VY - cam.y;
-    ctx.save();
-    ctx.beginPath(); ctx.rect(VX, VY, VW, VH); ctx.clip();
-    ctx.drawImage(map.canvas, cam.x, cam.y, VW, VH, VX, VY, VW, VH);
+  // ---------- tekenen ----------
+  draw(o, ui, dt) {
+    const g = this.g, map = g.map, fog = !ui || !ui.noFog;
+    this.work(dt > 0.03 ? 4 : 7);
+    this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.2; this.updateFog(); }
+    o.save();
+    o.beginPath(); o.rect(0, VIEW_TOP, SW, VIEW_H); o.clip();
+    o.fillStyle = '#0c0a08'; o.fillRect(0, VIEW_TOP, SW, VIEW_H);
+    for (const [i, j] of this.chunkKeysInView(0)) {
+      const c = this.chunks.get(i + ',' + j);
+      if (c) o.drawImage(c, i * CHUNK_W - ORIGIN_X - this.cam.x, j * CHUNK_H - this.cam.y + VIEW_TOP);
+    }
+    const [x0, y0, x1, y1] = this.tileBounds();
+    const visT = (x, y) => !fog || g.explored[idx(x, y)];
 
-    const tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1), ty0 = Math.max(0, Math.floor(cam.y / TILE) - 1);
-    const tx1 = Math.min(MAPN - 1, Math.ceil((cam.x + VW) / TILE) + 1), ty1 = Math.min(MAPN - 1, Math.ceil((cam.y + VH) / TILE) + 1);
-
+    // waterglinsteringen
+    const tq = Math.floor(g.time * 1.5);
+    o.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (map.terrain[idx(x, y)] !== T.WATER || h2(x * 31 + y, tq) < 0.93) continue;
+      const [sx, sy] = this.toScreen(x + h2(x, tq), y + h2(y, tq));
+      o.beginPath(); o.ellipse(sx, sy, 5, 1.3, 0, 0, 7); o.fill();
+    }
     // decals
     for (const d of g.decals) {
-      if (d.kind === 'rubble') ctx.drawImage(RUBBLE[d.size], d.x + ox, d.y + oy);
-      else { ctx.globalAlpha = Math.max(0, 1 - (g.time - d.t) / 40); ctx.drawImage(CORPSE, Math.round(d.x - 7 + ox), Math.round(d.y - 2 + oy)); ctx.globalAlpha = 1; }
+      if (d.kind === 'rubble') { const r = RUBBLE[d.size], [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE); o.drawImage(r.img, sx - r.ax, sy - r.ay); }
+      else { const [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE); o.globalAlpha = Math.max(0, 1 - (g.time - d.t) / 40); o.drawImage(CORPSE, sx - 22, sy - 12); o.globalAlpha = 1; }
     }
     // stronken
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (map.stump[idx(tx, ty)]) ctx.drawImage(STUMP, tx * TILE + 4 + ox, ty * TILE + 9 + oy);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (map.stump[idx(x, y)] && visT(x, y)) { const [sx, sy] = this.toScreen(x + 0.5, y + 0.5); o.drawImage(STUMP, sx - 15, sy - 12); }
 
-    // alles wat gesorteerd getekend moet worden
-    const list = [];
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const i = idx(tx, ty);
-      if (map.wood[i] > 0) list.push({ y: ty * TILE + 15, tree: TREES[map.treeVar[i]], tx, ty });
+    // selectie op de grond
+    for (const e of g.selection) {
+      if (e.isUnit) {
+        if (e.hidden) continue;
+        const [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE), big = e.stats.speed > 3 || e.kind === 'hero' || e.kind === 'gorbak';
+        o.strokeStyle = e.team === 'human' ? 'rgba(255,255,255,0.95)' : 'rgba(255,90,70,0.95)'; o.lineWidth = 1.6;
+        o.beginPath(); o.ellipse(sx, sy, big ? 18 : 13, big ? 8 : 6, 0, 0, 7); o.stroke();
+      } else {
+        const pts = [[e.tx, e.ty], [e.tx + e.size, e.ty], [e.tx + e.size, e.ty + e.size], [e.tx, e.ty + e.size]].map(([a, b]) => this.toScreen(a, b));
+        poly(o, pts, null, e.team === 'human' ? 'rgba(255,255,255,0.9)' : e.team === 'orc' ? 'rgba(255,90,70,0.9)' : 'rgba(240,220,90,0.9)', 2);
+      }
+    }
+
+    // objecten, op diepte gesorteerd
+    const items = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = idx(x, y);
+      if (!visT(x, y)) continue;
+      if (map.wood[i] > 0) items.push({ d: x + y + 1, k: 0, x, y });
+      else if (map.terrain[i] === T.WALL) items.push({ d: x + y + 1, k: this.towerSet.has(i) ? 2 : 1, x, y });
     }
     for (const b of g.buildings) {
       if (!b.alive || (fog && !g.isVisible(b))) continue;
-      if (b.tx > tx1 || b.ty > ty1 || b.tx + b.size < tx0 || b.ty + b.size < ty0) continue;
-      list.push({ y: (b.ty + b.size) * TILE, b });
+      if (b.tx > x1 + 4 || b.ty > y1 + 4 || b.tx + b.size < x0 || b.ty + b.size < y0) continue;
+      items.push({ d: b.tx + b.ty + 2 * b.size - 1, b });
     }
     for (const u of g.units) {
       if (!u.alive || u.hidden || (fog && !g.isVisible(u))) continue;
-      if (u.x < cam.x - 20 || u.y < cam.y - 20 || u.x > cam.x + VW + 20 || u.y > cam.y + VH + 20) continue;
-      list.push({ y: u.y + 4, u });
+      const tx = u.x / TILE, ty = u.y / TILE;
+      if (tx < x0 - 1 || ty < y0 - 1 || tx > x1 + 1 || ty > y1 + 1) continue;
+      items.push({ d: tx + ty + 0.05, u });
     }
-    list.sort((a, b) => a.y - b.y);
-    const sel = new Set(g.selection);
-    for (const it of list) {
-      if (it.tree) {
-        const x = it.tx * TILE - 4 + ox, y = it.ty * TILE - 6 + oy;
-        ctx.globalAlpha = 0.3; ctx.drawImage(it.tree.shadow, x + 3, y + 3); ctx.globalAlpha = 1;
-        ctx.drawImage(it.tree.img, x, y);
-      } else if (it.b) this.drawBuilding(it.b, ox, oy, sel.has(it.b));
-      else this.drawUnit(it.u, ox, oy, sel.has(it.u));
+    items.sort((a, b) => a.d - b.d);
+    for (const it of items) {
+      if (it.u) this.drawUnit(o, it.u);
+      else if (it.b) this.drawBuilding(o, it.b);
+      else if (it.k === 0) { const tr = TREES[(it.x * 7 + it.y * 3) % TREES.length], [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5); o.drawImage(tr.img, sx - tr.ax, sy - tr.ay); }
+      else if (it.k === 1) { const [sx, sy] = this.toScreen(it.x, it.y); o.drawImage(WALL_BLOCK.img, sx - WALL_BLOCK.ax, sy - WALL_BLOCK.ay); }
+      else { const tw = WALL_TOWER.orc, [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5); o.drawImage(tw.img, sx - tw.ax, sy - tw.ay); }
     }
 
-    // projectielen
+    // projectielen (met boogbaan)
     for (const p of g.projectiles) {
-      const c = Math.cos(p.ang || 0), s = Math.sin(p.ang || 0);
-      if (p.type === 'arrow') {
-        for (let i = 0; i < 6; i++) { ctx.fillStyle = i === 0 ? '#e8e8f0' : '#c8a878'; ctx.fillRect(Math.round(p.x + ox - c * i), Math.round(p.y + oy - s * i), 1, 1); }
-      } else {
-        const a = p.spin;
-        for (let i = -3; i <= 3; i++) { ctx.fillStyle = Math.abs(i) === 3 ? '#d0d0d8' : '#7a5a34'; ctx.fillRect(Math.round(p.x + ox + Math.cos(a) * i), Math.round(p.y + oy + Math.sin(a) * i), 1, 1); }
-      }
+      const ox = p.ox ?? p.x, oy = p.oy ?? p.y;
+      const tot = Math.hypot(p.tx - ox, p.ty - oy) || 1, rem = Math.hypot(p.tx - p.x, p.ty - p.y);
+      const prog = Math.max(0, Math.min(1, 1 - rem / tot)), z = Math.sin(Math.PI * prog) * Math.min(60, tot * 0.35) + 18;
+      const [sx, sy] = this.toScreen(p.x / TILE, p.y / TILE), [tx2, ty2] = this.toScreen(p.tx / TILE, p.ty / TILE);
+      const ang = Math.atan2(ty2 - sy - (prog < 0.5 ? -20 : 20), tx2 - sx);
+      if (p.type === 'arrow') { o.strokeStyle = '#e8dcc0'; o.lineWidth = 1.6; o.beginPath(); o.moveTo(sx, sy - z); o.lineTo(sx - Math.cos(ang) * 12, sy - z - Math.sin(ang) * 12); o.stroke(); }
+      else { o.save(); o.translate(sx, sy - z); o.rotate(p.spin); o.strokeStyle = '#7a5a34'; o.lineWidth = 2; o.beginPath(); o.moveTo(-7, 0); o.lineTo(7, 0); o.stroke(); o.fillStyle = '#d0d0d8'; o.fillRect(5, -3, 4, 6); o.restore(); }
     }
-    // deeltjes
+    // deeltjes (x/y van het spel = grondpositie bij ontstaan, verschuiving = hoogte)
     for (const p of g.particles) {
-      const x = Math.round(p.x + ox), y = Math.round(p.y + oy);
-      if (p.kind === 'blood') { ctx.fillStyle = '#b01818'; ctx.fillRect(x, y, 1, 1); }
-      else if (p.kind === 'chip') { ctx.fillStyle = '#a07848'; ctx.fillRect(x, y, 1, 1); }
-      else if (p.kind === 'smoke') { const r = Math.round(2 + (1.5 - p.life) * 2); ctx.fillStyle = p.life > 0.8 ? '#6e6e6e' : '#8a8a8a'; ctx.globalAlpha = Math.min(1, p.life); ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
-      else if (p.kind === 'fire') { ctx.fillStyle = p.life > 0.8 ? '#f8d848' : p.life > 0.4 ? '#f07818' : '#c02810'; ctx.fillRect(x, y, 2, 2); }
+      if (p.gx === undefined) { p.gx = p.x; p.gy = p.y; }
+      const [sx, sy] = this.toScreen(p.gx / TILE, p.gy / TILE);
+      const x = sx + (p.x - p.gx) * 1.6, y = sy - 14 - (p.gy - p.y) * 1.6;
+      if (p.kind === 'blood') { o.fillStyle = '#b01818'; o.fillRect(x, y, 2, 2); }
+      else if (p.kind === 'chip') { o.fillStyle = '#b08050'; o.fillRect(x, y, 2, 2); }
+      else if (p.kind === 'smoke') { const r = 5 + (1.6 - p.life) * 8; o.fillStyle = `rgba(110,110,110,${Math.min(0.5, p.life * 0.4)})`; o.beginPath(); o.arc(x, y - 30, r, 0, 7); o.fill(); }
+      else if (p.kind === 'fire') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.8 ? 'rgba(255,230,120,0.9)' : p.life > 0.4 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.6)'; o.beginPath(); o.arc(x, y - 30, 4, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
     }
     // klikmarkeringen
     for (const m of this.markers) {
-      const k = Math.max(0, 1 - (g.time - m.t) / 0.5), r = Math.round(2 + k * 4);
-      ctx.fillStyle = m.color;
-      for (let i = -r; i <= r; i++) { ctx.fillRect(m.x + ox + i, m.y + oy + i, 1, 1); ctx.fillRect(m.x + ox + i, m.y + oy - i, 1, 1); }
+      const k = Math.max(0, 1 - (g.time - m.t) / 0.5), [sx, sy] = this.toScreen(m.tx, m.ty);
+      o.strokeStyle = m.color; o.lineWidth = 2; o.globalAlpha = k; o.beginPath(); o.ellipse(sx, sy, 6 + (1 - k) * 14, 3 + (1 - k) * 7, 0, 0, 7); o.stroke(); o.globalAlpha = 1;
     }
     this.markers = this.markers.filter(m => g.time - m.t < 0.5);
 
-    // fog of war
+    // fog of war (zachte randen door de ruit-transformatie)
     if (fog) {
-      const V = g.visible, E = g.explored;
-      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-        const i = idx(tx, ty), x = tx * TILE + ox, y = ty * TILE + oy;
-        if (!E[i]) {
-          const edge = (tx > 0 && E[i - 1]) || (tx < MAPN - 1 && E[i + 1]) || (ty > 0 && E[i - MAPN]) || (ty < MAPN - 1 && E[i + MAPN]);
-          if (edge) ctx.drawImage(this.D75, x, y); else { ctx.fillStyle = '#000'; ctx.fillRect(x, y, TILE, TILE); }
-        } else if (!V[i]) {
-          ctx.drawImage(this.D50, x, y);
-        }
-      }
+      const [ox, oy] = this.toScreen(0, 0);
+      o.save(); o.transform(TW, TH, -TW, TH, ox, oy); o.imageSmoothingEnabled = true; o.drawImage(this.fog, 0, 0); o.restore();
     }
 
+    // levensbalken van de selectie
+    for (const e of g.selection) {
+      if (!e.alive || (e.isUnit && e.hidden) || e.kind === 'goldmine') continue;
+      let sx, sy, w;
+      if (e.isUnit) { [sx, sy] = this.toScreen(e.x / TILE, e.y / TILE); sy -= e.kind === 'gorbak' ? 60 : e.stats.speed > 3 || e.kind === 'hero' ? 54 : 44; w = 30; }
+      else { [sx, sy] = this.toScreen(e.tx + e.size / 2, e.ty + e.size / 2); sy -= 60 + e.size * 18; w = 60; }
+      this.hpBar(o, sx, sy, w, e.hp / e.maxHp, e.team);
+    }
     // schadegetallen
-    for (const f of g.floaters) if (!fog || g.visible[idx(Math.floor(f.x / TILE), Math.floor(f.y / TILE))]) this.text(f.text, f.x + ox, f.y + oy, f.color, 7, 'center');
-
-    // gebouw plaatsen
-    if (ui && ui.placing) {
-      const s = BUILDINGS[ui.placing];
-      const [wx, wy] = this.toWorld(ui.mouse.x, ui.mouse.y);
-      const bx = Math.floor(wx / TILE - s.size / 2 + 0.5), by = Math.floor(wy / TILE - s.size / 2 + 0.5);
-      ui.placeTile = [bx, by];
-      ctx.globalAlpha = 0.6; ctx.drawImage(BUILDING_SPRITES[ui.placing].img, bx * TILE - 1 + ox, by * TILE - 1 + oy); ctx.globalAlpha = 0.35;
-      for (let j = 0; j < s.size; j++) for (let i = 0; i < s.size; i++) {
-        ctx.fillStyle = map.canBuild(bx + i, by + j, 1) && E_ok(g, bx + i, by + j) ? '#30ff30' : '#ff3030';
-        ctx.fillRect((bx + i) * TILE + ox, (by + j) * TILE + oy, TILE, TILE);
-      }
-      ctx.globalAlpha = 1;
+    o.textAlign = 'center'; o.font = 'bold 17px Georgia, serif';
+    for (const f of g.floaters) {
+      if (fog && !g.visible[idx(Math.floor(f.x / TILE), Math.floor(f.y / TILE))]) continue;
+      const [sx, sy] = this.toScreen(f.x / TILE, (f.y + 10) / TILE), lift = (0.9 - f.life) * 40;
+      o.lineWidth = 3; o.strokeStyle = '#000'; o.strokeText(f.text, sx, sy - 40 - lift); o.fillStyle = f.color; o.fillText(f.text, sx, sy - 40 - lift);
     }
-    // sleepkader
+
+    if (ui && ui.placing) this.drawGhost(o, ui);
     if (ui && ui.drag && ui.dragging) {
-      const x0 = Math.min(ui.drag.x, ui.mouse.x), y0 = Math.min(ui.drag.y, ui.mouse.y);
-      const w = Math.abs(ui.mouse.x - ui.drag.x), h = Math.abs(ui.mouse.y - ui.drag.y);
-      ctx.strokeStyle = '#3cff3c'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, w, h);
+      const x = Math.min(ui.drag.x, ui.mouse.x), y = Math.min(ui.drag.y, ui.mouse.y), w = Math.abs(ui.mouse.x - ui.drag.x), h = Math.abs(ui.mouse.y - ui.drag.y);
+      o.fillStyle = 'rgba(255,255,255,0.06)'; o.fillRect(x, y, w, h);
+      o.strokeStyle = 'rgba(255,255,255,0.9)'; o.lineWidth = 1.5; o.strokeRect(x + 0.5, y + 0.5, w, h);
     }
-    // berichten linksboven in beeld
-    const msgs = full ? [] : g.messages.filter(m => g.time - m.t < 7);
-    msgs.forEach((m, i) => this.text(m.text, VIEW_X + 4, VIEW_Y + 8 + i * 9, m.color, 8));
-    ctx.restore();
+    o.restore();
   }
 
-  drawBuilding(b, ox, oy, selected) {
-    const ctx = this.ctx, spr = BUILDING_SPRITES[b.kind];
-    const x = b.tx * TILE - 1 + ox, y = b.ty * TILE - 1 + oy, w = spr.img.width, h = spr.img.height;
+  hpBar(o, x, y, w, f, team) {
+    o.fillStyle = 'rgba(0,0,0,0.7)'; o.fillRect(x - w / 2 - 1, y - 1, w + 2, 6);
+    o.fillStyle = team === 'orc' ? '#e04030' : f > 0.5 ? '#40c030' : f > 0.25 ? '#e0c020' : '#e03020';
+    o.fillRect(x - w / 2, y, Math.max(1, w * Math.max(0, f)), 4);
+  }
+
+  drawBuilding(o, b) {
+    const art = BUILD[b.kind], [sx, sy] = this.toScreen(b.tx, b.ty);
+    const x = Math.round(sx - art.ax), y = Math.round(sy - art.ay);
     if (b.built) {
-      ctx.globalAlpha = 0.35; ctx.drawImage(spr.shadow, x + 3, y + 3); ctx.globalAlpha = 1;
-      ctx.drawImage(spr.img, x, y);
-    } else {
-      const px = b.size * TILE;
-      ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + 2, y + h - px * 0.4, w - 4, px * 0.4 - 2);
-      if (b.progress > 0.25) {
-        const vh = Math.round(h * Math.min(1, (b.progress - 0.25) / 0.75));
-        ctx.drawImage(spr.img, 0, h - vh, w, vh, x, y + h - vh, w, vh);
-      }
-      ctx.fillStyle = '#8a6038';
-      for (let i = 3; i < w - 2; i += 8) ctx.fillRect(x + i, y + 4, 1, h - 6);
-      for (let j = 6; j < h - 2; j += 7) ctx.fillRect(x + 2, y + j, w - 4, 1);
+      o.drawImage(art.img, x, y);
+      if (b.flash > 0) { o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.25; o.drawImage(art.img, x, y); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; }
+      return;
     }
-    if (b.flash > 0) { ctx.globalAlpha = 0.5; ctx.drawImage(spr.white, x, y); ctx.globalAlpha = 1; }
-    if (selected) {
-      ctx.strokeStyle = b.team === 'human' ? '#3cff3c' : b.team === 'orc' ? '#ff3c3c' : '#f0e040';
-      ctx.strokeRect(b.tx * TILE + ox + 0.5, b.ty * TILE + oy + 0.5, b.size * TILE - 1, b.size * TILE - 1);
-      if (b.rally && b.team === 'human') {
-        const rx = b.rally.tx * TILE + 8 + ox, ry = b.rally.ty * TILE + 8 + oy;
-        ctx.fillStyle = '#3a2a1a'; ctx.fillRect(rx, ry - 8, 1, 9);
-        ctx.fillStyle = '#3cff3c'; ctx.fillRect(rx + 1, ry - 8, 4, 3);
-      }
+    const pts = [[b.tx, b.ty], [b.tx + b.size, b.ty], [b.tx + b.size, b.ty + b.size], [b.tx, b.ty + b.size]].map(([a, c]) => this.toScreen(a, c));
+    poly(o, pts, '#7a5a34', '#3a2414', 2);
+    if (b.progress > 0.2) {
+      const h = art.img.height, vis = Math.round(h * Math.min(1, (b.progress - 0.2) / 0.8));
+      o.drawImage(art.img, 0, h - vis, art.img.width, vis, x, y + h - vis, art.img.width, vis);
     }
+    o.strokeStyle = '#8a6038'; o.lineWidth = 2;
+    const hgt = 30 + b.size * 12;
+    for (const p of pts) { o.beginPath(); o.moveTo(p[0], p[1]); o.lineTo(p[0], p[1] - hgt); o.stroke(); }
+    for (let k = 1; k <= 3; k++) { o.beginPath(); o.moveTo(pts[3][0], pts[3][1] - hgt * k / 3); o.lineTo(pts[2][0], pts[2][1] - hgt * k / 3); o.lineTo(pts[1][0], pts[1][1] - hgt * k / 3); o.stroke(); }
   }
 
-  drawUnit(u, ox, oy, selected) {
-    const ctx = this.ctx, set = UNIT_SPRITES[u.sprite] || UNIT_SPRITES[u.stats.sprite];
+  drawUnit(o, u) {
+    const art = UNITS_ART[u.sprite] || UNITS_ART[u.stats.sprite];
     const moving = u.path && u.path.length;
     let f = 0;
-    if (u.atkAnim > 0) f = 2;
-    else if (u.chopping) f = Math.floor(this.g.time * 4) % 2 ? 2 : 0;
-    else if (moving) f = Math.floor(u.walk * 6) % 2;
-    const img = set[u.dir][f];
-    const scale = u.kind === 'gorbak' ? 1.5 : 1;
-    const w = Math.round(set.w * scale), h = Math.round(set.h * scale);
-    const x = Math.round(u.x - w / 2 + ox), y = Math.round(u.y - h + 5 + oy - (f === 1 ? 1 : 0));
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.fillRect(Math.round(u.x + ox) - 4, Math.round(u.y + oy) + 3, 9, 2);
-    ctx.fillRect(Math.round(u.x + ox) - 3, Math.round(u.y + oy) + 2, 7, 4);
-    ctx.drawImage(img, x, y, w, h);
-    if (selected) {
-      ctx.strokeStyle = u.team === 'human' ? '#3cff3c' : '#ff3c3c';
-      ctx.strokeRect(x - 1.5, y - 1.5, w + 2, h + 2);
-      const hp = u.hp / u.maxHp;
-      ctx.fillStyle = '#300'; ctx.fillRect(x, y - 4, w, 2);
-      ctx.fillStyle = hp > 0.5 ? '#40d030' : hp > 0.25 ? '#e0c020' : '#e03020'; ctx.fillRect(x, y - 4, Math.max(1, Math.round(w * hp)), 2);
+    if (u.atkAnim > 0) f = 3;
+    else if (u.chopping) f = Math.floor(this.g.time * 4) % 2 ? 3 : 0;
+    else if (moving) f = 1 + (Math.floor(u.walk * 6) % 2);
+    const img = art[u.dir][f], [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE);
+    const sc = u.kind === 'gorbak' ? 1.35 : 1;
+    o.drawImage(img, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
+  }
+
+  drawGhost(o, ui) {
+    const s = BUILDINGS[ui.placing], [tx, ty] = this.toTile(ui.mouse.x, ui.mouse.y);
+    const bx = Math.floor(tx - s.size / 2 + 0.5), by = Math.floor(ty - s.size / 2 + 0.5);
+    ui.placeTile = [bx, by];
+    const g = this.g;
+    for (let j = 0; j < s.size; j++) for (let i = 0; i < s.size; i++) {
+      const cx = Math.max(0, Math.min(MAPN - 1, bx + i)), cy = Math.max(0, Math.min(MAPN - 1, by + j));
+      const ok = g.map.canBuild(bx + i, by + j, 1) && g.explored[idx(cx, cy)];
+      poly(o, [[bx + i, by + j], [bx + i + 1, by + j], [bx + i + 1, by + j + 1], [bx + i, by + j + 1]].map(([a, b]) => this.toScreen(a, b)), ok ? 'rgba(60,255,60,0.35)' : 'rgba(255,50,50,0.4)');
     }
+    const art = BUILD[ui.placing], [sx, sy] = this.toScreen(bx, by);
+    o.globalAlpha = 0.6; o.drawImage(art.img, sx - art.ax, sy - art.ay); o.globalAlpha = 1;
+  }
+
+  // ---------- selectie-hulp voor de invoer ----------
+  unitAt(sx, sy, filter) {
+    let best = null, bd = 1e9;
+    for (const u of this.g.units) {
+      if (!u.alive || u.hidden || !filter(u)) continue;
+      const [x, y] = this.toScreen(u.x / TILE, u.y / TILE);
+      const dx = sx - x, dy = sy - (y - 16);
+      if (Math.abs(dx) < 14 && dy > -26 && dy < 18) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = u; } }
+    }
+    return best;
+  }
+  buildingAt(sx, sy, filter) {
+    const [tx, ty] = this.toTile(sx, sy);
+    const direct = this.g.buildingAt(Math.floor(tx), Math.floor(ty));
+    if (direct && filter(direct)) return direct;
+    let best = null, bd = -1;
+    for (const b of this.g.buildings) {
+      if (!b.alive || !filter(b)) continue;
+      const [, ny] = this.toScreen(b.tx, b.ty), [wx] = this.toScreen(b.tx, b.ty + b.size), [ex] = this.toScreen(b.tx + b.size, b.ty), [, syy] = this.toScreen(b.tx + b.size, b.ty + b.size);
+      const top = ny - 30 - b.size * 20;
+      if (sx >= wx && sx <= ex && sy >= top && sy <= syy) { const d = b.tx + b.ty; if (d > bd) { bd = d; best = b; } }
+    }
+    return best;
   }
 }
-
-function E_ok(g, x, y) { return x >= 0 && y >= 0 && x < MAPN && y < MAPN && g.explored[idx(x, y)]; }

@@ -61,6 +61,8 @@ export class Game {
     this.setup();
     this.ai = new OrcAI(this);
     this.updateFog(true);
+    // de eigen goudmijn is vanaf het begin bekend
+    for (let y = 63; y < 72; y++) for (let x = 83; x < 92; x++) this.explored[idx(x, y)] = 1;
   }
 
   // ---------- opbouw van de beginsituatie ----------
@@ -346,7 +348,7 @@ export class Game {
   }
 
   shoot(u, t, dmg, type) {
-    this.projectiles.push({ x: u.x, y: u.y - 6, target: t, tx: t.x, ty: t.y - 4, dmg, type, src: u, speed: type === 'arrow' ? 180 : 140, spin: 0 });
+    this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: t, tx: t.x, ty: t.y, dmg, type, src: u, speed: type === 'arrow' ? 180 : 140, spin: 0 });
     this.sfx(type === 'arrow' ? 'arrow' : 'throw');
   }
 
@@ -583,7 +585,7 @@ export class Game {
         }
         if (best) {
           b.cd = atk.cd;
-          this.projectiles.push({ x: b.x, y: b.y - b.size * 8, target: best, tx: best.x, ty: best.y, dmg: atk.dmg, type: atk.ranged, src: b, speed: 170, spin: 0 });
+          this.projectiles.push({ x: b.x, y: b.y, ox: b.x, oy: b.y, target: best, tx: best.x, ty: best.y, dmg: atk.dmg, type: atk.ranged, src: b, speed: 170, spin: 0 });
           this.sfx('arrow');
         } else b.cd = 0.3;
       }
@@ -598,7 +600,7 @@ export class Game {
   // ---------- projectielen & deeltjes ----------
   updateProjectiles(dt) {
     for (const p of this.projectiles) {
-      if (p.target.alive) { p.tx = p.target.x; p.ty = p.target.y - 4; }
+      if (p.target.alive) { p.tx = p.target.x; p.ty = p.target.y; }
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
       p.spin += dt * 20;
       p.ang = Math.atan2(dy, dx);

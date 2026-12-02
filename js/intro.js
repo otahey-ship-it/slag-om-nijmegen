@@ -53,7 +53,7 @@ function flame(ctx, x, y, w, t, seed, scale = 1) {
 
 // ---------------- Scène 1: Nijmegen in vlammen ----------------
 const NIGHT = ['#08081a', '#10102c', '#1c163a', '#2c1a40', '#44203e', '#62262e', '#82321e', '#a24418'].map(C);
-const FIRES = [{ x: 95, y: 150 }, { x: 182, y: 147 }, { x: 262, y: 151 }, { x: 318, y: 150 }, { x: 372, y: 98 }, { x: 412, y: 149 }, { x: 150, y: 165 }];
+export const FIRES = [{ x: 95, y: 150 }, { x: 182, y: 147 }, { x: 262, y: 151 }, { x: 318, y: 150 }, { x: 372, y: 98 }, { x: 412, y: 149 }, { x: 150, y: 165 }];
 const TOWERS = [{ x: 52, w: 16, top: 130 }, { x: 140, w: 14, top: 138 }, { x: 300, w: 14, top: 136 }, { x: 432, w: 16, top: 128 }];
 
 function nijmegenPixel(x, y) {
@@ -662,6 +662,16 @@ export class Intro {
     this.t += dt; this.lineT += dt; this.sceneT += dt;
     this.fade = Math.max(0, this.fade - dt * 1.6);
     if (this.typed >= this.lineObj.t.length && this.lineT > this.lineObj.t.length / 40 + 3.5) this.next();
+  }
+
+  // alleen de scène (zonder tekstvak), voor de filmische weergave
+  drawScene(ctx, t = this.t, bg = this.cur.bg) {
+    ctx.drawImage(this.bgs[bg], 0, 0);
+    if (bg === 'nijmegen') this.drawNijmegen(ctx, t);
+    else if (bg === 'gorbak') this.drawGorbak(ctx, t);
+    else if (bg === 'burcht') this.drawBurcht(ctx, t);
+    else if (bg === 'poort') this.drawPoort(ctx, t);
+    else this.drawDawn(ctx, t);
   }
 
   draw(ctx) {
