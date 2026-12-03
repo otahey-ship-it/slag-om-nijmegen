@@ -86,15 +86,15 @@ export class UI {
       const byAb = [];
       for (const u of units) {
         if (!u.ability || !g.abilityAllowed(u)) continue;
-        const k = u.stats.hero ? 'h' + u.id : u.stats.ability, e = byAb.find(x => x.k === k);
+        const k = u.stats.hero ? 'h' + u.id : u.abilityKey, e = byAb.find(x => x.k === k);
         if (!e) byAb.push({ k, u }); else if (e.u.abilityCd > 0 && u.abilityCd <= 0) e.u = u;
       }
       byAb.slice(0, ABILITY_KEYS.length).forEach(({ u }, i) => {
         const a = u.ability;
-        out.push({ slot: 5 + i, icon: u.stats.ability, label: u.stats.hero ? `${a.name} (${u.name})` : a.name, desc: a.text, cdTotal: a.cd, unit: u, key: ABILITY_KEYS[i], enabled: true,
+        out.push({ slot: 5 + i, icon: u.abilityKey, label: u.stats.hero ? `${a.name} (${u.name})` : a.name, desc: a.text, cdTotal: a.cd, unit: u, key: ABILITY_KEYS[i], enabled: true,
           act: () => {
             if (u.abilityCd > 0) { g.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); this.s.play('error'); return; }
-            if (a.target) { this.targeting = 'spell'; this.spellUnit = u; this.spellText = u.stats.ability === 'kruitvat' ? 'Klik waar het kruitvat moet komen' : 'Klik waar de vuurbal moet landen'; } else g.useAbility(u);
+            if (a.target) { this.targeting = 'spell'; this.spellUnit = u; this.spellText = u.abilityKey === 'kruitvat' ? 'Klik waar het kruitvat moet komen' : 'Klik waar de vuurbal moet landen'; } else g.useAbility(u);
           } });
       });
       return out;

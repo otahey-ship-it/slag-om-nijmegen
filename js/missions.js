@@ -1,8 +1,8 @@
 // Campagne: de zes missies, en de scripts die een missie aansturen.
 // Een missiescript vervangt de ork-AI: het regelt golven, doelen, tips en winst/verlies.
 import { TILE } from './util.js';
-import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, SCHOENENDIEF, BUILDINGS } from './config.js';
-import { T } from './map.js';
+import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, SCHOENENDIEF, SCHADUW, BUILDINGS } from './config.js';
+import { T, CITY } from './map.js';
 
 export const MISSIONS = [
   {
@@ -1073,6 +1073,202 @@ export class SchoenendiefScript extends Script {
   onWin() { this.msg('Knekkenbreut: "Mijn gouden gevechtsschoenen! Nu gaan de orks pas echt rennen."', '#b8e8a0'); }
 }
 
+// ======================================================================
+// Vriendenmissie: Schaduw over Nijmegen (de Arend)
+// Alleen, bij nacht, door de bezette stad. Orks die de Arend te lang zien, slaan alarm.
+// Een ork die niets doorheeft, gaat met één sluipsteek neer.
+// ======================================================================
+const NM = {
+  start: [8, 47], breach: [[4, 33], [4, 34]], plans: [30, 19], powder: [17, 29], exit: [21, 8], gate: [[20, 12], [21, 12], [22, 12]],
+  patrols: [[[8, 18], [8, 39]], [[20, 19], [20, 38]], [[28, 26], [36, 31], [28, 37]]],
+  boss: [[12, 16], [29, 23], [34, 38], [13, 40]],
+};
+export class SchaduwScript extends Script {
+  constructor() {
+    super('De Arend: Schaduw over Nijmegen', { x0: 0, y0: 0, x1: 46, y1: 50 }, { build: [], units: [], abilities: ['rookbom'] });
+    this.alarm = false; this.alarms = 0; this.lastSeen = -99; this.hunters = 0; this.smokeUntil = -1; this.smokeAt = null;
+    this.got = { plans: false, boom: false, key: false, out: false }; this.fuseT = 0; this.douseT = {}; this.camStart = [10, 44];
+    this.objectives = [
+      { text: () => 'Steel Gorbaks krijgsplannen voor de burcht op het Valkhof', done: () => this.got.plans },
+      { text: () => this.got.boom ? 'Blaas het kruitmagazijn op' : `Blaas het kruitmagazijn bij de kazerne op${this.fuseT > 0 ? ` (lont aansteken: ${Math.min(100, Math.round(this.fuseT / 2.5 * 100))}%)` : ''}`, done: () => this.got.boom },
+      { text: () => 'Versla Grauwoog de Speurder en pak de sleutel van de waterpoort', done: () => this.got.key },
+      { text: () => 'Ontsnap via de waterpoort naar de boot op de Waal', done: () => this.got.out },
+    ];
+  }
+  get status() { return this.alarm ? 'ALARM! verstop je' : this.t < this.smokeUntil ? 'in de rook' : `onopgemerkt · ${this.alarms}x gezien`; }
+
+  setup(g) {
+    g.darkness = 1; g.sightMul = 0.6; g.players.human.gold = 0; g.players.human.wood = 0;
+    const m = g.map;
+    // een vergeten gat in de westelijke stadsmuur, en een dichte waterpoort aan de Waal
+    for (const [x, y] of NM.breach) m.terrain[idx(x, y)] = T.DIRT;
+    for (const [x, y] of NM.gate) m.terrain[idx(x, y)] = T.WALL;
+    m.renderMinimap();
+    const a = this.arend = g.hero = this.units('arend', 'human', [NM.start])[0];
+    a.abilityId = 'rookbom'; a.sneak = true; a.holdFire = true; a.noFood = true; a.maxHp = a.hp = SCHADUW.hp;
+    // de stad
+    g.addBuilding('greathall', 'orc', 31, 14, true);
+    this.place('orcbarracks', 'orc', 14, 30); this.place('orcbarracks', 'orc', 26, 33);
+    for (const [x, y] of [[8, 36], [24, 21], [15, 16], [10, 25], [32, 37]]) this.place('pigfarm', 'orc', x, y);
+    for (const [x, y] of [[24, 39], [35, 23], [17, 13], [27, 18]]) { const b = this.place('orctower', 'orc', x, y); if (b) b.brazier = true; }
+    this.planU = this.units('plannen', 'neutral', [NM.plans])[0];
+    this.powderU = this.units('kruitstapel', 'neutral', [NM.powder])[0];
+    // vaste wachten
+    this.units('grunt', 'orc', [[29, 21], [33, 20], [21, 14], [22, 15], [36, 27], [18, 27]]);
+    this.units('spear', 'orc', [[33, 19], [20, 40], [23, 40], [12, 33]]);
+    this.units('peon', 'orc', [[12, 21], [13, 22], [25, 25]]);
+    // patrouilles
+    this.patrols = NM.patrols.map(pts => ({ pts, i: 0, units: this.units('grunt', 'orc', [pts[0], [pts[0][0] + 1, pts[0][1]]]) }));
+    const boss = this.units('grauwoog', 'orc', [NM.boss[0]])[0]; boss.lantern = true; this.boss = boss;
+    this.patrols.push({ pts: NM.boss, i: 0, units: [boss, ...this.units('wolf', 'orc', [[NM.boss[0][0] + 1, NM.boss[0][1] + 1]])] });
+    for (const u of this.orcs()) u.susp = 0;
+    g.explore(0, 43, 14, 50);
+  }
+
+  tick(dt) {
+    const g = this.g, S = SCHADUW, a = this.arend;
+    this.once('start', () => {
+      this.msg('De Arend: "...Nijmegen. Mijn stad. Ze zullen me niet eens horen."', '#c8d0e8');
+      this.msg('Sluip de stad in. Er zit een gat in de westmuur, daar is het donker.');
+      this.tip('Orks die je te lang zien, slaan alarm. Stilstaan helpt, vuurkorven verraden je.');
+      this.tip('Een ork die niets doorheeft, gaat met één mes neer. Je gooit alleen als jij het zegt.');
+      this.tip('Sta even naast een vuurkorf om hem te doven. Q: rookbom.');
+      g.pings.push({ x: 4, y: 33.5, t: g.time, color: '#c8d0e8' });
+    });
+    if (this.boss && this.boss.alive && g.isVisible(this.boss)) this.once('bossSeen', () => {
+      this.msg('Daar loopt Grauwoog de Speurder, met zijn lantaarn. Hij ruikt je van ver.', '#ff9070');
+      this.tip('Wacht stil langs zijn route en gooi als hij langskomt. Dan meteen een rookbom en weer verstoppen.');
+    });
+    if (!a.alive) return;
+    // hoe zichtbaar is de Arend?
+    const moved = Math.hypot(a.x - (this.lx || a.x), a.y - (this.ly || a.y)); this.lx = a.x; this.ly = a.y;
+    const still = moved < 0.3, inSmoke = this.t < this.smokeUntil && this.smokeAt && Math.hypot(a.x / TILE - this.smokeAt[0], a.y / TILE - this.smokeAt[1]) < ABILITIES_SMOKE_R;
+    const fires = g.buildings.filter(b => b.alive && b.brazier && !b.doused);
+    const lit = fires.some(b => Math.hypot(b.tx + 1 - a.x / TILE, b.ty + 1 - a.y / TILE) < S.light + 1);
+    const diff = g.diff.orcDmg;
+    // vuurkorf doven als hij er ongezien naast staat
+    for (const b of fires) {
+      if (Math.hypot(b.tx + 1 - a.x / TILE, b.ty + 1 - a.y / TILE) < 2.4 && !this.alarm) {
+        this.douseT[b.id] = (this.douseT[b.id] || 0) + dt;
+        if (this.douseT[b.id] > 1.5) { b.doused = true; g.floaters.push({ x: b.x, y: b.y - 40, text: 'psssst', color: '#a0b0c0', life: 1.4 }); for (let i = 0; i < 8; i++) g.particles.push({ kind: 'smoke', x: b.x, y: b.y - 30, vx: (Math.random() - 0.5) * 16, vy: -20 - Math.random() * 15, life: 1.2 }); this.once('doused', () => this.tip('Vuurkorf gedoofd. Hier ben je nu een stuk minder zichtbaar.')); }
+      } else this.douseT[b.id] = 0;
+    }
+    // orks merken je op
+    for (const o of this.orcs()) {
+      const d = Math.hypot(o.x - a.x, o.y - a.y) / TILE;
+      if (d > 10) { o.susp = Math.max(0, (o.susp || 0) - dt); continue; }
+      let R = S.see * diff * (still ? S.still : 1) * (lit ? S.fire : 1) * (o.kind === 'grauwoog' ? S.boss : 1) * (o.stats.worker ? 0.8 : 1);
+      if (inSmoke) R = 0;
+      if (d < R && !this.alarm && this.t > (this.graceUntil || 0)) {
+        o.susp = (o.susp || 0) + dt * S.notice * (1 + 2 * (1 - d / R));
+        if (o.susp > 0.35 && !(o.qT > this.t)) { o.qT = this.t + 3; g.floaters.push({ x: o.x, y: o.y - 26, text: '?', color: '#ffe080', life: 1 }); }
+        if (o.susp >= 1) this.spotted(o);
+      } else o.susp = Math.max(0, (o.susp || 0) - dt * 0.5);
+    }
+    for (const o of this.orcs()) if (o.coughUntil > this.t) { o.order = null; o.path = null; }
+    // alarm: wie jaagt er nog op je?
+    if (this.alarm) {
+      for (const o of this.orcs()) if (o.order && o.order.target === a) o.hunting = true;
+      if (!inSmoke && this.orcs().some(o => o.hunting && Math.hypot(o.x - a.x, o.y - a.y) / TILE < 6)) this.lastSeen = this.t;
+      if (this.t - this.lastSeen > S.lose) this.calm('Ze zijn je kwijt. Terug de schaduw in.');
+    }
+    // opdrachten
+    if (!this.got.plans && this.planU.alive && this.near(a, NM.plans[0] + 0.5, NM.plans[1] + 0.5, 1.6)) {
+      this.got.plans = true; this.planU.alive = false; g.sfx('done');
+      this.msg('De krijgsplannen van Gorbak! Hier staat precies waar zijn troepen zitten.', '#ffe080');
+    }
+    if (!this.got.boom && !this.fuseLit) {
+      if (this.near(a, NM.powder[0] + 0.5, NM.powder[1] + 0.5, 1.9)) {
+        this.fuseT += dt;
+        if (this.fuseT >= 2.5) {
+          this.fuseLit = true; this.powderU.alive = false;
+          g.bombs.push({ x: this.powderU.x, y: this.powderU.y, at: g.time + S.fuse, team: 'human', radius: S.blast.radius, dmg: S.blast.dmg, big: true });
+          this.later(S.fuse, 'boom');
+          this.msg(`De lont brandt! Wegwezen, over ${S.fuse} seconden gaat het de lucht in.`, '#ffb060'); g.sfx('place');
+        }
+      } else this.fuseT = Math.max(0, this.fuseT - dt * 0.5);
+    }
+    if (!this.got.key && this.boss && !this.boss.alive) {
+      this.got.key = true; g.sfx('done');
+      for (const [x, y] of NM.gate) g.map.terrain[idx(x, y)] = T.DIRT;
+      g.map.renderMinimap(); g.mapDirty = true;
+      this.msg('De sleutel van de waterpoort! De poort aan de Waal staat open.', '#ffe080');
+    }
+    if (this.got.plans && this.got.boom && this.got.key && !this.got.out) {
+      this.once('toBoat', () => { this.msg('Alles gedaan. Nu naar de boot bij de waterpoort, in het noorden!', '#ffe2a0'); g.pings.push({ x: NM.exit[0], y: NM.exit[1], t: g.time, color: '#ffe080' }); g.explore(NM.exit[0] - 2, NM.exit[1] - 2, NM.exit[0] + 2, NM.exit[1] + 2); });
+      if (this.near(a, NM.exit[0], NM.exit[1], 2.5)) this.got.out = true;
+    }
+  }
+
+  spotted(o) {
+    const g = this.g, a = this.arend;
+    g.floaters.push({ x: o.x, y: o.y - 30, text: '!', color: '#ff5040', life: 1.6 });
+    if (this.alarm) return;
+    this.alarm = true; this.alarms++; this.lastSeen = this.t; a.sneak = false;
+    this.msg(this.alarms === 1 ? 'GEZIEN! Alarm! Ren weg, verstop je of gooi een rookbom (Q).' : 'Gezien! Alarm!', '#ff7060'); g.sfx('alert');
+    for (const e of this.orcs()) if (!e.stats.worker && (e === o || Math.hypot(e.x - a.x, e.y - a.y) / TILE < 9)) { e.hunting = true; e.order = { type: 'attack', target: a }; e.path = null; }
+    // een hoorn: wolfrijders uit de kazerne gaan op jacht
+    const bar = g.buildings.find(b => b.alive && b.team === 'orc' && b.kind === 'orcbarracks');
+    if (bar && this.hunters < SCHADUW.hunters) {
+      this.hunters++;
+      const w = g.addUnit('wolf', 'orc', bar.tx + 1, bar.ty + 3); w.hunting = true; w.order = { type: 'attack', target: a }; w.susp = 0;
+      g.floaters.push({ x: bar.x, y: bar.y - 40, text: 'HOOORN!', color: '#ff9070', life: 1.6 });
+    }
+  }
+  calm(text) {
+    const g = this.g, a = this.arend;
+    this.alarm = false; a.sneak = true; this.graceUntil = this.t + SCHADUW.grace;
+    for (const o of this.orcs()) {
+      o.susp = 0;
+      if (o.hunting) { o.hunting = false; o.order = null; o.path = null; if (o.guard) g.commandMove([o], Math.floor(o.guard[0] / TILE), Math.floor(o.guard[1] / TILE)); }
+    }
+    if (text) this.msg(text, '#c8d0e8');
+  }
+  // Q: rookbom
+  smoke(u) {
+    const g = this.g;
+    this.smokeAt = [u.x / TILE, u.y / TILE]; this.smokeUntil = this.t + 5;
+    for (let i = 0; i < 40; i++) { const an = Math.random() * 6.28, r = Math.random() * 40; g.particles.push({ kind: 'smoke', x: u.x + Math.cos(an) * r, y: u.y + Math.sin(an) * r * 0.5, vx: Math.cos(an) * 12, vy: -6 - Math.random() * 10, life: 2 + Math.random() * 2.5 }); }
+    g.particles.push({ kind: 'ring', x: u.x, y: u.y, r: 60, life: 0.6, max: 0.6, color: '#d0d0d8' });
+    g.sfx('spell');
+    if (this.alarm) this.calm('Poef! In de rook zijn de orks je kwijt.');
+    else this.graceUntil = this.t + SCHADUW.grace;
+    // wie in de rook staat, staat even te hoesten
+    for (const o of this.orcs()) if (Math.hypot(o.x - u.x, o.y - u.y) / TILE < ABILITIES_SMOKE_R + 0.5) { o.coughUntil = this.t + SCHADUW.cough; o.order = null; o.path = null; g.floaters.push({ x: o.x, y: o.y - 24, text: '*kuch*', color: '#c0c0c8', life: 1.2 }); }
+  }
+  // sluipsteek: een ork die niets doorheeft, gaat in één keer neer
+  attackMul(u, t) {
+    if (u !== this.arend || !t.isUnit || t.team !== 'orc' || t.hunting) return 1;
+    if (t.stats.boss) return SCHADUW.bossStab;
+    return 30;
+  }
+  onAttacked(t, src) {
+    if (t.team !== 'orc') return;
+    // wie het ziet gebeuren, wordt achterdochtig
+    for (const o of this.orcs()) if (o !== t && Math.hypot(o.x - t.x, o.y - t.y) / TILE < 3.5) o.susp = (o.susp || 0) + 0.6;
+    if (t.hp > 0 && src === this.arend && !t.stats.worker) this.spotted(t);
+  }
+  boom() {
+    const g = this.g; this.got.boom = true;
+    this.msg('BOEM! Het kruitmagazijn is ontploft!', '#ffb060'); g.sfx('collapse');
+    // iedereen in de buurt gaat kijken wat er gebeurd is
+    for (const o of this.orcs()) if (!o.hunting && Math.hypot(o.x / TILE - NM.powder[0], o.y / TILE - NM.powder[1]) < 16) g.commandMove([o], NM.powder[0] + Math.round(Math.random() * 4 - 2), NM.powder[1] + Math.round(Math.random() * 4 - 2));
+    this.later(25, 'backToPost');
+  }
+  backToPost() { for (const o of this.orcs()) if (!o.hunting && o.guard && !this.patrols.some(p => p.units.includes(o))) this.g.commandMove([o], Math.floor(o.guard[0] / TILE), Math.floor(o.guard[1] / TILE)); }
+  focus() { return null; }
+  think() {
+    for (const p of this.patrols) {
+      const alive = p.units.filter(u => u.alive && !u.hunting);
+      if (!alive.length) continue;
+      if (alive.every(u => !u.order)) { p.i = (p.i + 1) % p.pts.length; this.g.commandMove(alive, p.pts[p.i][0], p.pts[p.i][1]); }
+    }
+  }
+  lost() { return !this.arend.alive; }
+  onWin() { this.msg(this.alarms === 0 ? 'De Arend: "...niemand heeft me gezien." Een echte schaduw!' : `De Arend: "...ze hebben me ${this.alarms} keer gezien. Volgende keer niet."`, '#c8d0e8'); }
+}
+const ABILITIES_SMOKE_R = 3;
+
 // Vriendenmissies: gaan open zodra die vriend zich bij je heeft gevoegd
 export const SIDE = [
   {
@@ -1084,6 +1280,16 @@ export const SIDE = [
     win: 'Alle schoenen zijn terug! In de grote slag zijn Knekkenbreuts gouden gevechtsschoenen sterker.',
     lose: 'Sluipvoet is ontkomen, met alle schoenen. Knekkenbreut loopt voorlopig op sokken.',
     script: () => new SchoenendiefScript(),
+  },
+  {
+    nr: 'A', side: true, friend: 'arend', after: 'ooijpolder', id: 'schaduw', title: 'Schaduw over Nijmegen', place: 'De westmuur', at: [3, 34], scene: 'polder',
+    kicker: 'VRIENDENMISSIE · DE AREND',
+    teaser: 'Sluip alleen door de bezette stad.',
+    briefing: 'Voor de grote slag moet iemand Nijmegen in. Alleen, bij nacht, zonder gezien te worden. De Arend kent elke steeg van zijn stad. Steel de krijgsplannen van Gorbak, blaas het kruitmagazijn op en pak de sleutel van de waterpoort af van Grauwoog de Speurder. Die ruikt je van ver, en hij heeft een lantaarn.',
+    goals: ['Steel de krijgsplannen, blaas het kruitmagazijn op en pak de sleutel', 'Ontsnap via de waterpoort naar de boot', 'Eindbaas: Grauwoog de Speurder', 'Je speelt alleen met de Arend. Valt hij, dan is het voorbij', 'Beloning: in de grote slag laadt Verkenning twee keer zo snel op en gooit de Arend harder'],
+    win: 'Met de krijgsplannen in handen kent heer Bommel elke zet van Gorbak. In de grote slag is de Arend sterker.',
+    lose: 'De Arend is gevangen. De orks hangen zijn mantel op als trofee.',
+    script: () => new SchaduwScript(),
   },
   {
     nr: 'W', side: true, friend: 'wilbo', after: 'waalbrug', id: 'karavaan', title: 'De karavaan uit Dubai', place: 'Heumensoord', at: [8, 90], scene: 'polder',

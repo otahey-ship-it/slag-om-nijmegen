@@ -41,6 +41,9 @@ export const UNITS = {
   ijzerbuik: { name: 'Brugwachter IJzerbuik', hp: 520, armor: 7, dmg: 17, range: 1, sight: 6, speed: 1.8, cd: 1.5, food: 0, big: true, scale: 1.5, boss: ['stomp', 'call'], call: { at: 0.5, kinds: ['grunt', 'grunt', 'berserker', 'spear'] }, sprite: 'ijzerbuik', voice: 'orc' },
   shaman:  { name: 'Shamaan', hp: 90, armor: 1, dmg: 11, range: 5, sight: 7, speed: 2.0, cd: 2.0, food: 1, ranged: 'bolt', summon: { kind: 'spiritwolf', count: 2, cd: 26, life: 30 }, sprite: 'shaman', voice: 'orc' },
   spiritwolf: { name: 'Geestwolf', hp: 55, armor: 1, dmg: 7, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, summoned: true, big: true, sprite: 'spiritwolf', voice: 'orc' },
+  grauwoog: { name: 'Grauwoog de Speurder', hp: 300, armor: 2, dmg: 14, range: 1, sight: 8, speed: 3.0, cd: 0.9, food: 0, big: true, scale: 1.25, boss: ['howl'], sprite: 'grauwoog', voice: 'orc' },
+  plannen:      { name: 'Krijgsplannen van Gorbak', hp: 1, armor: 99, dmg: 0, range: 1, sight: 0, speed: 0, cd: 1, food: 0, passive: true, scale: 1.3, sprite: 'plannen', voice: 'karavaan' },
+  kruitstapel:  { name: 'Kruitmagazijn', hp: 1, armor: 99, dmg: 0, range: 1, sight: 0, speed: 0, cd: 1, food: 0, passive: true, scale: 1.5, sprite: 'kruitstapel', voice: 'karavaan' },
   sluipvoet: { name: 'Sluipvoet de Schoenendief', hp: 360, armor: 2, dmg: 13, range: 1, sight: 7, speed: 3.5, cd: 0.8, food: 0, big: true, scale: 1.15, boss: ['warcry'], sprite: 'sluipvoet', voice: 'orc' },
   grijpgraag: { name: 'Grijpgraag de Struikrover', hp: 440, armor: 3, dmg: 15, range: 1, sight: 7, speed: 2.9, cd: 0.9, food: 0, big: true, scale: 1.35, boss: ['warcry', 'call'], call: { at: 0.5, kinds: ['wolf', 'berserker', 'wolf'] }, sprite: 'grijpgraag', voice: 'orc' },
   gorbak:  { name: 'Gorbak Schedelbreker', hp: 600, armor: 6, dmg: 18, range: 1, sight: 6, speed: 2.4, cd: 1.2, food: 0, big: true, scale: 1.35, boss: ['stomp', 'warcry', 'call'], call: { at: 0.25, kinds: ['grunt', 'grunt', 'berserker'] }, sprite: 'gorbak', hero: true, voice: 'orc' },
@@ -79,6 +82,7 @@ export const HEROES = [
 export const ABILITIES = {
   beukslag:   { name: 'Beukslag', cd: 18, dmg: 30, radius: 2.2, text: 'Raakt alle vijanden om hem heen.' },
   schoenen:   { name: 'Gevechtsschoenen', cd: 25, dur: 10, speed: 1.7, dmgMul: 1.5, text: 'Tijdelijk veel sneller en sterker.' },
+  rookbom:    { name: 'Rookbom', cd: 30, dur: 5, radius: 3, text: 'Een wolk rook: de orks raken je kwijt en zien een paar seconden niets.' },
   verkenning: { name: 'Verkenning', cd: 60, dur: 15, text: 'Onthult de stad Nijmegen.' },
   volgmij:    { name: 'Volg mij!', cd: 30, dur: 10, radius: 6, speed: 1.3, dmgMul: 1.3, text: 'Eigen troepen om Koen heen worden sneller en sterker.' },
   vuurbal:    { name: 'Vuurbal', cd: 15, dmg: 40, radius: 1.8, range: 8, target: true, text: 'Een vuurbal op een plek naar keuze.' },
@@ -160,6 +164,13 @@ export const MISSION5 = { start: { gold: 2600, wood: 1600 }, reinforceEvery: 100
 // pairs = verloren schoenen om te vinden (elk met gold erin). flee = zo dichtbij kun je komen voor Sluipvoet naar de volgende schuilplek rent.
 // reward = de gevechtsschoenen van Knekkenbreut duren in de grote slag langer (dur, seconden) en slaan harder (dmg).
 export const SCHOENENDIEF = { start: { gold: 2400, wood: 0 }, pairs: 6, gold: 200, flee: 7, hurt: 0.25, revive: 25, campFirst: 60, campEvery: 75, reward: { dur: 6, dmg: 0.3 } };
+
+// Vriendenmissie van de Arend: Schaduw over Nijmegen. Sluipen door de stad bij nacht.
+// see = hoe dichtbij een ork de Arend opmerkt (tiles); still = factor als hij stilstaat; fire = factor bij een vuurkorf;
+// boss = factor voor Grauwoog (die ruikt je); notice = hoe snel een ork je opmerkt; lose = na zoveel seconden uit zicht zijn ze je kwijt.
+// fuse = lont van het kruitmagazijn. reward: in de grote slag laadt Verkenning sneller op (cd) en gooit de Arend harder (dmg).
+// grace = zo lang na een rookbom of na 'kwijt' merken ze je niet op; cough = zo lang staan orks in de rook te hoesten; hp = levens van de Arend in deze missie.
+export const SCHADUW = { see: 3.0, still: 0.6, fire: 1.8, boss: 1.6, notice: 1.0, lose: 5, light: 3, fuse: 6, bossStab: 13, grace: 5, cough: 3, hp: 220, blast: { radius: 3.2, dmg: 750 }, hunters: 2, reward: { cd: 0.5, dmg: 1.5 } };
 
 // Vriendenmissie van Wilbo: De karavaan uit Dubai.
 // need = hoeveel lastkamelen er minstens in Wyler moeten aankomen. escort = afstand waarbinnen de karavaan een begeleider wil zien.

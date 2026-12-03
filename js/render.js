@@ -35,7 +35,9 @@ export class Renderer {
     };
     const fires = [];
     for (const u of g.units) if (u.alive && !u.hidden && u.team === 'human') hole(u.x / TILE, u.y / TILE, 120);
-    for (const b of g.buildings) if (b.alive && (b.team === 'human' || b.brazier)) { hole(b.x / TILE, b.y / TILE, b.brazier ? 230 : 150); if (b.brazier) fires.push(b); }
+    for (const b of g.buildings) if (b.alive && (b.team === 'human' || (b.brazier && !b.doused))) { hole(b.x / TILE, b.y / TILE, b.brazier ? 230 : 150); if (b.brazier) fires.push(b); }
+    // lantaarns van orks (zoals Grauwoog) en gedoofde vuurkorven
+    for (const u of g.units) if (u.alive && u.lantern && g.isVisible(u)) hole(u.x / TILE, u.y / TILE, 100);
     o.drawImage(c, 0, VIEW_TOP);
     // gloed van de vuurkorven
     o.save(); o.globalCompositeOperation = 'lighter';
@@ -321,7 +323,7 @@ export class Renderer {
       o.fillStyle = gr; o.beginPath(); o.ellipse(sx, sy, 22, 11, 0, 0, 7); o.fill(); o.restore();
     }
     if (u.stats.hero && u.team === 'human') { o.strokeStyle = 'rgba(255,215,90,0.55)'; o.lineWidth = 1.2; o.beginPath(); o.ellipse(sx, sy, 15, 7, 0, 0, 7); o.stroke(); }
-    if (u.sneak) o.globalAlpha = 0.3;
+    if (u.sneak) o.globalAlpha = u.team === 'human' ? 0.6 : 0.3;
     o.drawImage(img, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
     o.globalAlpha = 1;
   }

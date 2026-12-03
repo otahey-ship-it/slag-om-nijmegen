@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF, SCHADUW } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -23,7 +23,9 @@ export class Unit {
     this.guard = null; this.timer = 0; this.chopping = false;
     this.abilityCd = 0; this.buff = null; this.noFood = false;
   }
-  get ability() { return this.stats.ability ? ABILITIES[this.stats.ability] : null; }
+  // een missie kan een unit een andere vaardigheid geven (abilityId), bijvoorbeeld de rookbom van de Arend
+  get abilityKey() { return this.abilityId || this.stats.ability; }
+  get ability() { return this.abilityKey ? ABILITIES[this.abilityKey] : null; }
   get buffed() { return this.buff && this.buff.until > this.game.time ? this.buff : null; }
   get speedMul() { const b = this.buffed; return b ? b.speed : 1; }
   get dmgMul() { const b = this.buffed; return b ? b.dmg : 1; }
@@ -247,12 +249,12 @@ export class Game {
   abilityAllowed(u) {
     if (!u.ability) return false;
     if (u.stats.hero || !this.tech) return true;
-    return !!(this.tech.abilities && this.tech.abilities.includes(u.stats.ability));
+    return !!(this.tech.abilities && this.tech.abilities.includes(u.abilityKey));
   }
 
   useAbility(u, tx, ty) {
     const a = u.ability; if (!a || !u.alive || !this.abilityAllowed(u)) return false;
-    if (a.cost && !(this.freeBomb && u.stats.ability === 'kruitvat') && !this.canAfford(u.team, a.cost)) { if (u.team === 'human') this.msg('Niet genoeg goud voor een kruitvat.', '#ff9070'); return false; }
+    if (a.cost && !(this.freeBomb && u.abilityKey === 'kruitvat') && !this.canAfford(u.team, a.cost)) { if (u.team === 'human') this.msg('Niet genoeg goud voor een kruitvat.', '#ff9070'); return false; }
     if (u.abilityCd > 0) { if (u.team === 'human') this.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); return false; }
     if (a.target) {
       if (tx == null) return false;
@@ -265,9 +267,10 @@ export class Game {
   }
 
   castAbility(u, tx, ty) {
-    const id = u.stats.ability, a = ABILITIES[id];
+    const id = u.abilityKey, a = ABILITIES[id];
     if (a.cost) { if (this.freeBomb && id === 'kruitvat') { this.freeBomb = false; this.msg('Een gratis kruitvat uit de kruitkist van Kees!', '#ffd0f0'); } else { if (!this.canAfford(u.team, a.cost)) return; this.pay(u.team, a.cost); } }
-    u.abilityCd = a.cd; u.atkAnim = 0.3;
+    u.abilityCd = a.cd * (id === 'verkenning' && u.team === 'human' && this.sideDone.includes('schaduw') ? SCHADUW.reward.cd : 1); u.atkAnim = 0.3;
+    if (id === 'rookbom') { if (this.script && this.script.smoke) this.script.smoke(u); return; }
     if (id === 'kruitvat') {
       this.bombs.push({ x: tx * TILE + 8, y: ty * TILE + 8, at: this.time + a.fuse, team: u.team });
       this.sfx('place');
@@ -522,7 +525,8 @@ export class Game {
     this.time += dt;
     for (const bm of this.bombs) if (bm.at <= this.time) {
       bm.done = true;
-      this.areaDamage(null, bm.x, bm.y, ABILITIES.kruitvat.radius, ABILITIES.kruitvat.dmg, 1.5, bm.team);
+      this.areaDamage(null, bm.x, bm.y, bm.radius || ABILITIES.kruitvat.radius, bm.dmg || ABILITIES.kruitvat.dmg, 1.5, bm.team);
+      if (bm.big) for (let i = 0; i < 30; i++) { const an = Math.random() * 6.28, sp = 40 + Math.random() * 80; this.particles.push({ kind: 'flame', x: bm.x, y: bm.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp * 0.5 - 30, life: 0.8 + Math.random() * 0.6 }); }
       for (let i = 0; i < 16; i++) this.particles.push({ kind: 'smoke', x: bm.x + (Math.random() - 0.5) * 30, y: bm.y + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 20, life: 1 + Math.random() });
     }
     this.bombs = this.bombs.filter(bm => !bm.done);
@@ -637,7 +641,7 @@ export class Game {
   }
 
   idle(u, dt) {
-    if (u.stats.worker || u.stats.passive) return;
+    if (u.stats.worker || u.stats.passive || (u.holdFire && u.sneak)) return;
     if (u.scan > 0) return;
     u.scan = 0.4 + Math.random() * 0.2;
     if (u.stats.heal) {
@@ -765,6 +769,7 @@ export class Game {
     if (up && !u.stats.worker && !u.stats.boss && !u.stats.siege) d += u.stats.ranged ? up.ranged * UPGRADES.ranged.bonus : up.melee * UPGRADES.melee.bonus;
     if (u.team === 'orc') { d *= this.orcDmgMul * this.diff.orcDmg; if (u.kind === 'wolf') d *= this.wolfDmgMul; }
     if (u.kind === 'hero' && this.weapon === 'bijl' && u.order && u.order.target && !u.order.target.isUnit) d *= 2;
+    if (u.kind === 'arend' && u.team === 'human' && this.sideDone.includes('schaduw')) d *= SCHADUW.reward.dmg;
     return d;
   }
 
@@ -784,6 +789,7 @@ export class Game {
       if (u.cd <= 0) {
         u.cd = u.stats.cd * (u.kind === 'hero' && this.weapon === 'zwaard' ? 0.75 : 1); u.atkAnim = 0.2;
         let dmg = this.dmgOf(u);
+        if (this.script && this.script.attackMul) dmg *= this.script.attackMul(u, t);
         if (u.stats.siege && !t.isUnit) dmg *= u.stats.siege;
         if (u.stats.ranged) this.shoot(u, t, dmg, u.stats.ranged);
         else { this.damage(u, t, dmg); this.sfx('hit'); }

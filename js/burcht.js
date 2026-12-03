@@ -235,6 +235,8 @@ export class Burcht {
       this.say(lines[Math.floor(Math.random() * lines.length)], 4.5, 'De jonkvrouw');
     } else if (n.id === 'knekkenbreut' && !this.p.done.includes('schoenendief')) {
       this.say('Kijk dat rek! Leeg! Die Sluipvoet heeft al mijn schoenen gejat. Op de krijgskaart staat waar hij heen is gerend.', 6, n.name);
+    } else if (n.id === 'arend' && !this.p.done.includes('schaduw')) {
+      this.say('...Nijmegen. Ik ken een gat in de westmuur. Kijk op de krijgskaart als je wilt dat ik ga.', 6, n.name);
     } else if (n.id === 'wilbo' && !this.p.done.includes('karavaan')) {
       this.say('Schat, mijn kamelen staan nog in het Heumensoord, vol goud en tapijten! Kijk even op de krijgskaart bij de vriendenmissies?', 6, n.name);
     } else this.say(n.line, 5, n.name);
