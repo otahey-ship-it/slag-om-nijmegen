@@ -1,7 +1,7 @@
 // Filmische weergave van de pixel-art intro: licht, gloed, deeltjes, breedbeeld en dialogen met portretten.
 import { SW, SH, FONT, FONT_TITLE } from './layout.js';
 import { FIRES } from './intro.js';
-import { HEROES, UNITS, ABILITIES } from './config.js';
+import { HEROES, UNITS, ABILITIES, DIFFICULTY, KEES, ITEMS, WEAPONS } from './config.js';
 import { isOpen } from './missions.js';
 
 const Z = SW / 480, BAR = 64;
@@ -278,6 +278,12 @@ export function missionAt(missions, mx, my) {
 }
 
 const CONT = { x: MAPV.cx - 250, y: 752, w: 500, h: 70 };
+const BURCHT_BTN = { x: 40, y: SH - 116, w: 270, h: 64 };
+export function burchtBtnAt(mx, my) { const b = BURCHT_BTN; return mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h; }
+function paw(o, x, y) {
+  o.fillStyle = '#c86a9a'; o.beginPath(); o.ellipse(x, y + 3, 6, 5, 0, 0, 7); o.fill();
+  for (const [dx, dy] of [[-6, -4], [-2, -8], [3, -8], [7, -4]]) { o.beginPath(); o.arc(x + dx, y + dy, 2.4, 0, 7); o.fill(); }
+}
 export function continueAt(mx, my) { return mx >= CONT.x && mx < CONT.x + CONT.w && my >= CONT.y && my < CONT.y + CONT.h; }
 
 export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = null) {
@@ -334,13 +340,20 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = nul
     o.textAlign = 'left';
     o.font = `700 22px ${FONT_TITLE}`; o.fillStyle = ok ? '#3a2210' : '#7a6a50'; o.fillText(m.title, x + 76, y + 28);
     o.font = `500 17px ${FONT}`; o.fillStyle = ok ? '#5a4024' : '#8a7a60'; o.fillText(m.teaser, x + 76, y + 56);
-    const tag = isDone ? 'Gewonnen' : !ok ? `Win eerst missie ${m.nr - 1}` : m.skirmish ? 'Vrije slag' : 'Speelbaar';
+    if (KEES[m.id] && progress.items.includes(KEES[m.id].item)) paw(o, x + w - 30, y + 30);
+    const tag = isDone ? 'Gewonnen' + (progress.best[m.id] ? ' · ' + DIFFICULTY[progress.best[m.id]].name : '') : !ok ? `Win eerst missie ${m.nr - 1}` : m.skirmish ? 'Vrije slag' : 'Speelbaar';
     o.font = `700 14px ${FONT_TITLE}`; o.fillStyle = isDone ? '#2c58c0' : ok ? '#a02018' : '#8a7a60'; o.fillText(tag.toUpperCase(), x + 76, y + 80);
     o.restore();
   }
   o.save(); o.textAlign = 'center'; o.textBaseline = 'middle'; o.font = `italic 500 20px ${FONT}`; o.fillStyle = '#5a3c18';
   o.fillText('Kies een missie om te beginnen', LIST.x + LIST.w / 2, SH - 40);
   o.restore();
+  // terug naar de burcht
+  { const b = BURCHT_BTN, on = burchtBtnAt(mx, my);
+    o.save(); o.fillStyle = on ? 'rgba(90,60,30,0.95)' : 'rgba(70,46,22,0.88)'; o.beginPath(); o.roundRect(b.x, b.y, b.w, b.h, 12); o.fill();
+    o.strokeStyle = '#f0e0b0'; o.lineWidth = on ? 3 : 2; o.stroke(); o.textAlign = 'center'; o.textBaseline = 'middle';
+    o.font = `700 22px ${FONT_TITLE}`; o.fillStyle = '#fff4dc'; o.fillText('Naar de burcht', b.x + b.w / 2, b.y + 24);
+    o.font = `italic 500 16px ${FONT}`; o.fillStyle = '#f4dcc0'; o.fillText('koffie, goud, wapens en meer', b.x + b.w / 2, b.y + 46); o.restore(); }
   // verder spelen met een opgeslagen spel
   let onCont = false;
   if (saved) {
@@ -356,12 +369,40 @@ export function drawCampaign(o, t, mini, missions, progress, mx, my, saved = nul
     o.font = `italic 500 18px ${FONT}`; o.fillStyle = '#f4dcc0'; o.fillText(`${m ? m.title : ''} · ${mm}:${ss} gespeeld · opgeslagen ${when}`, x + w / 2, y + 52);
     o.restore();
   }
-  return onCont ? 'continue' : hover && isOpen(hover, progress) ? hover : null;
+  return onCont ? 'continue' : burchtBtnAt(mx, my) ? 'burcht' : hover && isOpen(hover, progress) ? hover : null;
 }
 
 // ---------- Briefing ----------
 export function briefingWords(m) { return m.briefing.split(' ').length; }
-export function drawBriefing(o, intro, t, m, shown) {
+const DIFF_BTN = Object.keys(DIFFICULTY).map((id, i) => ({ id, x: 1010, y: 300 + i * 78, w: 330, h: 66 }));
+export function briefingDiffAt(mx, my) { const b = DIFF_BTN.find(b => mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h); return b ? b.id : null; }
+// rechts in de briefing: moeilijkheid, Kees en de bonussen uit de burcht
+function briefingSide(o, m, p, mx, my) {
+  o.save(); o.textBaseline = 'middle'; o.textAlign = 'left';
+  o.font = `700 20px ${FONT_TITLE}`; o.fillStyle = '#d0a850'; o.fillText('MOEILIJKHEID', 1010, 276);
+  for (const b of DIFF_BTN) {
+    const D = DIFFICULTY[b.id], on = p.difficulty === b.id, hov = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
+    o.fillStyle = on ? 'rgba(140,40,24,0.92)' : hov ? 'rgba(70,40,30,0.9)' : 'rgba(20,14,12,0.8)'; o.beginPath(); o.roundRect(b.x, b.y, b.w, b.h, 9); o.fill();
+    o.strokeStyle = on ? '#ffe08a' : 'rgba(208,168,80,0.5)'; o.lineWidth = on ? 2.5 : 1.2; o.stroke();
+    o.font = `700 21px ${FONT_TITLE}`; o.fillStyle = on ? '#fff0d0' : '#e8d8b8'; o.fillText(D.name, b.x + 16, b.y + 22);
+    o.font = `500 16px ${FONT}`; o.fillStyle = on ? '#f4dcc0' : '#b8a888'; o.fillText(D.text, b.x + 16, b.y + 46);
+  }
+  let y = 560;
+  const k = KEES[m.id];
+  if (k) { o.font = `700 18px ${FONT_TITLE}`; o.fillStyle = '#ffb0d8'; o.fillText(p.items.includes(k.item) ? `Kees gevonden: ${ITEMS[k.item].name}` : 'Kees zit hier ergens verstopt...', 1010, y); y += 30; }
+  const bonus = [];
+  if (p.buffs.cafeine) bonus.push('Cafeïne: helden de eerste minuten sneller');
+  if (p.buffs.gold) bonus.push(`Schatkamer: +${p.buffs.gold} startgoud`);
+  if (p.buffs.gepompt) bonus.push('Gepompt: helden 25% meer levens');
+  if (bonus.length || p.weapon) {
+    o.font = `700 18px ${FONT_TITLE}`; o.fillStyle = '#d0a850'; o.fillText('UIT DE BURCHT', 1010, y); y += 26;
+    o.font = `500 17px ${FONT}`; o.fillStyle = '#f0e6d0';
+    o.fillText(`Wapen van Bommel: ${WEAPONS[p.weapon].name}`, 1010, y); y += 24;
+    for (const b of bonus) { o.fillText(b, 1010, y); y += 24; }
+  }
+  o.restore();
+}
+export function drawBriefing(o, intro, t, m, shown, p = null, mx = 0, my = 0) {
   cinematic(o, intro, t, m.scene || 'dawn');
   const g = o.createLinearGradient(0, 0, SW, 0); g.addColorStop(0, 'rgba(6,4,10,0.88)'); g.addColorStop(0.62, 'rgba(6,4,10,0.7)'); g.addColorStop(1, 'rgba(6,4,10,0.2)');
   o.fillStyle = g; o.fillRect(0, BAR, SW, SH - 2 * BAR);
@@ -383,4 +424,5 @@ export function drawBriefing(o, intro, t, m, shown) {
     o.font = `500 19px ${FONT}`; o.fillStyle = 'rgba(230,210,170,0.8)'; o.fillText('klik om te beginnen · Esc terug naar de kaart', x + 230, SH - BAR - 48);
   }
   o.restore();
+  if (p) briefingSide(o, m, p, mx, my);
 }

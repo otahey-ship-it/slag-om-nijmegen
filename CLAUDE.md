@@ -29,6 +29,8 @@ Eindbazen: units met `boss: [...]` in `UNITS` (aanvallen in `BOSS` in config, ui
 
 Upgrades: de smederij (`blacksmith`) onderzoekt `UPGRADES` (`melee`, `armor`, `ranged`; 2 niveaus) via `Game.research`. Niveaus staan in `game.upgrades[team]`, bonussen gaan via `armorOf`/`dmgOf`. Voor `UPGRADE_LOOK`-units kiest `Unit.sprite` een variant `kind~{pantser}{wapen}`; die varianten tekent `buildUnits` in `art.js`.
 
-Flow: titel → intro → campagnekaart (`drawCampaign`) → briefing (`drawBriefing`) → spel (bij missie 6 eerst heldenkeuze) → eindscherm → terug naar de kaart. Voortgang staat in localStorage (`loadProgress`, `saveWin`).
+Burcht (`js/burcht.js`): na de intro, van bovenaf, met minispellen (Coffee, GoldCount, Armory, Gym) en de tuinkamer. Wat je verdient gaat via `addBuff` in de voortgang en wordt bij de echte start van een missie opgehaald (`takeBuffs` → `Game.applyBuffs`). Moeilijkheid (`DIFFICULTY`), Kees (`KEES`, `ITEMS`) en het wapen (`WEAPONS`) staan in config en gaan als opties naar `new Game`.
+
+Flow: titel → intro → burcht → campagnekaart (`drawCampaign`) → briefing (`drawBriefing`) → spel (bij missie 6 eerst heldenkeuze) → eindscherm → terug naar de kaart. Voortgang staat in localStorage (`loadProgress`, `saveWin`).
 
 Opslaan (`js/save.js`): units, gebouwen, AI/missiescript en kaartdata gaan als JSON in localStorage; verwijzingen tussen units en gebouwen worden `{ $e: id }`. Bewaar in een missiescript dus alleen data (geplande gebeurtenissen als methodenaam via `later(sec, 'methode')`, geen closures). Nieuwe velden op `Game` die bewaard moeten blijven, horen in `GAME_FIELDS` of `GAME_REFS`.

@@ -427,7 +427,10 @@ function figure(o, x, y, kind, team, frame, carry, up = null) {
     o.beginPath(); o.moveTo(hx, hy); o.lineTo(hx + Math.sin(0.35 + a) * len, hy - Math.cos(0.35 + a) * len); o.stroke();
     if (UW >= 2) o.restore();
     if (UW >= 1) { o.strokeStyle = '#f0cc4a'; o.lineWidth = 1.8; const cx3 = hx + Math.sin(0.35 + a) * 3, cy3 = hy - Math.cos(0.35 + a) * 3, px = Math.cos(0.35 + a) * 3.5, py = Math.sin(0.35 + a) * 3.5; o.beginPath(); o.moveTo(cx3 - px, cy3 - py); o.lineTo(cx3 + px, cy3 + py); o.stroke(); }
-    if (kind === 'hero' || kind === 'gorbak') { const ex = hx + Math.sin(0.35 + a) * len, ey = hy - Math.cos(0.35 + a) * len; o.fillStyle = '#9ca0aa'; o.fillRect(ex - 5, ey - 4, 10, 7); }
+    const wp = up && up.weapon;
+    if ((kind === 'hero' && (!wp || wp === 'hamer')) || kind === 'gorbak') { const ex = hx + Math.sin(0.35 + a) * len, ey = hy - Math.cos(0.35 + a) * len; o.fillStyle = '#9ca0aa'; o.fillRect(ex - 5, ey - 4, 10, 7); }
+    if (kind === 'hero' && wp === 'zwaard') { const ex = hx + Math.sin(0.35 + a) * (len + 5), ey = hy - Math.cos(0.35 + a) * (len + 5); o.strokeStyle = '#eef2fa'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(hx, hy); o.lineTo(ex, ey); o.stroke(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 2; const px = Math.cos(0.35 + a) * 4, py = Math.sin(0.35 + a) * 4, cx3 = hx + Math.sin(0.35 + a) * 3, cy3 = hy - Math.cos(0.35 + a) * 3; o.beginPath(); o.moveTo(cx3 - px, cy3 - py); o.lineTo(cx3 + px, cy3 + py); o.stroke(); }
+    if (kind === 'hero' && wp === 'bijl') { const ex = hx + Math.sin(0.35 + a) * len, ey = hy - Math.cos(0.35 + a) * len; o.save(); o.translate(ex, ey); o.rotate(0.35 + a); o.fillStyle = '#c8ccd4'; o.beginPath(); o.moveTo(0, -1); o.quadraticCurveTo(9, -7, 10, 2); o.quadraticCurveTo(7, 7, 0, 4); o.closePath(); o.fill(); o.strokeStyle = '#6a6e78'; o.lineWidth = 1; o.stroke(); o.restore(); }
     if (kind !== 'gorbak') { o.fillStyle = kind === 'hero' ? '#b02020' : tc; o.beginPath(); o.ellipse(x - 7 * big, y - 15 * big, 4, 6, 0, 0, 7); o.fill(); o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.stroke(); }
   }
   if (kind === 'berserker') {
@@ -477,6 +480,22 @@ function figure(o, x, y, kind, team, frame, carry, up = null) {
     if (carry === 'gold') { const gg = o.createRadialGradient(x - 8, y - 22, 1, x - 7, y - 20, 6); gg.addColorStop(0, '#fff6b0'); gg.addColorStop(0.5, '#e0b030'); gg.addColorStop(1, '#8a6010'); o.fillStyle = gg; o.beginPath(); o.arc(x - 7, y - 20, 5.5, 0, 7); o.fill(); }
     if (carry === 'wood') { o.fillStyle = '#8a5a2a'; o.save(); o.translate(x, y - 24); o.rotate(-0.35); o.fillRect(-12, -2.5, 24, 5); o.fillStyle = '#d8b080'; o.beginPath(); o.arc(12, 0, 2.6, 0, 7); o.fill(); o.restore(); }
   }
+}
+
+// Kees, de grijs-witte kat
+function cat(o, x, y, frame) {
+  const step = frame === 1 ? 1.5 : frame === 2 ? -1.5 : 0, tail = frame === 3 ? -0.6 : frame === 1 ? 0.3 : 0;
+  o.fillStyle = '#6a6c72'; for (const [dx, s] of [[-5, 1], [-2, -1], [3, 1], [6, -1]]) o.fillRect(x + dx + step * s, y - 4, 1.8, 4);
+  o.fillStyle = '#f2f0ea'; for (const dx of [-5, 6]) o.fillRect(x + dx + (dx < 0 ? step : -step), y - 1, 2, 1.2);
+  const g = o.createLinearGradient(0, y - 10, 0, y - 3); g.addColorStop(0, '#9a9ca4'); g.addColorStop(1, '#6a6c72');
+  o.fillStyle = g; o.beginPath(); o.ellipse(x, y - 6, 7.5, 3.6, 0, 0, 7); o.fill();
+  o.fillStyle = '#f2f0ea'; o.beginPath(); o.ellipse(x + 2, y - 4.6, 4.5, 2, 0, 0, 7); o.fill(); // witte buik
+  o.strokeStyle = '#7a7c84'; o.lineWidth = 2.2; o.lineCap = 'round'; o.beginPath(); o.moveTo(x - 7, y - 7); o.quadraticCurveTo(x - 12, y - 9 + tail * 6, x - 11, y - 15 + tail * 4); o.stroke();
+  o.fillStyle = '#9a9ca4'; o.beginPath(); o.arc(x + 7, y - 10, 3.6, 0, 7); o.fill();
+  o.fillStyle = '#f2f0ea'; o.beginPath(); o.ellipse(x + 8, y - 8.6, 2.2, 1.6, 0, 0, 7); o.fill();
+  o.fillStyle = '#8a8c94'; for (const dx of [4.6, 8.6]) { o.beginPath(); o.moveTo(x + dx - 1.4, y - 12); o.lineTo(x + dx, y - 15.5); o.lineTo(x + dx + 1.6, y - 12); o.fill(); }
+  o.fillStyle = '#7ac040'; o.fillRect(x + 6.6, y - 11, 1.2, 1.2); o.fillRect(x + 8.8, y - 11, 1.2, 1.2);
+  o.fillStyle = '#e88a9a'; o.fillRect(x + 9.6, y - 9.4, 1, 0.8);
 }
 
 // Priester, broeder Anselm en de ork-shamaan: lange gewaden
@@ -670,7 +689,7 @@ function mount(o, x, y, kind, team, frame, up = null) {
   else { o.fillStyle = kind === 'hero' ? '#b02020' : TEAM[team]; o.fillRect(x - 9, y - 17, 18, 6); o.fillStyle = '#f0cc4a'; o.fillRect(x - 9, y - 12, 18, 1.5); }
   // ruiter
   const rk = kind === 'huilbek' ? 'huilrider' : wolf ? 'grunt' : kind === 'hero' ? 'hero' : 'footman';
-  o.save(); figure(o, x - 1, y - 14, rk, team, frame === 3 ? 3 : 0, null, kind === 'knight' ? { a: up ? up.a : 0, w: 0 } : null); o.restore();
+  o.save(); figure(o, x - 1, y - 14, rk, team, frame === 3 ? 3 : 0, null, kind === 'knight' ? { a: up ? up.a : 0, w: 0 } : kind === 'hero' ? up : null); o.restore();
   if (kind === 'knight') { const W = up ? up.w : 0; o.strokeStyle = W >= 2 ? '#e0b030' : W >= 1 ? '#e8d8b0' : '#c8a060'; o.lineWidth = 2 + W * 0.5; if (W >= 2) { o.save(); o.shadowColor = '#ffd060'; o.shadowBlur = 6; } const a = frame === 3 ? 1.2 : 0.75; o.beginPath(); o.moveTo(x - 4, y - 24); o.lineTo(x - 4 + Math.sin(a) * 30, y - 24 - Math.cos(a) * 30); o.stroke(); if (W >= 2) o.restore(); }
 }
 
@@ -704,6 +723,7 @@ function unitCanvas(kind, team, frame, carry, up = null) {
   else if (FRIENDS.includes(kind)) friend(o, 40, 66, kind, frame);
   else if (ROBED.includes(kind)) robed(o, 40, 66, kind, frame);
   else if (kind === 'catapult') siege(o, 40, 66, frame);
+  else if (kind === 'kees') cat(o, 40, 66, frame);
   else if (kind === 'troll' || kind === 'krakgrom') brute(o, 40, 66, kind, frame);
   else if (kind === 'ram') ramArt(o, 40, 66, frame);
   else figure(o, 40, 66, kind, team, frame, carry, up);
@@ -711,7 +731,7 @@ function unitCanvas(kind, team, frame, carry, up = null) {
 }
 function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
 
-const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['priest', 'human'], ['anselm', 'human'], ['catapult', 'human'], ['shaman', 'orc'], ['crossbow', 'human'], ['halberd', 'human'], ['berserker', 'orc'], ['troll', 'orc'], ['ram', 'orc'], ['grutsnor', 'orc'], ['krakgrom', 'orc'], ['zwartveer', 'orc'], ['huilbek', 'orc'], ['ijzerbuik', 'orc'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
+const UNIT_LIST = [['peasant', 'human'], ['footman', 'human'], ['archer', 'human'], ['knight', 'human'], ['hero', 'human'], ['knekkenbreut', 'human'], ['arend', 'human'], ['koen', 'human'], ['professor', 'human'], ['wilbo', 'human'], ['camel', 'human'], ['priest', 'human'], ['anselm', 'human'], ['catapult', 'human'], ['shaman', 'orc'], ['crossbow', 'human'], ['halberd', 'human'], ['berserker', 'orc'], ['troll', 'orc'], ['ram', 'orc'], ['grutsnor', 'orc'], ['krakgrom', 'orc'], ['zwartveer', 'orc'], ['huilbek', 'orc'], ['ijzerbuik', 'orc'], ['kees', 'human'], ['peon', 'orc'], ['grunt', 'orc'], ['spear', 'orc'], ['wolf', 'orc'], ['gorbak', 'orc']];
 function buildUnits() {
   for (const [kind, team] of UNIT_LIST) {
     const carries = kind === 'peasant' || kind === 'peon' ? [null, 'gold', 'wood'] : [null];
@@ -727,6 +747,8 @@ function buildUnits() {
     const right = [0, 1, 2, 3].map(f => unitCanvas(kind, 'human', f, null, { a, w }));
     UNITS_ART[`${kind}~${a}${w}`] = { right, left: right.map(flipped), ax: 40, ay: 66 };
   }
+  // heer Bommel met een ander wapen uit de wapenkast
+  for (const weapon of ['zwaard', 'bijl']) { const right = [0, 1, 2, 3].map(f => unitCanvas('hero', 'human', f, null, { a: 0, w: 0, weapon })); UNITS_ART['hero~' + weapon] = { right, left: right.map(flipped), ax: 40, ay: 66 }; }
   // geestwolven: doorschijnende, blauw oplichtende wolfrijders
   const ghost = src => { const c = mk(src.width, src.height), o = c.getContext('2d'); o.globalAlpha = 0.78; o.drawImage(src, 0, 0); o.globalAlpha = 1; o.globalCompositeOperation = 'source-atop'; o.fillStyle = 'rgba(110,230,255,0.6)'; o.fillRect(0, 0, c.width, c.height); return c; };
   const w = UNITS_ART.wolf;

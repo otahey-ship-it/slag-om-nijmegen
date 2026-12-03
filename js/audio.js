@@ -54,6 +54,7 @@ export class Sound {
       case 'ready': this.tone(659, 0.08, 'square', 0.08); this.tone(880, 0.12, 'square', 0.08, null, 0.09); break;
       case 'place': this.noise(0.1, 0.2, 400); break;
       case 'collapse': this.noise(0.8, 0.35, 300, 'lowpass'); break;
+      case 'meow': this.tone(720, 0.12, 'triangle', 0.05, 980); this.tone(980, 0.28, 'triangle', 0.05, 560, 0.1); break;
       case 'spell': this.tone(440, 0.4, 'sine', 0.1, 1320); this.tone(660, 0.35, 'triangle', 0.06, 1760, 0.05); this.noise(0.3, 0.05, 4000, 'highpass'); break;
       case 'zap': this.tone(900, 0.12, 'sine', 0.07, 1500); break;
       case 'friend': [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.3, 'sawtooth', 0.05, null, i * 0.14)); this.tone(196, 0.8, 'triangle', 0.08); break;

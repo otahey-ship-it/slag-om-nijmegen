@@ -94,7 +94,7 @@ export class OrcAI {
     const g = this.g;
     const army = this.orcs().filter(u => !u.stats.worker && !u.stats.hero && !u.outpost && !this.attackers.has(u));
     const keep = 4;
-    const size = Math.min(army.length - keep, 3 + this.wave * 2);
+    const size = Math.min(army.length - keep, Math.round((3 + this.wave * 2) * g.diff.waveMul));
     if (size < 2) return;
     this.wave++;
     army.sort((a, b) => Math.hypot(a.tx - 39, a.ty - 27) - Math.hypot(b.tx - 39, b.ty - 27));

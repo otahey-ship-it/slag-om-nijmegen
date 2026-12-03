@@ -21,6 +21,7 @@ export const UNITS = {
   priest:       { name: 'Priester', hp: 45, armor: 0, dmg: 5, range: 4, sight: 6, speed: 2.2, cd: 1.6, cost: { gold: 500, wood: 100 }, time: 14, food: 1, ranged: 'holy', heal: { amount: 8, cd: 1.5, range: 4 }, sprite: 'priest', voice: 'priest', ability: 'heilig' },
   anselm:       { name: 'Broeder Anselm', hp: 180, armor: 2, dmg: 5, range: 4, sight: 6, speed: 1.7, cd: 1.6, food: 0, ranged: 'holy', heal: { amount: 10, cd: 1.4, range: 4 }, sprite: 'anselm', voice: 'priest', ability: 'heilig', vip: true },
   catapult:     { name: 'Blijde', hp: 110, armor: 0, dmg: 45, range: 7, sight: 6, speed: 1.4, cd: 4.5, cost: { gold: 900, wood: 300 }, time: 22, food: 1, ranged: 'boulder', siege: 2.5, splash: 1.1, minRange: 2, req: 'lumbermill', sprite: 'catapult', voice: 'catapult' },
+  kees:         { name: 'Kees', hp: 40, armor: 0, dmg: 0, range: 1, sight: 9, speed: 3.8, cd: 1, food: 0, passive: true, stealth: true, sprite: 'kees', voice: 'kees' },
   camel:        { name: 'Kamelenruiter', hp: 90, armor: 2, dmg: 10, range: 1, sight: 5, speed: 3.4, cd: 1.1, food: 0, sprite: 'camel', voice: 'camel' },
   // Orks
   peon:    { name: 'Peon', hp: 30, armor: 0, dmg: 3, range: 1, sight: 4, speed: 2.2, cd: 1.2, cost: { gold: 400, wood: 0 }, time: 10, food: 1, worker: true, sprite: 'peon', voice: 'orc' },
@@ -97,6 +98,41 @@ export const MISSION1 = {
     { at: 450, units: ['grunt', 'grunt', 'berserker', 'grunt', 'grutsnor'], burn: 8, friend: 25 },
   ],
 };
+
+// Moeilijkheidsgraden
+export const DIFFICULTY = {
+  easy:   { name: 'Schildknaap', text: 'Orks zwakker, kleinere golven, extra goud', orcHp: 0.75, orcDmg: 0.75, waveMul: 0.7, gold: 800, income: 0.75, bossExtra: false, rank: 1 },
+  normal: { name: 'Ridder', text: 'Zoals het spel bedoeld is', orcHp: 1, orcDmg: 1, waveMul: 1, gold: 0, income: 1, bossExtra: false, rank: 2 },
+  hard:   { name: 'Heer van Wyler', text: 'Sterkere orks, grotere golven, zwaardere bazen', orcHp: 1.25, orcDmg: 1.2, waveMul: 1.35, gold: -300, income: 1.3, bossExtra: true, rank: 3 },
+};
+
+// Kees zit in elke missie verstopt. Wie hem vindt, krijgt een voorwerp dat je de hele campagne houdt.
+export const KEES = {
+  wyler:       { at: [91, 87], item: 'muis',       where: 'in een hooiberg' },
+  duivelsberg: { at: [40, 26], item: 'verrekijker', where: 'in een holle boom' },
+  zyfflich:    { at: [93, 12], item: 'wijwater',   where: 'bij de klokkentoren' },
+  ooijpolder:  { at: [40, 7],  item: 'lantaarn',   where: 'in een roeiboot' },
+  waalbrug:    { at: [16, 5],  item: 'kruitkist',  where: 'onder de brug' },
+  nijmegen:    { at: [12, 22], item: 'halsband',   where: 'op het dak van de Stevenskerk' },
+};
+export const ITEMS = {
+  muis:        { name: 'Gouden muis', text: '+300 startgoud in elke missie' },
+  verrekijker: { name: 'Verrekijker', text: 'Je helden zien 2 vakjes verder' },
+  wijwater:    { name: 'Wijwatervaatje', text: 'Priesters genezen 50% meer' },
+  lantaarn:    { name: 'Kattenlantaarn', text: 'Je ziet \'s nachts verder' },
+  kruitkist:   { name: 'Kruitkist', text: 'Je eerste kruitvat in elke missie is gratis' },
+  halsband:    { name: 'Kees\' halsband', text: 'Je helden genezen langzaam vanzelf' },
+};
+
+// Wapens uit de wapenkast in de burcht (voor heer Bommel)
+export const WEAPONS = {
+  hamer: { name: 'Beukhamer', text: 'Beukslag doet 50% meer schade en raakt verder' },
+  zwaard: { name: 'Zwaard', text: 'Bommel slaat een kwart sneller' },
+  bijl:  { name: 'Strijdbijl', text: 'Dubbele schade tegen gebouwen' },
+};
+
+// Bonussen uit de burcht, alleen voor de volgende missie
+export const BURCHT = { cafeine: { speed: 1.2, dur: 180 }, gepompt: 1.25, goldMax: 400 };
 
 // Aanvallen van eindbazen (cd = afkoeltijd)
 export const BOSS = {

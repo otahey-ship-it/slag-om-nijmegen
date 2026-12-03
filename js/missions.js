@@ -62,15 +62,27 @@ export function isOpen(m, progress) {
 
 // ---------- voortgang (blijft bewaard in de browser) ----------
 const KEY = 'slag-om-nijmegen.campagne';
+const RANK = { easy: 1, normal: 2, hard: 3 };
 export function loadProgress() {
-  try { const p = JSON.parse(localStorage.getItem(KEY) || '{}'); return { done: p.done || [], choices: p.choices || {} }; } catch { return { done: [], choices: {} }; }
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { p = {}; }
+  return { done: p.done || [], choices: p.choices || {}, best: p.best || {}, items: p.items || [], difficulty: p.difficulty || 'normal',
+    buffs: p.buffs || {}, weapon: p.weapon || 'hamer', records: p.records || {} };
 }
 function storeProgress(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* opslaan lukt niet, geen probleem */ } }
-export function saveWin(id) {
-  const p = loadProgress();
-  if (!p.done.includes(id)) p.done.push(id);
-  storeProgress(p);
+function update(fn) { const p = loadProgress(); fn(p); storeProgress(p); return p; }
+export function saveWin(id, difficulty = 'normal') {
+  update(p => {
+    if (!p.done.includes(id)) p.done.push(id);
+    if (!p.best[id] || RANK[difficulty] > RANK[p.best[id]]) p.best[id] = difficulty;
+  });
 }
+export const saveItem = item => update(p => { if (!p.items.includes(item)) p.items.push(item); });
+export const setDifficulty = d => update(p => { p.difficulty = d; });
+export const setWeapon = w => update(p => { p.weapon = w; });
+export const addBuff = (k, v) => update(p => { p.buffs[k] = v; });
+export const setRecord = (k, v, better = (a, b) => a > b) => update(p => { if (p.records[k] == null || better(v, p.records[k])) p.records[k] = v; });
+export function takeBuffs() { let b = {}; update(p => { b = p.buffs; p.buffs = {}; }); return b; }
 export function saveChoice(key, value) {
   const p = loadProgress(); p.choices[key] = value; storeProgress(p);
 }
@@ -158,7 +170,7 @@ export class WylerScript {
 
   launch() {
     const g = this.g, M = MISSION1, w = M.waves[this.wave];
-    const units = w.units.map((k, i) => { const u = g.addUnit(k, 'orc', M.spawn[0] + (i % 3), M.spawn[1] + Math.floor(i / 3)); this.attackers.add(u); return u; });
+    const units = g.scaleWave(w.units).map((k, i) => { const u = g.addUnit(k, 'orc', M.spawn[0] + (i % 3), M.spawn[1] + Math.floor(i / 3)); this.attackers.add(u); return u; });
     this.groups.push({ units, cleared: false });
     this.attack(units);
     this.wave++;
@@ -265,7 +277,7 @@ class Script {
 
   // een groep orks laten aanvallen
   wave(kinds, x, y, target = null) {
-    const g = this.g;
+    const g = this.g; kinds = g.scaleWave(kinds);
     const group = kinds.map((k, i) => { const u = g.addUnit(k, 'orc', x + (i % 3), y + Math.floor(i / 3)); this.attackers.add(u); return u; });
     this.attackWith(group, target);
     return group;

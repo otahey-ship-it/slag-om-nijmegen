@@ -6,6 +6,26 @@ Een real-time strategy game in de stijl van de RTS-klassiekers uit 1995. Het jaa
 
 Het spel begint met een filmische intro: Nijmegen in vlammen, Gorbak op het Valkhof, heer Bommel in zijn burcht in Wyler, en daarna zijn vrienden die hem te hulp komen: heer Knekkenbreut uit de Ooijpolder, de Arend (spion in Nijmegen), Koen, de koene ridder uit Aalten, The Wizard of Oss uit Beuningen en Wilbo vanuit Dubai. Na het afscheid van de jonkvrouw, de kleine Loek en Kees de poes staan ze bij zonsopgang samen op het plein van Wyler. Overslaan kan met **Esc**.
 
+## De burcht van heer Bommel
+
+Na de intro loop je door de burcht van heer Bommel (van bovenaf; lopen met de pijltjes of door te klikken, E om iets te doen):
+
+| Plek | Wat je doet | Wat het oplevert (voor de volgende missie) |
+| --- | --- | --- |
+| Koffiebar | Koffie zetten met de Sage Dual Boiler: malen, aandrukken, extractie, melk opschuimen | Goede koffie geeft cafeïne: je helden zijn de eerste minuten sneller |
+| Schatkamer | Goud tellen: klik de nepmunten van orkenlood weg | Tot 400 extra startgoud |
+| Wapenkamer | Kies het wapen van heer Bommel: beukhamer, zwaard of strijdbijl | Blijvend, en je ziet het aan Bommel |
+| CrossFit-gym | WOD "De Beuker": burpees, kettlebell swings, touwklimmen (record wordt bewaard) | Onder de minuut: gepompt, helden 25% meer levens |
+| Tuinkamer | Chillen bij het haardvuur, de plank van Kees bekijken, de intro opnieuw zien | - |
+
+Je vrienden lopen ook rond zodra ze zich bij je hebben gevoegd, en Loek weet waar Kees zich verstopt. Via de grote tafel of de poort ga je naar de campagnekaart; op de kaart staat een knop terug naar de burcht.
+
+## Moeilijkheid en Kees
+
+In de briefing kies je de moeilijkheid: **Schildknaap** (makkelijk), **Ridder** (normaal) of **Heer van Wyler** (zwaar: sterkere orks, grotere golven, bazen met een extra aanval). Op de kaart zie je op welk niveau je een missie hebt gewonnen.
+
+In elke missie zit kat Kees verstopt. Kom je in de buurt, dan hoor je "miauw". Vind je hem, dan krijg je een voorwerp dat je de hele campagne houdt (gouden muis, verrekijker, wijwatervaatje, kattenlantaarn, kruitkist, halsband). Met alle zes gaat Kees zelf mee als verkenner.
+
 ## Campagne
 
 Na de intro kom je op de campagnekaart: een oude landkaart van de streek met de route van Wyler naar het Valkhof. Je voortgang wordt in je browser bewaard.
@@ -86,6 +106,7 @@ De kaart volgt de echte omgeving: Wyler in het zuidoosten, de beboste Duivelsber
 | `js/main.js` | Opstarten, game loop, titel-, keuze- en eindscherm |
 | `js/intro.js` | De intro: vijf geanimeerde scènes met verteltekst |
 | `js/game.js` | Units, gebouwen, gevecht, grondstoffen, fog of war |
+| `js/burcht.js` | De burcht met minispellen |
 | `js/save.js` | Opslaan en laden van een lopend spel |
 | `js/missions.js` | De missies, hun scripts (golven, doelen, tips) en de opgeslagen voortgang |
 | `js/ai.js` | De ork-AI met aanvalsgolven |

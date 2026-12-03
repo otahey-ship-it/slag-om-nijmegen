@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -32,6 +32,7 @@ export class Unit {
   get rect() { return [this.tx, this.ty, 1, 1]; }
   get name() { return this.stats.name; }
   get sprite() {
+    if (this.kind === 'hero' && this.game.weapon && this.game.weapon !== 'hamer') return 'hero~' + this.game.weapon;
     if (this.team === 'human' && UPGRADE_LOOK.includes(this.kind)) {
       const up = this.game.upgrades.human, a = up.armor, w = this.stats.ranged ? up.ranged : up.melee;
       if (a || w) return `${this.kind}~${a}${w}`;
@@ -81,8 +82,13 @@ export class Game {
     this.darkness = 0; this.sightMul = 1; this.orcDmgMul = 1; this.wolfDmgMul = 1; this.bombs = []; this.choice = null; this.camGoal = null;
     this.bridge = opts.bridge || null; this.orcIncome = 1;
     this.upgrades = { human: { melee: 0, armor: 0, ranged: 0 }, orc: { melee: 0, armor: 0, ranged: 0 } };
+    // keuzes van de speler: moeilijkheid, voorwerpen van Kees, wapen en bonussen uit de burcht
+    this.difficulty = DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal';
+    this.items = opts.items || []; this.weapon = opts.weapon || 'hamer'; this.missionId = opts.missionId || null;
+    this.freeBomb = this.items.includes('kruitkist'); this.keesT = 0; this.onFind = () => {};
     if (this.script) { this.script.g = this; this.script.setup(this); this.ai = this.script; }
     else { this.setup(); this.ai = new OrcAI(this); }
+    this.applyStart();
     this.updateFog(true);
     // de eigen goudmijn is vanaf het begin bekend
     for (let y = 63; y < 72; y++) for (let x = 83; x < 92; x++) this.explored[idx(x, y)] = 1;
@@ -124,6 +130,59 @@ export class Game {
       for (let y = 0; y < CITY.y0 - 1; y++) for (let x = 19; x <= 23; x++) if (this.map.terrain[idx(x, y)] === 6) this.map.terrain[idx(x, y)] = 2;
       this.map.renderMinimap();
       this.orcIncome = 0.7;
+    }
+  }
+
+  get diff() { return DIFFICULTY[this.difficulty]; }
+
+  // moeilijkheid, voorwerpen en burchtbonussen bij de start van een spel
+  get hasBase() { return this.buildings.some(b => b.team === 'human' && b.kind === 'townhall'); }
+  applyStart() {
+    const D = this.diff;
+    if (this.hasBase) this.players.human.gold = Math.max(0, this.players.human.gold + D.gold + (this.items.includes('muis') ? 300 : 0));
+    this.orcIncome *= D.income;
+    // Kees verstoppen, of meenemen als hij al zes keer gevonden is
+    const k = KEES[this.missionId];
+    if (k && !this.items.includes(k.item)) { const c = this.addUnit('kees', 'neutral', k.at[0], k.at[1]); c.hiding = true; }
+    if (Object.values(KEES).every(x => this.items.includes(x.item)) && this.hero) { const c = this.addUnit('kees', 'human', this.hero.tx + 1, this.hero.ty + 1); c.guard = [c.x, c.y]; }
+  }
+
+  // bonussen uit de burcht, bij de echte start van de missie
+  applyBuffs(buffs = {}) {
+    this.startBuffs = buffs;
+    if (this.hasBase && buffs.gold) this.players.human.gold += Math.min(BURCHT.goldMax, buffs.gold);
+    const heroes = this.units.filter(u => u.team === 'human' && u.stats.hero);
+    if (buffs.cafeine) for (const h of heroes) h.buff = { until: this.time + BURCHT.cafeine.dur, speed: BURCHT.cafeine.speed, dmg: 1, color: '#ffd090' };
+    if (buffs.gepompt) for (const h of heroes) { h.maxHp = Math.round(h.maxHp * BURCHT.gepompt); h.hp = h.maxHp; }
+  }
+
+  // aantal orks in een golf aanpassen aan de moeilijkheid (bazen blijven altijd één)
+  scaleWave(kinds) {
+    const m = this.diff.waveMul; if (m === 1) return kinds;
+    const boss = kinds.filter(k => UNITS[k].boss), rest = kinds.filter(k => !UNITS[k].boss);
+    const n = Math.max(1, Math.round(rest.length * m)), out = [];
+    for (let i = 0; i < n; i++) out.push(rest[i % rest.length]);
+    return rest.length ? [...out, ...boss] : boss;
+  }
+
+  updateKees(dt) {
+    this.keesT -= dt; if (this.keesT > 0) return; this.keesT = 0.4;
+    for (const c of this.units) {
+      if (!c.alive || !c.hiding) continue;
+      let near = Infinity;
+      for (const u of this.units) if (u.alive && u.team === 'human') near = Math.min(near, Math.hypot(u.x - c.x, u.y - c.y) / TILE);
+      if (near <= 1.8) {
+        const k = KEES[this.missionId], it = ITEMS[k.item];
+        c.alive = false; this.items.push(k.item); this.onFind(k.item);
+        for (let i = 0; i < 10; i++) this.particles.push({ kind: 'heart', x: c.x, y: c.y - 8, vx: (Math.random() - 0.5) * 30, vy: -25 - Math.random() * 20, life: 1.2 });
+        this.msg(`Je hebt Kees gevonden, ${k.where}! Hij had iets bij zich: ${it.name}.`, '#ffd0f0');
+        this.msg(`${it.name}: ${it.text}.`, '#ffd0f0');
+        this.sfx('meow'); this.sfx('done');
+      } else if (near <= 7 && !(c.meowT > this.time)) {
+        c.meowT = this.time + 7;
+        this.floaters.push({ x: c.x, y: c.y, text: 'miauw?', color: '#ffd0f0', life: 1.6 });
+        this.sfx('meow');
+      }
     }
   }
 
@@ -192,7 +251,7 @@ export class Game {
 
   useAbility(u, tx, ty) {
     const a = u.ability; if (!a || !u.alive || !this.abilityAllowed(u)) return false;
-    if (a.cost && !this.canAfford(u.team, a.cost)) { if (u.team === 'human') this.msg('Niet genoeg goud voor een kruitvat.', '#ff9070'); return false; }
+    if (a.cost && !(this.freeBomb && u.stats.ability === 'kruitvat') && !this.canAfford(u.team, a.cost)) { if (u.team === 'human') this.msg('Niet genoeg goud voor een kruitvat.', '#ff9070'); return false; }
     if (u.abilityCd > 0) { if (u.team === 'human') this.msg(`${a.name} is nog niet klaar (${Math.ceil(u.abilityCd)} s).`, '#ff9070'); return false; }
     if (a.target) {
       if (tx == null) return false;
@@ -206,7 +265,7 @@ export class Game {
 
   castAbility(u, tx, ty) {
     const id = u.stats.ability, a = ABILITIES[id];
-    if (a.cost) { if (!this.canAfford(u.team, a.cost)) return; this.pay(u.team, a.cost); }
+    if (a.cost) { if (this.freeBomb && id === 'kruitvat') { this.freeBomb = false; this.msg('Een gratis kruitvat uit de kruitkist van Kees!', '#ffd0f0'); } else { if (!this.canAfford(u.team, a.cost)) return; this.pay(u.team, a.cost); } }
     u.abilityCd = a.cd; u.atkAnim = 0.3;
     if (id === 'kruitvat') {
       this.bombs.push({ x: tx * TILE + 8, y: ty * TILE + 8, at: this.time + a.fuse, team: u.team });
@@ -226,8 +285,9 @@ export class Game {
     const quote = { beukslag: 'BEUK!', schoenen: 'Tijd om mijn gevechtsschoenen aan te doen!', verkenning: 'Ik weet precies waar ze zitten.', volgmij: 'Volg mij! Currahee!', vuurbal: 'Ignis... eh, vuurbal!', kamelen: 'Schatjes, kom maar hierheen!' }[id];
     if (u.team === 'human') this.msg(`${u.name}: ${quote}`, '#ffe8a0');
     if (id === 'beukslag') {
-      for (const e of this.units) if (e.alive && !e.hidden && e.team === 'orc' && Math.hypot(e.x - u.x, e.y - u.y) <= a.radius * TILE) this.damage(u, e, a.dmg);
-      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: a.radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#fff0c0' });
+      const ham = u.kind === 'hero' && this.weapon === 'hamer', rad = a.radius + (ham ? 0.6 : 0);
+      for (const e of this.units) if (e.alive && !e.hidden && e.team === 'orc' && Math.hypot(e.x - u.x, e.y - u.y) <= rad * TILE) this.damage(u, e, a.dmg * (ham ? 1.5 : 1));
+      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: rad * TILE * 1.4, life: 0.5, max: 0.5, color: '#fff0c0' });
       for (let i = 0; i < 14; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'chip', x: u.x + Math.cos(an) * 10, y: u.y + Math.sin(an) * 6, vx: Math.cos(an) * 50, vy: -30 - Math.random() * 40, life: 0.6 }); }
       this.sfx('collapse');
     } else if (id === 'schoenen') {
@@ -285,6 +345,11 @@ export class Game {
     let p = this.map.passable(tx, ty) ? [tx, ty] : nearestFree(this.map, tx, ty);
     if (!p) p = [tx, ty];
     const u = new Unit(this, kind, team, p[0], p[1]);
+    if (team === 'orc' && this.difficulty) {
+      const D = this.diff;
+      u.maxHp = u.hp = Math.round(u.maxHp * D.orcHp);
+      if (u.stats.boss && D.bossExtra) { const extra = ['warcry', 'stomp', 'heal'].find(a => !u.stats.boss.includes(a)); u.bossList = [...u.stats.boss, extra]; }
+    }
     this.units.push(u);
     return u;
   }
@@ -458,6 +523,8 @@ export class Game {
       for (let i = 0; i < 16; i++) this.particles.push({ kind: 'smoke', x: bm.x + (Math.random() - 0.5) * 30, y: bm.y + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 20, life: 1 + Math.random() });
     }
     this.bombs = this.bombs.filter(bm => !bm.done);
+    this.updateKees(dt);
+    if (this.items.includes('halsband')) for (const u of this.units) if (u.alive && u.team === 'human' && u.stats.hero && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + dt * 0.6);
     if (this.heroId === 'wilbo') {
       this.goldAcc += dt * HERO_BONUS.wilboGold;
       if (this.goldAcc >= 1) { const g = Math.floor(this.goldAcc); this.goldAcc -= g; this.players.human.gold += g; this.stats.gold += g; }
@@ -567,7 +634,7 @@ export class Game {
   }
 
   idle(u, dt) {
-    if (u.stats.worker) return;
+    if (u.stats.worker || u.stats.passive) return;
     if (u.scan > 0) return;
     u.scan = 0.4 + Math.random() * 0.2;
     if (u.stats.heal) {
@@ -582,7 +649,7 @@ export class Game {
     let best = null, bd = 1e9;
     const ux = u.x / TILE, uy = u.y / TILE;
     if (!u.stats.onlyBuildings) for (const e of this.units) {
-      if (!e.alive || e.hidden || e.team === u.team || e.team === 'neutral') continue;
+      if (!e.alive || e.hidden || e.team === u.team || e.team === 'neutral' || e.stats.stealth) continue;
       const d = Math.hypot(e.x / TILE - ux, e.y / TILE - uy);
       if (d <= range && d < bd) { bd = d; best = e; }
     }
@@ -605,7 +672,7 @@ export class Game {
       this.pings.push({ x: u.x / TILE, y: u.y / TILE, t: this.time });
     }
     const foes = (r) => this.units.filter(e => e.alive && !e.hidden && e.team !== u.team && e.team !== 'neutral' && Math.hypot(e.x - u.x, e.y - u.y) <= r * TILE);
-    for (const ab of u.stats.boss) {
+    for (const ab of u.bossList || u.stats.boss) {
       const B = BOSS[ab];
       if (B) { u.bcd[ab] = (u.bcd[ab] ?? B.cd * 0.5) - dt; if (u.bcd[ab] > 0) continue; }
       if (ab === 'stomp') {
@@ -668,7 +735,7 @@ export class Game {
       u.path = null; if (Math.abs(t.x - u.x) > 1) u.dir = t.x > u.x ? 'right' : 'left';
       if (u.cd <= 0) {
         u.cd = H.cd; u.atkAnim = 0.25;
-        const h = Math.min(H.amount, t.maxHp - t.hp); t.hp += h;
+        const h = Math.min(H.amount * (this.items.includes('wijwater') ? 1.5 : 1), t.maxHp - t.hp); t.hp += h;
         this.floaters.push({ x: t.x, y: t.y - 10, text: '+' + Math.round(h), color: '#90ff90', life: 0.8 });
         this.particles.push({ kind: 'ring', x: t.x, y: t.y, r: 12, life: 0.4, max: 0.4, color: '#c0ffb0' });
       }
@@ -693,7 +760,8 @@ export class Game {
     let d = u.stats.dmg * u.dmgMul;
     const up = this.upgrades[u.team];
     if (up && !u.stats.worker && !u.stats.boss && !u.stats.siege) d += u.stats.ranged ? up.ranged * UPGRADES.ranged.bonus : up.melee * UPGRADES.melee.bonus;
-    if (u.team === 'orc') { d *= this.orcDmgMul; if (u.kind === 'wolf') d *= this.wolfDmgMul; }
+    if (u.team === 'orc') { d *= this.orcDmgMul * this.diff.orcDmg; if (u.kind === 'wolf') d *= this.wolfDmgMul; }
+    if (u.kind === 'hero' && this.weapon === 'bijl' && u.order && u.order.target && !u.order.target.isUnit) d *= 2;
     return d;
   }
 
@@ -711,7 +779,7 @@ export class Game {
       u.path = null;
       if (Math.abs(t.x - u.x) > 1) u.dir = t.x > u.x ? 'right' : 'left';
       if (u.cd <= 0) {
-        u.cd = u.stats.cd; u.atkAnim = 0.2;
+        u.cd = u.stats.cd * (u.kind === 'hero' && this.weapon === 'zwaard' ? 0.75 : 1); u.atkAnim = 0.2;
         let dmg = this.dmgOf(u);
         if (u.stats.siege && !t.isUnit) dmg *= u.stats.siege;
         if (u.stats.ranged) this.shoot(u, t, dmg, u.stats.ranged);
@@ -972,7 +1040,7 @@ export class Game {
       if (b.cd <= 0) {
         let best = null, bd = 1e9;
         for (const e of this.units) {
-          if (!e.alive || e.hidden || e.team === b.team || e.team === 'neutral') continue;
+          if (!e.alive || e.hidden || e.team === b.team || e.team === 'neutral' || e.stats.stealth) continue;
           const d = distToRect(e.x / TILE, e.y / TILE, b.tx, b.ty, b.size, b.size);
           if (d <= atk.range + (this.script && this.script.hill && this.script.hill(b.tx, b.ty) ? this.script.hillBonus : 0) && d < bd) { bd = d; best = e; }
         }
@@ -1069,7 +1137,8 @@ export class Game {
         V[i] = 1;
       }
     };
-    for (const u of this.units) if (u.alive && u.team === 'human') mark(u.tx, u.ty, Math.max(2, Math.round((u.stats.sight + 1) * this.sightMul)));
+    const sm = this.darkness > 0 && this.items.includes('lantaarn') ? Math.min(1, this.sightMul + 0.25) : this.sightMul, kijker = this.items.includes('verrekijker') ? 2 : 0;
+    for (const u of this.units) if (u.alive && u.team === 'human') mark(u.tx, u.ty, Math.max(2, Math.round((u.stats.sight + 1 + (u.stats.hero ? kijker : 0)) * sm)));
     for (const b of this.buildings) if (b.alive && b.team === 'human') mark(Math.floor(b.x / TILE), Math.floor(b.y / TILE), b.stats.sight + Math.ceil(b.size / 2));
     if (this.time < this.revealUntil) for (let y = CITY.y0; y <= CITY.y1; y++) for (let x = CITY.x0; x <= CITY.x1; x++) V[y * MAPN + x] = 1;
     if (first) this.exploredDirty = true;

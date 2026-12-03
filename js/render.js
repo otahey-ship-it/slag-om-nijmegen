@@ -232,6 +232,7 @@ export class Renderer {
       else if (p.kind === 'chip') { o.fillStyle = '#b08050'; o.fillRect(x, y, 2, 2); }
       else if (p.kind === 'smoke') { const r = Math.max(2, 5 + (1.6 - p.life) * 8); o.fillStyle = `rgba(110,110,110,${Math.min(0.5, p.life * 0.4)})`; o.beginPath(); o.arc(x, y - 30, r, 0, 7); o.fill(); }
       else if (p.kind === 'flame') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.5 ? 'rgba(255,230,140,0.9)' : p.life > 0.25 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.5)'; o.beginPath(); o.arc(x, y + 6, 3 + p.life * 6, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
+      else if (p.kind === 'heart') { o.fillStyle = `rgba(255,140,190,${Math.min(1, p.life)})`; o.beginPath(); o.arc(x - 2, y, 2.6, 0, 7); o.arc(x + 2, y, 2.6, 0, 7); o.moveTo(x - 4.6, y + 0.6); o.lineTo(x, y + 5); o.lineTo(x + 4.6, y + 0.6); o.fill(); }
       else if (p.kind === 'ring') { const k = 1 - p.life / p.max, r = 6 + k * p.r * 1.6; o.globalAlpha = Math.max(0, 1 - k); o.strokeStyle = p.color; o.lineWidth = 3 * (1 - k) + 1; o.beginPath(); o.ellipse(sx, sy, r, r / 2, 0, 0, 7); o.stroke(); o.globalAlpha = 1; }
       else if (p.kind === 'fire') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.8 ? 'rgba(255,230,120,0.9)' : p.life > 0.4 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.6)'; o.beginPath(); o.arc(x, y - 30, 4, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
     }

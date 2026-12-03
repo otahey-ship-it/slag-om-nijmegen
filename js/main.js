@@ -7,9 +7,10 @@ import { Renderer } from './render.js';
 import { UI, setPortraits } from './ui.js';
 import { Sound } from './audio.js';
 import { Intro } from './intro.js';
-import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, continueAt, drawBriefing, briefingWords } from './cinema.js';
-import { MISSIONS, loadProgress, saveWin, isOpen } from './missions.js';
+import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, continueAt, burchtBtnAt, drawBriefing, briefingWords, briefingDiffAt } from './cinema.js';
+import { MISSIONS, loadProgress, saveWin, isOpen, saveItem, setDifficulty, takeBuffs } from './missions.js';
 import { saveGame, savedInfo, restore, clearSave } from './save.js';
+import { Burcht } from './burcht.js';
 import { HEROES } from './config.js';
 
 const screen = document.getElementById('screen');
@@ -29,16 +30,19 @@ resize();
 const sound = new Sound();
 let game, rend, ui, intro, mode = 'loading', endT = 0, last = 0, selT = 0;
 const mouse = { x: 0, y: 0 };
-let mission = MISSIONS[5], briefT = 0, briefShown = 0, saved = null;
+let mission = MISSIONS[5], briefT = 0, briefShown = 0, saved = null, burcht = null;
 
 function newGame(m = null) {
   mission = m || MISSIONS[5];
-  wire(new Game({ mission: mission.script ? mission.script() : null, bridge: mission.skirmish ? loadProgress().choices.bridge || null : null }));
+  const p = loadProgress();
+  wire(new Game({ mission: mission.script ? mission.script() : null, bridge: mission.skirmish ? p.choices.bridge || null : null,
+    difficulty: p.difficulty, items: p.items, weapon: p.weapon, missionId: mission.id }));
 }
 
 function wire(g) {
   game = g;
   game.sfx = n => sound.play(n);
+  game.onFind = saveItem;
   rend = new Renderer(game);
   ui = new UI(game, rend, sound);
   ui.onSave = doSave;
@@ -71,6 +75,13 @@ function continueGame() {
   game.msg(`Welkom terug! Je speelt verder met ${mission.title}.`, '#f0d890');
 }
 
+function toBurcht() {
+  sound.init(); sound.setMood('intro');
+  if (!burcht) burcht = new Burcht(sound, { toMap: toCampaign, intro: beginIntro }); else burcht.enter();
+  window.__burcht = burcht;
+  mode = 'burcht';
+}
+
 function toCampaign() {
   sound.init(); sound.setMood('intro');
   mode = 'campaign'; selT = performance.now(); saved = savedInfo();
@@ -83,6 +94,7 @@ function briefing(m) {
 
 function startMission() {
   sound.init(); sound.setMood('battle'); sound.play('friend');
+  game.applyBuffs(takeBuffs());
   mode = 'play';
   rend.centerOn(78, 75);
   game.selection = [game.hero];
@@ -96,6 +108,7 @@ function chooseHero() {
 function start(heroId) {
   sound.init(); sound.setMood('battle'); sound.play('friend');
   game.chooseHero(heroId);
+  game.applyBuffs(takeBuffs());
   mode = 'play';
   rend.centerOn(78, 75);
   game.selection = [game.hero];
@@ -118,14 +131,18 @@ screen.addEventListener('mousedown', e => {
   e.preventDefault();
   const [x, y] = pos(e);
   if (mode === 'title') { beginIntro(); return; }
+  if (mode === 'burcht') { burcht.onMouseDown(x, y, e.button); return; }
   if (mode === 'campaign') {
     if (performance.now() - selT < 400) return;
+    if (burchtBtnAt(x, y)) { sound.play('click'); toBurcht(); return; }
     if (saved && continueAt(x, y)) { sound.play('click'); continueGame(); return; }
     const m = missionAt(MISSIONS, x, y);
     if (m && isOpen(m, loadProgress())) { sound.play('click'); briefing(m); }
     return;
   }
   if (mode === 'briefing') {
+    const d = briefingDiffAt(x, y);
+    if (d) { if (d !== game.difficulty) { setDifficulty(d); sound.play('click'); newGame(mission); } return; }
     if (briefShown < briefingWords(mission)) { briefShown = 999; return; }
     if (performance.now() - briefT < 600) return;
     rend.warmup();
@@ -142,18 +159,19 @@ screen.addEventListener('mousedown', e => {
   if (mode === 'end') { if (performance.now() - endT > 1500) toCampaign(); return; }
   if (mode === 'play') ui.onMouseDown(x, y, e.button, e.shiftKey);
 });
-window.addEventListener('mousemove', e => { const [x, y] = pos(e); mouse.x = x; mouse.y = y; if (ui && mode === 'play') ui.onMouseMove(x, y); });
-window.addEventListener('mouseup', e => { if (mode === 'play') { const [x, y] = pos(e); ui.onMouseUp(x, y, e.button, e.detail >= 2); } });
+window.addEventListener('mousemove', e => { const [x, y] = pos(e); mouse.x = x; mouse.y = y; if (ui && mode === 'play') ui.onMouseMove(x, y); if (mode === 'burcht') burcht.onMouseMove(x, y); });
+window.addEventListener('mouseup', e => { const [x, y] = pos(e); if (mode === 'play') ui.onMouseUp(x, y, e.button, e.detail >= 2); if (mode === 'burcht') burcht.onMouseUp(x, y); });
 screen.addEventListener('mouseleave', () => { if (ui) ui.mouse.inside = false; });
 window.addEventListener('keydown', e => {
   if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { beginIntro(); return; }
   if (mode === 'intro') { if (e.key === 'Escape') intro.skip(); else if (e.key === 'Enter' || e.key === ' ') intro.next(); e.preventDefault(); return; }
+  if (mode === 'burcht') { burcht.onKey(e, true); return; }
   if (mode === 'briefing' && e.key === 'Escape') { toCampaign(); return; }
   if (mode === 'select' && e.key === 'Escape') { toCampaign(); return; }
   if (mode === 'select') { const n = parseInt(e.key, 10); if (n >= 1 && n <= HEROES.length) start(HEROES[n - 1].id); return; }
   if (mode === 'play') ui.onKey(e, true);
 });
-window.addEventListener('keyup', e => { if (mode === 'play') ui.onKey(e, false); });
+window.addEventListener('keyup', e => { if (mode === 'play') ui.onKey(e, false); if (mode === 'burcht') burcht.onKeyUp(e); });
 
 function drawEnd() {
   const won = game.state === 'won', s = game.stats, camp = !mission.skirmish;
@@ -177,16 +195,17 @@ function loop(t) {
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.imageSmoothingEnabled = true;
   if (mode === 'title') { drawTitle(ctx, intro, t / 1000, Math.floor(t / 600) % 2 === 0); rend.work(5); }
-  else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) toCampaign(); }
+  else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) toBurcht(); }
+  else if (mode === 'burcht') { burcht.update(dt); burcht.draw(ctx); screen.style.cursor = 'default'; rend.work(5); }
   else if (mode === 'campaign') { const hv = drawCampaign(ctx, t / 1000, game.map.mini, MISSIONS, loadProgress(), mouse.x, mouse.y, saved); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
-  else if (mode === 'briefing') { briefShown += dt * 9; drawBriefing(ctx, intro, t / 1000, mission, briefShown); rend.work(8); }
+  else if (mode === 'briefing') { briefShown += dt * 9; drawBriefing(ctx, intro, t / 1000, mission, briefShown, loadProgress(), mouse.x, mouse.y); rend.work(8); }
   else if (mode === 'select') { const hv = drawSelect(ctx, intro, t / 1000, mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else {
     screen.style.cursor = 'default';
     if (mode === 'play') {
       if (!ui.paused) game.update(dt);
       ui.update(dt);
-      if (game.state !== 'play') { mode = 'end'; endT = performance.now(); if (game.state === 'won') saveWin(mission.id); const s = savedInfo(); if (s && s.mission === mission.id) clearSave(); }
+      if (game.state !== 'play') { mode = 'end'; endT = performance.now(); if (game.state === 'won') saveWin(mission.id, game.difficulty); const s = savedInfo(); if (s && s.mission === mission.id) clearSave(); }
     }
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, SW, SH);
     rend.draw(ctx, ui, dt);
