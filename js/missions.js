@@ -1,7 +1,7 @@
 // Campagne: de zes missies, en de scripts die een missie aansturen.
 // Een missiescript vervangt de ork-AI: het regelt golven, doelen, tips en winst/verlies.
 import { TILE } from './util.js';
-import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, BUILDINGS } from './config.js';
+import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, SCHOENENDIEF, BUILDINGS } from './config.js';
 import { T } from './map.js';
 
 export const MISSIONS = [
@@ -900,8 +900,191 @@ export class KaravaanScript extends Script {
   onWin() { this.msg('Wilbo: "Wat een reis, schatten! Deze kamelen rijden voortaan met ons mee."', '#ffd0e8'); }
 }
 
+// ======================================================================
+// Vriendenmissie: De schoenendief (Knekkenbreut)
+// Sluipvoet heeft Knekkenbreuts schoenen gestolen. Hij rent van schuilplek naar schuilplek
+// en laat onderweg zes paar vallen. Bij zijn kamp in de Ooijpolder kan hij niet verder.
+// ======================================================================
+const HIDE = [[71, 60], [56, 47], [84, 47], [64, 17]];
+const SHOES = [
+  { at: [88, 61], name: 'de wandelschoenen voor de Vierdaagse' },
+  { at: [62, 63], name: 'de suède pantoffels' },
+  { at: [46, 53], name: 'de Nijmeegse klompen' },
+  { at: [68, 44], name: 'de dansschoenen van de kermis' },
+  { at: [91, 27], name: 'de rode instappers' },
+  { at: [50, 22], name: 'de laarzen met de ijzeren neus' },
+];
+const TAUNTS = [
+  'Sluipvoet: "Hihi! Mooie schoentjes, dikke! Kom ze maar halen!"',
+  'Sluipvoet: "Te langzaam! Met zúlke schoenen zou ik ook rennen!"',
+  'Sluipvoet: "Nog één paar laten vallen... oeps!"',
+];
+export class SchoenendiefScript extends Script {
+  constructor() {
+    super('Knekkenbreut: De schoenendief', { x0: 40, y0: 8, x1: 95, y1: 83 },
+      { build: [], units: ['footman'], abilities: [] });
+    this.h = 0; this.found = []; this.sniffed = []; this.reviveAt = null; this.campT = SCHOENENDIEF.campFirst; this.camStart = [74, 66];
+    this.objectives = [
+      { text: () => `Vind de verloren schoenen (${this.found.length}/${SCHOENENDIEF.pairs})`, done: () => this.found.length >= SCHOENENDIEF.pairs },
+      { text: () => this.h >= HIDE.length - 1 ? 'Versla Sluipvoet de Schoenendief bij zijn kamp' : 'Versla Sluipvoet de Schoenendief (hij rent weg als je dichtbij komt)', done: () => this.thief && !this.thief.alive },
+    ];
+  }
+  get status() {
+    const n = this.found.length, P = SCHOENENDIEF.pairs;
+    if (this.reviveAt != null) return `Knekkenbreut staat op over ${Math.max(0, Math.ceil(this.reviveAt - this.t))} s`;
+    return `${n}/${P} paar · ${this.thief && this.thief.alive ? (this.h >= HIDE.length - 1 ? 'dief zit klem' : 'dief op de vlucht') : 'dief verslagen'}`;
+  }
+
+  setup(g) {
+    const S = SCHOENENDIEF;
+    g.players.human.gold = S.start.gold; g.players.human.wood = S.start.wood;
+    this.wylerBase(['barracks']);
+    this.kn = this.units('knekkenbreut', 'human', [[74, 68]])[0]; g.hero = this.kn;
+    this.units('footman', 'human', [[72, 70], [73, 71], [71, 71], [72, 72], [70, 70], [74, 72]]);
+    this.units('archer', 'human', [[75, 70], [76, 69], [77, 70]]);
+    for (const u of g.units) if (u.team === 'human') u.noFood = true;
+    // de dief zelf, die er net vandoor gaat
+    this.thief = this.units('sluipvoet', 'orc', [[71, 64]])[0];
+    const post = (n, list) => { for (const u of list) u.post = n; };
+    // schuilplek 1: bij de weg
+    post(0, this.units('grunt', 'orc', [[69, 58], [72, 57], [73, 60]]));
+    // schuilplek 2: een open plek in het bos van de Duivelsberg
+    this.clearCircle(HIDE[1][0], HIDE[1][1], 3.5); this.clearPath([HIDE[1], [61, 52], [66, 56]], 1.2);
+    post(1, this.units('spear', 'orc', [[54, 46], [57, 45]]));
+    post(1, this.units('grunt', 'orc', [[55, 49], [58, 48]]));
+    // schuilplek 3: aan de oostkant van het meer, met een uitkijktoren
+    this.place('orctower', 'orc', 86, 44);
+    post(2, this.units('wolf', 'orc', [[83, 49]]));
+    post(2, this.units('berserker', 'orc', [[82, 46], [87, 48]]));
+    // het kamp van Sluipvoet in de Ooijpolder
+    this.camp = this.place('orcbarracks', 'orc', 60, 13); this.place('pigfarm', 'orc', 67, 12);
+    this.units('grunt', 'orc', [[62, 19], [65, 20], [67, 18]]);
+    this.units('spear', 'orc', [[61, 16], [68, 15]]);
+    // wolven die door de polder zwerven
+    this.units('wolf', 'orc', [[76, 24], [77, 25]]);
+    // de schoenen
+    this.shoes = SHOES.map((s, i) => { const u = this.units('schoenen', 'neutral', [s.at])[0]; u.pair = i; return u; });
+    for (const sp of SHOES) this.clearCircle(sp.at[0] + 0.5, sp.at[1] + 0.5, 1.4);
+    g.map.renderMinimap();
+  }
+
+  tick(dt) {
+    const g = this.g, S = SCHOENENDIEF;
+    this.once('start', () => {
+      this.msg('Heer Knekkenbreut: "MIJN SCHOENEN! Alle negentien paar! Die gluiperd van een Sluipvoet!"', '#b8e8a0');
+      this.msg('Sluipvoet rent ervandoor en laat onderweg schoenen vallen. Vind ze allemaal en pak de dief.');
+      this.tip('Loop met een unit over een paar schoenen om het op te rapen. Komt Knekkenbreut in de buurt, dan ruikt hij ze.');
+      this.tip('Knekkenbreut kan met Q zijn gevechtsschoenen aantrekken: dan rent hij zelfs Sluipvoet bij.');
+      this.flee();
+    });
+    this.watchHero();
+    const th = this.thief;
+    // het kamp stuurt orks zodra Sluipvoet er zit
+    if (this.h >= HIDE.length - 1 && this.camp && this.camp.alive && th && th.alive) {
+      this.campT -= dt;
+      if (this.campT <= 0) { this.campT = S.campEvery; const t = this.nearestHuman(this.camp.tx, this.camp.ty, false); this.campN = (this.campN || 0) + 1; this.wave(this.campN % 2 ? ['grunt', 'spear'] : ['grunt', 'berserker'], this.camp.tx + 1, this.camp.ty + 4, t); this.msg('Uit het kamp van Sluipvoet komen nieuwe orks!', '#ff9070'); g.sfx('alert'); }
+    }
+    this.thinkT2 = (this.thinkT2 || 0) - dt; if (this.thinkT2 > 0) return; this.thinkT2 = 0.4;
+    // schoenen oprapen, of ruiken
+    for (const sh of this.shoes) {
+      if (!sh.alive) continue;
+      let near = Infinity, who = null;
+      for (const u of this.humans()) { const d = Math.hypot(u.x - sh.x, u.y - sh.y) / TILE; if (d < near) { near = d; who = u; } }
+      if (near <= 1.6) this.pickUp(sh, who);
+      else if (!this.sniffed.includes(sh.pair) && this.kn.alive && Math.hypot(this.kn.x - sh.x, this.kn.y - sh.y) / TILE < 9) {
+        this.sniffed.push(sh.pair); g.explore(Math.floor(sh.x / TILE) - 1, Math.floor(sh.y / TILE) - 1, Math.floor(sh.x / TILE) + 1, Math.floor(sh.y / TILE) + 1);
+        g.floaters.push({ x: sh.x, y: sh.y - 10, text: 'snuif snuif...', color: '#b8e8a0', life: 1.8 });
+        g.pings.push({ x: sh.x / TILE, y: sh.y / TILE, t: g.time, color: '#b8e8a0' });
+        this.msg('Knekkenbreut: "Ik ruik leer! Daar liggen schoenen van mij!"', '#b8e8a0');
+      }
+    }
+    // Sluipvoet rent naar de volgende schuilplek als je te dichtbij komt
+    if (th && th.alive) {
+      const at = HIDE[this.h], home = Math.hypot(th.x / TILE - at[0], th.y / TILE - at[1]) < 2.5;
+      if (th.fleeing && home) {
+        th.fleeing = false; th.sneak = false; th.guard = [th.x, th.y];
+        // even op adem komen met een gestolen boterham
+        if (th.hp < th.maxHp * 0.7) { th.hp = Math.round(th.maxHp * 0.7); g.floaters.push({ x: th.x, y: th.y - 24, text: 'smak smak', color: '#e0a0ff', life: 1.4 }); }
+        th.hpAt = th.hp;
+        if (this.h >= HIDE.length - 1) this.callHelp();
+      }
+      if (!th.fleeing && this.h < HIDE.length - 1 && this.started) {
+        // hij rent pas weg als zijn bewakers verslagen zijn, of als hij flink geraakt wordt
+        const guards = this.orcs().filter(u => u.post === this.h).length;
+        const hurt = th.hp < (th.hpAt || th.maxHp) - th.maxHp * SCHOENENDIEF.hurt;
+        const near = this.humans().some(u => Math.hypot(u.x - th.x, u.y - th.y) / TILE < S.flee);
+        if (near && (!guards || hurt)) this.flee();
+        else if (near && guards) this.once('guarded' + this.h, () => this.tip('Sluipvoet laat zijn bewakers het vuile werk opknappen. Versla ze, of raak hem flink, dan rent hij verder.'));
+      }
+      if (th.fleeing && (!th.order || th.order.type !== 'move')) g.commandMove([th], HIDE[this.h][0], HIDE[this.h][1]);
+      // vastgelopen? Dan kent hij een geheim paadje
+      if (th.fleeing && this.t - (th.fleeAt || 0) > 30) { const [hx, hy] = HIDE[this.h]; th.x = hx * TILE + 8; th.y = hy * TILE + 8; th.path = null; th.order = null; }
+    }
+  }
+
+  flee() {
+    const g = this.g, th = this.thief; if (!th || !th.alive) return;
+    if (this.started) { this.h++; th.hpAt = th.hp; this.msg(TAUNTS[Math.min(TAUNTS.length - 1, this.h - 1)], '#e0a0ff'); } this.started = true;
+    th.fleeing = true; th.fleeAt = this.t; th.guard = null; g.commandMove([th], HIDE[this.h][0], HIDE[this.h][1]);
+    g.floaters.push({ x: th.x, y: th.y - 20, text: 'Hihi!', color: '#e0a0ff', life: 1.4 });
+    // weg in een stofwolk: niemand kan hem nog zien of raken tot hij bij zijn volgende schuilplek is
+    if (this.h > 0) {
+      th.sneak = true;
+      for (let i = 0; i < 3; i++) g.particles.push({ kind: 'ring', x: th.x, y: th.y, r: 18 + i * 8, life: 0.6 + i * 0.15, max: 0.6 + i * 0.15, color: '#c8b8a0' });
+      for (const u of g.units) if (u.alive && u.team === 'human' && u.order && u.order.target === th) { u.order = null; u.path = null; u.guard = [u.x, u.y]; }
+    }
+    if (this.h >= HIDE.length - 1) this.later(4, 'cornered');
+  }
+  // in zijn kamp roept Sluipvoet zijn wolven
+  callHelp() { this.wave(['wolf', 'wolf'], 70, 22); this.msg('Sluipvoet fluit op zijn vingers. Wolven uit de polder komen hem helpen!', '#ff9070'); this.g.sfx('alert'); }
+  cornered() {
+    this.msg('Sluipvoet is naar zijn kamp in de Ooijpolder gevlucht. Verder kan hij niet: de Waal ligt erachter!', '#ffe2a0');
+    this.g.pings.push({ x: HIDE[HIDE.length - 1][0], y: HIDE[HIDE.length - 1][1], t: this.g.time, color: '#ff7050' });
+  }
+  pickUp(sh, who) {
+    const g = this.g, s = SHOES[sh.pair];
+    sh.alive = false; this.found.push(sh.pair);
+    for (let i = 0; i < 8; i++) g.particles.push({ kind: 'heart', x: sh.x, y: sh.y - 6, vx: (Math.random() - 0.5) * 30, vy: -25 - Math.random() * 20, life: 1.1 });
+    g.floaters.push({ x: sh.x, y: sh.y - 12, text: `${this.found.length}/${SCHOENENDIEF.pairs}`, color: '#ffe080', life: 1.6 });
+    this.msg(`Gevonden: ${s.name}! (${this.found.length} van ${SCHOENENDIEF.pairs}) Er zat nog een zakje goud in: +${SCHOENENDIEF.gold}.`, '#ffe080'); g.sfx('done');
+    g.players.human.gold += SCHOENENDIEF.gold;
+    // Knekkenbreut knapt op van elk teruggevonden paar
+    const k = this.kn;
+    if (k.alive) { k.hp = k.maxHp; k.buff = { until: g.time + 20, speed: 1.25, dmg: 1.2, color: '#b8e8a0' }; g.floaters.push({ x: k.x, y: k.y - 30, text: 'Ahh, beter!', color: '#b8e8a0', life: 1.4 }); }
+  }
+  // Sluipvoet vlucht in plaats van terug te slaan, en zijn maten komen niet achter hem aan
+  onAttacked(t, src) { if (t === this.thief && t.fleeing) return; super.onAttacked(t, src); }
+  focus() { return null; }
+
+  // Knekkenbreut valt niet echt: hij staat na een tijdje weer op in Wyler
+  watchHero() {
+    const g = this.g, k = this.kn; if (!k || k.alive) return;
+    if (this.reviveAt == null) { this.reviveAt = this.t + SCHOENENDIEF.revive; this.msg(`Knekkenbreut is gevallen! Over ${SCHOENENDIEF.revive} seconden staat hij weer op in Wyler.`, '#ff9070'); return; }
+    if (this.t < this.reviveAt) return;
+    const n = this.g.addUnit('knekkenbreut', 'human', 74, 68);
+    n.hp = Math.round(n.maxHp / 2); n.noFood = true; n.guard = [n.x, n.y];
+    this.kn = n; g.hero = n; this.reviveAt = null;
+    this.msg('Knekkenbreut: "Even mijn veters strikken... ik ben er weer!"', '#b8e8a0');
+  }
+  lost() {
+    const g = this.g, canTrain = g.buildings.some(b => b.alive && b.team === 'human' && b.kind === 'barracks') && g.players.human.gold >= 600;
+    return super.lost() || (!this.kn.alive && !canTrain && !this.humans().some(u => !u.stats.worker && u !== this.kn));
+  }
+  onWin() { this.msg('Knekkenbreut: "Mijn gouden gevechtsschoenen! Nu gaan de orks pas echt rennen."', '#b8e8a0'); }
+}
+
 // Vriendenmissies: gaan open zodra die vriend zich bij je heeft gevoegd
 export const SIDE = [
+  {
+    nr: 'K', side: true, friend: 'knekkenbreut', after: 'wyler', id: 'schoenendief', title: 'De schoenendief', place: 'Schoenenspoor', at: [72, 50], scene: 'polder',
+    kicker: 'VRIENDENMISSIE · KNEKKENBREUT',
+    teaser: 'Jaag Sluipvoet en zijn gestolen schoenen op.',
+    briefing: 'Iemand heeft ingebroken in het huis van heer Knekkenbreut. Alle negentien paar schoenen zijn weg, ook de gouden gevechtsschoenen. Het spoor van modderige pootjes leidt naar Sluipvoet, de vlugste dief van de Ooijpolder. Hij rent weg zodra je dichtbij komt, en laat in zijn haast schoenen vallen.',
+    goals: ['Vind de 6 verloren paar schoenen', 'Jaag Sluipvoet naar zijn kamp in de Ooijpolder', 'Eindbaas: Sluipvoet de Schoenendief', 'In Wyler kun je voetsoldaten trainen', 'Beloning: Knekkenbreuts gevechtsschoenen duren in de grote slag 6 seconden langer en slaan harder'],
+    win: 'Alle schoenen zijn terug! In de grote slag zijn Knekkenbreuts gouden gevechtsschoenen sterker.',
+    lose: 'Sluipvoet is ontkomen, met alle schoenen. Knekkenbreut loopt voorlopig op sokken.',
+    script: () => new SchoenendiefScript(),
+  },
   {
     nr: 'W', side: true, friend: 'wilbo', after: 'waalbrug', id: 'karavaan', title: 'De karavaan uit Dubai', place: 'Heumensoord', at: [8, 90], scene: 'polder',
     kicker: 'VRIENDENMISSIE · WILBO',

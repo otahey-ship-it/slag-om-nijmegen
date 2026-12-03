@@ -22,6 +22,7 @@ export const UNITS = {
   anselm:       { name: 'Broeder Anselm', hp: 180, armor: 2, dmg: 5, range: 4, sight: 6, speed: 1.7, cd: 1.6, food: 0, ranged: 'holy', heal: { amount: 10, cd: 1.4, range: 4 }, sprite: 'anselm', voice: 'priest', ability: 'heilig', vip: true },
   catapult:     { name: 'Blijde', hp: 110, armor: 0, dmg: 45, range: 7, sight: 6, speed: 1.4, cd: 4.5, cost: { gold: 900, wood: 300 }, time: 22, food: 1, ranged: 'boulder', siege: 2.5, splash: 1.1, minRange: 2, req: 'lumbermill', sprite: 'catapult', voice: 'catapult' },
   kees:         { name: 'Kees', hp: 40, armor: 0, dmg: 0, range: 1, sight: 9, speed: 3.8, cd: 1, food: 0, passive: true, stealth: true, sprite: 'kees', voice: 'kees' },
+  schoenen:     { name: 'Verloren schoenen', hp: 1, armor: 99, dmg: 0, range: 1, sight: 0, speed: 0, cd: 1, food: 0, passive: true, scale: 1.4, sprite: 'schoenen', voice: 'karavaan' },
   karavaan:     { name: 'Lastkameel', hp: 170, armor: 2, dmg: 0, range: 1, sight: 4, speed: 1.4, cd: 1, food: 0, passive: true, big: true, sprite: 'karavaan', voice: 'karavaan' },
   camel:        { name: 'Kamelenruiter', hp: 90, armor: 2, dmg: 10, range: 1, sight: 5, speed: 3.4, cd: 1.1, food: 0, sprite: 'camel', voice: 'camel' },
   // Orks
@@ -40,6 +41,7 @@ export const UNITS = {
   ijzerbuik: { name: 'Brugwachter IJzerbuik', hp: 520, armor: 7, dmg: 17, range: 1, sight: 6, speed: 1.8, cd: 1.5, food: 0, big: true, scale: 1.5, boss: ['stomp', 'call'], call: { at: 0.5, kinds: ['grunt', 'grunt', 'berserker', 'spear'] }, sprite: 'ijzerbuik', voice: 'orc' },
   shaman:  { name: 'Shamaan', hp: 90, armor: 1, dmg: 11, range: 5, sight: 7, speed: 2.0, cd: 2.0, food: 1, ranged: 'bolt', summon: { kind: 'spiritwolf', count: 2, cd: 26, life: 30 }, sprite: 'shaman', voice: 'orc' },
   spiritwolf: { name: 'Geestwolf', hp: 55, armor: 1, dmg: 7, range: 1, sight: 6, speed: 3.4, cd: 1.0, food: 0, summoned: true, big: true, sprite: 'spiritwolf', voice: 'orc' },
+  sluipvoet: { name: 'Sluipvoet de Schoenendief', hp: 360, armor: 2, dmg: 13, range: 1, sight: 7, speed: 3.5, cd: 0.8, food: 0, big: true, scale: 1.15, boss: ['warcry'], sprite: 'sluipvoet', voice: 'orc' },
   grijpgraag: { name: 'Grijpgraag de Struikrover', hp: 440, armor: 3, dmg: 15, range: 1, sight: 7, speed: 2.9, cd: 0.9, food: 0, big: true, scale: 1.35, boss: ['warcry', 'call'], call: { at: 0.5, kinds: ['wolf', 'berserker', 'wolf'] }, sprite: 'grijpgraag', voice: 'orc' },
   gorbak:  { name: 'Gorbak Schedelbreker', hp: 600, armor: 6, dmg: 18, range: 1, sight: 6, speed: 2.4, cd: 1.2, food: 0, big: true, scale: 1.35, boss: ['stomp', 'warcry', 'call'], call: { at: 0.25, kinds: ['grunt', 'grunt', 'berserker'] }, sprite: 'gorbak', hero: true, voice: 'orc' },
 };
@@ -153,6 +155,11 @@ export const MISSION3 = { start: { gold: 2400, wood: 1400 }, chaseEvery: 60, cha
 export const MISSION4 = { hold: 160, dawnAt: 75, nightSight: 0.6, nightWolfDmg: 1.3, dawnOrcDmg: 0.8, needAtDock: 3 };
 // Missie 5: De Waalbrug
 export const MISSION5 = { start: { gold: 2600, wood: 1600 }, reinforceEvery: 100, reinforceFirst: 70, reinforceStart: 2, garrisonEvery: 90, towerHp: 800, wilboAt: 240 };
+
+// Vriendenmissie van Knekkenbreut: De schoenendief.
+// pairs = verloren schoenen om te vinden (elk met gold erin). flee = zo dichtbij kun je komen voor Sluipvoet naar de volgende schuilplek rent.
+// reward = de gevechtsschoenen van Knekkenbreut duren in de grote slag langer (dur, seconden) en slaan harder (dmg).
+export const SCHOENENDIEF = { start: { gold: 2400, wood: 0 }, pairs: 6, gold: 200, flee: 7, hurt: 0.25, revive: 25, campFirst: 60, campEvery: 75, reward: { dur: 6, dmg: 0.3 } };
 
 // Vriendenmissie van Wilbo: De karavaan uit Dubai.
 // need = hoeveel lastkamelen er minstens in Wyler moeten aankomen. escort = afstand waarbinnen de karavaan een begeleider wil zien.

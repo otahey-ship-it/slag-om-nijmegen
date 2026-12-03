@@ -321,7 +321,9 @@ export class Renderer {
       o.fillStyle = gr; o.beginPath(); o.ellipse(sx, sy, 22, 11, 0, 0, 7); o.fill(); o.restore();
     }
     if (u.stats.hero && u.team === 'human') { o.strokeStyle = 'rgba(255,215,90,0.55)'; o.lineWidth = 1.2; o.beginPath(); o.ellipse(sx, sy, 15, 7, 0, 0, 7); o.stroke(); }
+    if (u.sneak) o.globalAlpha = 0.3;
     o.drawImage(img, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
+    o.globalAlpha = 1;
   }
 
   drawGhost(o, ui) {

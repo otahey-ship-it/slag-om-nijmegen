@@ -47,7 +47,8 @@ Onder de missielijst op de campagnekaart staan de vriendenmissies. Zo'n missie g
 
 | Vriendenmissie | Wat je doet | Beloning |
 | --- | --- | --- |
-| Wilbo: De karavaan uit Dubai | Begeleid vier lastkamelen van het Heumensoord naar Wyler. Ze lopen alleen met begeleiding en blijven staan als er orks of torens in de buurt zijn. Langs de weg: een hinderlaag in het bos, een wegversperring, een rovershol dat rovers blijft sturen tot je het platbrandt, en Grijpgraag de Struikrover. Valt Wilbo, dan staat hij na 25 seconden weer op. Je verliest als er minder dan twee kamelen over zijn. | Wilbo neemt in de grote slag 2 extra kamelenruiters mee (ook bij Q) |
+| Knekkenbreut: De schoenendief (na missie 1) | Sluipvoet heeft al Knekkenbreuts schoenen gestolen. Vind de zes verloren paar (in elk zit een zakje goud voor extra voetsoldaten) en jaag de dief van schuilplek naar schuilplek. Hij rent pas weg als zijn bewakers verslagen zijn of als je hem flink raakt, en verdwijnt dan in een stofwolk. In zijn kamp in de Ooijpolder zit hij klem. Valt Knekkenbreut, dan staat hij na 25 seconden weer op in Wyler. | Knekkenbreuts gevechtsschoenen duren in de grote slag 6 seconden langer en slaan harder |
+| Wilbo: De karavaan uit Dubai (na missie 5) | Begeleid vier lastkamelen van het Heumensoord naar Wyler. Ze lopen alleen met begeleiding en blijven staan als er orks of torens in de buurt zijn. Langs de weg: een hinderlaag in het bos, een wegversperring, een rovershol dat rovers blijft sturen tot je het platbrandt, en Grijpgraag de Struikrover. Valt Wilbo, dan staat hij na 25 seconden weer op. Je verliest als er minder dan twee kamelen over zijn. | Wilbo neemt in de grote slag 2 extra kamelenruiters mee (ook bij Q) |
 
 Elke missie heeft een eindbaas met eigen aanvallen (grondslag, strijdkreet, kettingbliksem, geestwolven, versterking roepen). Als een baas in beeld komt, verschijnt onderin zijn levensbalk.
 

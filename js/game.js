@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -292,7 +292,8 @@ export class Game {
       for (let i = 0; i < 14; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'chip', x: u.x + Math.cos(an) * 10, y: u.y + Math.sin(an) * 6, vx: Math.cos(an) * 50, vy: -30 - Math.random() * 40, life: 0.6 }); }
       this.sfx('collapse');
     } else if (id === 'schoenen') {
-      u.buff = { until: this.time + a.dur, speed: a.speed, dmg: a.dmgMul, color: '#90d0ff' };
+      const R = u.team === 'human' && this.sideDone.includes('schoenendief') ? SCHOENENDIEF.reward : { dur: 0, dmg: 0 };
+      u.buff = { until: this.time + a.dur + R.dur, speed: a.speed, dmg: a.dmgMul + R.dmg, color: R.dur ? '#ffd860' : '#90d0ff' };
       this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: 20, life: 0.6, max: 0.6, color: '#90d0ff' });
       this.sfx('spell');
     } else if (id === 'verkenning') {
@@ -651,7 +652,7 @@ export class Game {
     let best = null, bd = 1e9;
     const ux = u.x / TILE, uy = u.y / TILE;
     if (!u.stats.onlyBuildings) for (const e of this.units) {
-      if (!e.alive || e.hidden || e.team === u.team || e.team === 'neutral' || e.stats.stealth) continue;
+      if (!e.alive || e.hidden || e.team === u.team || e.team === 'neutral' || e.stats.stealth || e.sneak) continue;
       const d = Math.hypot(e.x / TILE - ux, e.y / TILE - uy);
       if (d <= range && d < bd) { bd = d; best = e; }
     }
@@ -769,7 +770,7 @@ export class Game {
 
   doAttack(u, o, dt) {
     const t = o.target;
-    if (!t.alive || t.hidden) { u.order = o.after || null; u.path = null; if (!u.order) u.guard = u.guard || [u.x, u.y]; return; }
+    if (!t.alive || t.hidden || (t.sneak && t.team !== u.team)) { u.order = o.after || null; u.path = null; if (!u.order) u.guard = u.guard || [u.x, u.y]; return; }
     // terug naar de wachtpost als een idle unit te ver achtervolgt
     if (o.leash && u.guard && Math.hypot(u.x - u.guard[0], u.y - u.guard[1]) > 9 * TILE) {
       u.order = { type: 'move', tx: Math.floor(u.guard[0] / TILE), ty: Math.floor(u.guard[1] / TILE) }; u.path = null; return;
@@ -1042,7 +1043,7 @@ export class Game {
       if (b.cd <= 0) {
         let best = null, bd = 1e9;
         for (const e of this.units) {
-          if (!e.alive || e.hidden || e.team === b.team || e.team === 'neutral' || e.stats.stealth) continue;
+          if (!e.alive || e.hidden || e.team === b.team || e.team === 'neutral' || e.stats.stealth || e.sneak) continue;
           const d = distToRect(e.x / TILE, e.y / TILE, b.tx, b.ty, b.size, b.size);
           if (d <= atk.range + (this.script && this.script.hill && this.script.hill(b.tx, b.ty) ? this.script.hillBonus : 0) && d < bd) { bd = d; best = e; }
         }
