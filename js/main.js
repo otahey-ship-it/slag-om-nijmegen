@@ -76,7 +76,7 @@ function continueGame() {
 }
 
 function toBurcht() {
-  sound.init(); sound.setMood('intro');
+  sound.init(); sound.setMood('lounge');
   if (!burcht) burcht = new Burcht(sound, { toMap: toCampaign, intro: beginIntro }); else burcht.enter();
   window.__burcht = burcht;
   mode = 'burcht';
@@ -189,6 +189,14 @@ function drawEnd() {
   if (performance.now() - endT > 1500) { ctx.textAlign = 'center'; ctx.font = `700 30px ${FONT_TITLE}`; ctx.fillStyle = '#ffffff'; ctx.fillText('Klik om terug te gaan naar de kaart', SW / 2, 680); }
 }
 
+// welke muziek past nu? Een script kan het zelf zeggen (sluipen, alarm); anders trommels zodra er een eindbaas in beeld is geweest.
+let musicT = 0;
+function missionMood() {
+  const sm = game.script && game.script.musicMood;
+  if (sm) return sm;
+  return game.units.some(u => u.alive && u.team === 'orc' && u.stats.boss && u.announced) ? 'boss' : 'mars';
+}
+
 function loop(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0);
   last = t;
@@ -204,6 +212,7 @@ function loop(t) {
     screen.style.cursor = 'default';
     if (mode === 'play') {
       if (!ui.paused) game.update(dt);
+      musicT -= dt; if (musicT <= 0) { musicT = 0.5; sound.setMood(missionMood()); }
       ui.update(dt);
       if (game.state !== 'play') { mode = 'end'; endT = performance.now(); if (game.state === 'won') saveWin(mission.id, game.difficulty); const s = savedInfo(); if (s && s.mission === mission.id) clearSave(); }
     }

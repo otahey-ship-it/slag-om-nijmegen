@@ -518,6 +518,7 @@ export class OoijScript extends Script {
       { text: () => `Houd de steiger vast tot zonsopgang${this.phase === 'hold' ? ` (${Math.max(0, Math.ceil(MISSION4.hold - this.holdT))} s)` : ''}`, done: () => this.phase === 'done' },
     ];
   }
+  get musicMood() { return this.phase === 'cross' && !this.dawn ? 'sneak' : null; }
   get status() { return this.phase === 'cross' ? 'nacht' : this.dawn ? 'zonsopgang · houd stand' : `zon op over ${Math.max(0, Math.ceil(MISSION4.dawnAt - this.holdT))} s`; }
   atDock() { const d = this.dockAt; return d ? this.humans().filter(u => this.near(u, d[0], d[1], 4)).length : 0; }
 
@@ -1096,6 +1097,7 @@ export class SchaduwScript extends Script {
       { text: () => 'Ontsnap via de waterpoort naar de boot op de Waal', done: () => this.got.out },
     ];
   }
+  get musicMood() { return this.alarm ? 'boss' : 'sneak'; }
   get status() { return this.alarm ? 'ALARM! verstop je' : this.t < this.smokeUntil ? 'in de rook' : `onopgemerkt · ${this.alarms}x gezien`; }
 
   setup(g) {

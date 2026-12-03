@@ -29,6 +29,8 @@ Eindbazen: units met `boss: [...]` in `UNITS` (aanvallen in `BOSS` in config, ui
 
 Upgrades: de smederij (`blacksmith`) onderzoekt `UPGRADES` (`melee`, `armor`, `ranged`; 2 niveaus) via `Game.research`. Niveaus staan in `game.upgrades[team]`, bonussen gaan via `armorOf`/`dmgOf`. Voor `UPGRADE_LOOK`-units kiest `Unit.sprite` een variant `kind~{pantser}{wapen}`; die varianten tekent `buildUnits` in `art.js`.
 
+Muziek (`js/audio.js`): live gesynthetiseerd. Stemmingen via `sound.setMood` met een korte overgang: `intro` (oude engine, titel en kaart), `lounge` (burcht: `bossa` en `lofi` om de beurt), `mars` (missies, ook als `battle`), `boss` (`taiko`, zodra een eindbaas `announced` is) en `sneak` (`sluip`). Een missiescript kan met `get musicMood()` zelf kiezen (Arend, Ooijpolder). De stukken staan in `SONGS`, de stemmingen en volumes in `LIST`.
+
 Burcht (`js/burcht.js`): na de intro, van bovenaf, met minispellen (Coffee, GoldCount, Armory, Gym) en de tuinkamer. Wat je verdient gaat via `addBuff` in de voortgang en wordt bij de echte start van een missie opgehaald (`takeBuffs` → `Game.applyBuffs`). Moeilijkheid (`DIFFICULTY`), Kees (`KEES`, `ITEMS`) en het wapen (`WEAPONS`) staan in config en gaan als opties naar `new Game`.
 
 Flow: titel → intro → burcht → campagnekaart (`drawCampaign`) → briefing (`drawBriefing`) → spel (bij missie 6 eerst heldenkeuze) → eindscherm → terug naar de kaart. Voortgang staat in localStorage (`loadProgress`, `saveWin`).

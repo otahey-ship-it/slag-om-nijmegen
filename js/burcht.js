@@ -192,10 +192,12 @@ export class Burcht {
     const k = e.key.toLowerCase();
     this.keys[k] = down;
     if (!down) return;
-    if (this.game) { this.game.key(k, e); return; }
+    if (this.game) { if (e.repeat) { if (k === ' ' || k === 'enter') e.preventDefault(); return; } this.game.key(k, e); return; }
     if (this.help) { if (k === 'escape' || k === 'e' || k === 'enter' || k === ' ' || k === 'h') { e.preventDefault(); this.closeHelp(); } return; }
     if (k === 'h' || k === '?') { this.help = true; return; }
-    if (k === 'escape') { if (this.sit) { this.sit = false; return; } this.cb.toMap(); return; }
+    // zittend: Esc, E, spatie, Enter of een looptoets laat Bommel opstaan
+    if (this.sit) { if (['escape', 'e', 'enter', ' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'w', 'a', 's', 'd', 'z', 'q'].includes(k)) { e.preventDefault(); this.standUp(); } return; }
+    if (k === 'escape') { this.cb.toMap(); return; }
     if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); const h = this.nearHot(); if (h) this.use(h); else { const n = this.nearNpc(); if (n) this.talk(n); } }
   }
   onKeyUp(e) { this.keys[e.key.toLowerCase()] = false; if (this.game && this.game.keyUp) this.game.keyUp(e.key.toLowerCase()); }
@@ -253,7 +255,7 @@ export class Burcht {
     else if (h.id === 'goud') this.game = new GoldCount(this);
     else if (h.id === 'wapen') this.game = new Armory(this);
     else if (h.id === 'gym') this.game = new Gym(this);
-    else if (h.id === 'bank') { this.sit = true; this.x = 235; this.y = 772; this.dir = 'down'; this.say('Aaah. Even niks. Het vuur knispert, Kees snurkt zachtjes.', 4); }
+    else if (h.id === 'bank') { this.preSit = [this.x, this.y]; this.sit = true; this.x = 235; this.y = 772; this.dir = 'down'; this.say('Aaah. Even niks. Het vuur knispert, Kees snurkt zachtjes.', 4); }
     else if (h.id === 'kaart' || h.id === 'poort') this.cb.toMap();
   }
   closeGame(msg) { this.game = null; this.p = loadProgress(); if (msg) this.say(msg, 5); }
@@ -353,7 +355,7 @@ export class Burcht {
   }
 
   drawControls(o) {
-    const items = this.sit ? [['Esc', 'opstaan']] : [['← ↑ → ↓', 'lopen (of klik)'], ['E', 'doen of praten'], ['H', 'uitleg'], ['Esc', 'naar de kaart']];
+    const items = this.sit ? [['Esc / E', 'opstaan']] : [['← ↑ → ↓', 'lopen (of klik)'], ['E', 'doen of praten'], ['H', 'uitleg'], ['Esc', 'naar de kaart']];
     o.save(); o.textBaseline = 'middle'; o.font = `600 17px ${FONT}`;
     const parts = items.map(([k, t]) => { o.font = `700 15px ${FONT}`; const kw = o.measureText(k).width + 18; o.font = `600 17px ${FONT}`; return { k, t, kw, w: kw + 8 + o.measureText(t).width }; });
     const total = parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * 26 + 36;
@@ -534,12 +536,18 @@ export class Burcht {
 
   // ---------- chillen bij het vuur ----------
   sitButtons() { return [{ id: 'items', x: 470, y: 760, w: 230, h: 50, t: 'Plank van Kees bekijken' }, { id: 'intro', x: 720, y: 760, w: 230, h: 50, t: 'Intro opnieuw bekijken' }, { id: 'up', x: 970, y: 760, w: 160, h: 50, t: 'Opstaan' }]; }
+  // opstaan: terug naar de plek waar hij stond (op de bank zelf kan hij niet lopen)
+  standUp() {
+    const p = this.preSit && !hitWall(this.preSit[0], this.preSit[1]) ? this.preSit : [300, 712];
+    this.sit = false; this.showItems = false; this.x = p[0]; this.y = p[1]; this.goal = null; this.goalHot = null;
+    for (const k in this.keys) this.keys[k] = false;
+  }
   clickSit(x, y) {
     const b = this.sitButtons().find(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
     if (!b) { if (this.showItems) this.showItems = false; return; }
     this.s.play('click');
-    if (b.id === 'up') { this.sit = false; this.showItems = false; }
-    else if (b.id === 'intro') { this.sit = false; this.cb.intro(); }
+    if (b.id === 'up') this.standUp();
+    else if (b.id === 'intro') { this.standUp(); this.cb.intro(); }
     else this.showItems = !this.showItems;
   }
   drawSit(o) {
@@ -609,8 +617,9 @@ function sageMachine(o, x, y, s) {
 // ---------- minispel: koffie zetten ----------
 class Coffee {
   constructor(b) { this.b = b; this.step = 0; this.scores = []; this.t = 0; this.zone = rnd(0.25, 0.65); this.v = 0; this.hold = false; this.val = 0; this.running = false; this.done = false; this.msg = ''; this.msgT = 0; }
-  get steps() { return ['Bonen malen', 'Aandrukken', 'Extractie', 'Melk opschuimen']; }
-  key(k, e) { if (k === 'escape') this.b.closeGame(); else if (k === ' ' || k === 'enter') { e.preventDefault(); this.press(); } }
+  get steps() { return ['Bonen malen', 'Afwegen', 'Extractie', 'Melk opschuimen']; }
+  // ingedrukt houden geeft steeds nieuwe toetsaanslagen (e.repeat): die negeren we, anders begint een stap telkens opnieuw
+  key(k, e) { if (k === 'escape') this.b.closeGame(); else if (k === ' ' || k === 'enter') { e.preventDefault(); if (!e.repeat) this.press(); } }
   keyUp(k) { if (k === ' ' || k === 'enter') this.releaseAct(); }
   click(x, y) { if (this.done) { if (x > 560 && x < 760 && y > 690 && y < 740) this.reset(); else if (x > 780 && x < 900 && y > 690 && y < 740) this.b.closeGame(this.endMsg); return; } if (x > 1140 && x < 1200 && y > 150 && y < 200) { this.b.closeGame(); return; } this.press(); }
   release() { this.releaseAct(); }
@@ -624,7 +633,7 @@ class Coffee {
   }
   releaseAct() {
     if (!this.hold) return; this.hold = false;
-    if (this.step === 1) { const kg = this.val; const s = Math.max(0, 100 - Math.abs(kg - 15) * 14); this.next(s, `${kg.toFixed(1)} kg: ${s > 80 ? 'stevig en vlak!' : kg < 15 ? 'te zacht aangedrukt.' : 'veel te hard!'}`); }
+    if (this.step === 1) { const g = this.val; const s = Math.max(0, 100 - Math.abs(g - 18) * 14); this.next(s, `${g.toFixed(1)} gram: ${s > 80 ? 'precies goed voor een dubbele shot!' : g < 18 ? 'te weinig koffie, dat wordt slap.' : 'te veel koffie, dat wordt bitter.'}`); }
     else if (this.step === 3) { const c = this.val; const s = c >= 55 && c <= 65 ? 100 : Math.max(0, 100 - Math.min(Math.abs(c - 55), Math.abs(c - 65)) * 7); this.next(s, `${Math.round(c)}°C: ${s > 80 ? 'zijdezacht schuim!' : c < 55 ? 'nog lauw.' : 'aangebrand, gil gil.'}`); }
   }
   next(score, msg) {
@@ -640,7 +649,7 @@ class Coffee {
   update(dt) {
     this.t += dt; this.msgT -= dt;
     if (this.step === 0) this.v = (Math.sin(this.t * 2.4) + 1) / 2;
-    if (this.step === 1 && this.hold) this.val = Math.min(30, this.val + dt * 11);
+    if (this.step === 1 && this.hold) this.val = Math.min(30, this.val + dt * 7);
     if (this.step === 2 && this.running) { this.val += dt * 3.2; if (this.val > 45) this.press(); }
     if (this.step === 3 && this.hold) { this.val = Math.min(85, this.val + dt * 17); }
   }
@@ -661,12 +670,12 @@ class Coffee {
     const sx = X + 470;
     this.steps.forEach((s, i) => { const on = i === this.step, ok = i < this.step; rr(o, sx + i * 118, Y + 90, 110, 34, 8, on ? '#a02818' : ok ? '#2a6a2a' : 'rgba(255,255,255,0.08)'); o.font = `600 ${s.length > 12 ? 13 : 15}px ${FONT}`; o.fillStyle = '#fff4dc'; o.textAlign = 'center'; o.fillText((ok ? '✓ ' : '') + s, sx + i * 118 + 55, Y + 108); o.textAlign = 'left'; });
     o.font = `500 21px ${FONT}`; o.fillStyle = '#f0e6d0';
-    const help = ['Stop de naald in het groene vlak: klik of druk op spatie.', 'Houd de muisknop of spatie ingedrukt en laat los bij 15 kg.', 'Klik om de shot te starten, en nog eens om te stoppen tussen 25 en 30 seconden.', 'Houd ingedrukt om op te schuimen. Laat los tussen 55 en 65 °C.'];
+    const help = ['Stop de naald in het groene vlak: klik of druk op spatie.', 'Houd de muisknop of spatie ingedrukt om koffie in de filterhouder te doen. Laat los bij 18 gram.', 'Klik om de shot te starten, en nog eens om te stoppen tussen 25 en 30 seconden.', 'Houd ingedrukt om op te schuimen. Laat los tussen 55 en 65 °C.'];
     if (!this.done) {
       wrap(o, help[this.step], 440).forEach((l, i) => o.fillText(l, sx, Y + 170 + i * 28));
       const bx = sx, by = Y + 290, bw = 440;
       if (this.step === 0) { rr(o, bx, by, bw, 34, 8, '#2a1e14', '#8a6a3a'); o.fillStyle = 'rgba(80,200,80,0.6)'; o.fillRect(bx + this.zone * bw, by, bw * 0.18, 34); o.fillStyle = '#ffe080'; o.fillRect(bx + this.v * bw - 3, by - 8, 6, 50); o.font = `500 16px ${FONT}`; o.fillStyle = '#c8b898'; o.fillText('fijn', bx, by + 56); o.textAlign = 'right'; o.fillText('grof', bx + bw, by + 56); o.textAlign = 'left'; }
-      else if (this.step === 1) { gauge(o, bx + 120, by + 90, 80, this.val / 30, 14 / 30, 16 / 30, `${this.val.toFixed(1)} kg`); }
+      else if (this.step === 1) { gauge(o, bx + 120, by + 90, 80, this.val / 30, 17 / 30, 19 / 30, `${this.val.toFixed(1)} g`); }
       else if (this.step === 2) { o.font = `700 72px ${FONT_TITLE}`; o.fillStyle = this.val >= 25 && this.val <= 30 ? '#90ff80' : '#ffe2a0'; o.fillText(`${this.val.toFixed(1)} s`, bx + 60, by + 60); o.font = `500 18px ${FONT}`; o.fillStyle = '#c8b898'; o.fillText(this.running ? 'Klik om te stoppen' : 'Klik om te starten', bx + 60, by + 130); }
       else if (this.step === 3) { thermo(o, bx + 200, by - 20, this.val); }
       if (this.msgT > 0) { o.font = `italic 600 22px ${FONT}`; o.fillStyle = '#ffd890'; o.fillText(this.msg, sx, Y + 520); }
