@@ -32,6 +32,8 @@ const SOLID = [
   [160, 760, 150, 52],      // bank
   [1150, 700, 90, 90],      // fontein
 ];
+const HELP_KEY = 'slag-burcht-uitleg';
+const HELP_BTN = { x: SW - 520, y: 14, w: 40, h: 36 };
 const HOT = [
   { id: 'koffie', x: 220, y: 158, label: 'Koffie zetten met de Sage' },
   { id: 'goud', x: 1190, y: 258, label: 'Goud tellen' },
@@ -175,7 +177,13 @@ export class Burcht {
     this.x = 720; this.y = 760; this.dir = 'up'; this.phase = 0; this.goal = null; this.goalHot = null;
     this.game = null; this.sit = false; this.t = 0; this.loekA = 0; this.bubble = null;
     this.p = loadProgress();
-    this.say('Welkom thuis, heer Bommel. Loop rond met de pijltjes of klik ergens heen.', 6);
+    let seen = false; try { seen = localStorage.getItem(HELP_KEY) === '1'; } catch { /* geen opslag */ }
+    this.help = !seen;
+    if (seen) this.say('Welkom thuis, heer Bommel. Loop naar een gouden pijltje en druk op E. Met H zie je de uitleg.', 6);
+  }
+  closeHelp() {
+    this.help = false; try { localStorage.setItem(HELP_KEY, '1'); } catch { /* geen opslag */ }
+    this.say('Welkom thuis, heer Bommel. Loop naar een gouden pijltje en druk op E.', 5);
   }
   say(text, dur = 4, who = null) { this.bubble = { text, who, t: dur }; }
 
@@ -185,6 +193,8 @@ export class Burcht {
     this.keys[k] = down;
     if (!down) return;
     if (this.game) { this.game.key(k, e); return; }
+    if (this.help) { if (k === 'escape' || k === 'e' || k === 'enter' || k === ' ' || k === 'h') { e.preventDefault(); this.closeHelp(); } return; }
+    if (k === 'h' || k === '?') { this.help = true; return; }
     if (k === 'escape') { if (this.sit) { this.sit = false; return; } this.cb.toMap(); return; }
     if (k === 'e' || k === 'enter' || k === ' ') { e.preventDefault(); const h = this.nearHot(); if (h) this.use(h); else { const n = this.nearNpc(); if (n) this.talk(n); } }
   }
@@ -193,6 +203,8 @@ export class Burcht {
   onMouseDown(x, y, btn) {
     this.s.init();
     if (this.game) { this.game.click(x, y, btn); return; }
+    if (this.help) { this.closeHelp(); return; }
+    if (x >= HELP_BTN.x && x < HELP_BTN.x + HELP_BTN.w && y >= HELP_BTN.y && y < HELP_BTN.y + HELP_BTN.h) { this.help = true; this.s.play('click'); return; }
     if (this.sit) { this.clickSit(x, y); return; }
     const h = HOT.find(h => Math.hypot(h.x - x, h.y - y) < 46);
     const n = this.npcs().find(n => Math.hypot(n.x - x, n.y - 30 - y) < 34);
@@ -241,7 +253,7 @@ export class Burcht {
     this.t += dt; this.loekA += dt * 0.9;
     if (this.bubble) { this.bubble.t -= dt; if (this.bubble.t <= 0) this.bubble = null; }
     if (this.game) { this.game.update(dt); return; }
-    if (this.sit) return;
+    if (this.sit || this.help) return;
     let dx = 0, dy = 0;
     const K = this.keys;
     if (K.arrowleft || K.a || K.q) dx -= 1; if (K.arrowright || K.d) dx += 1;
@@ -281,11 +293,20 @@ export class Burcht {
     } });
     actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
     this.drawLight(o);
-    // aanwijzing bij een plek in de buurt
-    const h = !this.game && !this.sit && (this.nearHot() || null), n = !this.game && !this.sit && !h && this.nearNpc();
+    // gouden pijltjes boven de plekken waar je iets kunt doen
+    const h = !this.game && !this.sit && !this.help && (this.nearHot() || null), n = !this.game && !this.sit && !this.help && !h && this.nearNpc();
+    if (!this.game && !this.sit) for (const p of HOT) {
+      if (p === h) continue;
+      const bob = Math.sin(this.t * 3 + p.x * 0.01) * 5, mx = p.x, my = p.y - 70 + bob;
+      o.save(); o.globalAlpha = 0.85;
+      o.fillStyle = 'rgba(0,0,0,0.35)'; o.beginPath(); o.moveTo(mx - 11 + 2, my - 8 + 2); o.lineTo(mx + 11 + 2, my - 8 + 2); o.lineTo(mx + 2, my + 6 + 2); o.fill();
+      o.fillStyle = '#f0c850'; o.strokeStyle = '#6a4a10'; o.lineWidth = 2; o.beginPath(); o.moveTo(mx - 11, my - 8); o.lineTo(mx + 11, my - 8); o.lineTo(mx, my + 6); o.closePath(); o.fill(); o.stroke();
+      o.restore();
+    }
     if (h || n) {
       const tx = h ? h.label : `Praten met ${n.name}`, bx = (h || n).x, by = (h ? h.y : n.y) - 80;
       o.save(); o.font = `600 19px ${FONT}`; const w = o.measureText(tx).width + 60;
+      const pulse = 1 + Math.sin(this.t * 5) * 0.04; o.translate(bx, by); o.scale(pulse, pulse); o.translate(-bx, -by);
       rr(o, bx - w / 2, by - 18, w, 36, 18, 'rgba(20,12,8,0.88)', '#e8c46e');
       rr(o, bx - w / 2 + 8, by - 11, 24, 22, 5, '#e8c46e'); o.fillStyle = '#2a1a0a'; o.font = `700 15px ${FONT}`; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText('E', bx - w / 2 + 20, by + 1);
       o.fillStyle = '#fff4dc'; o.font = `600 19px ${FONT}`; o.textAlign = 'left'; o.fillText(tx, bx - w / 2 + 40, by + 1); o.restore();
@@ -308,10 +329,62 @@ export class Burcht {
     if (P.buffs.cafeine) bf.push('cafeïne'); if (P.buffs.gold) bf.push(`+${P.buffs.gold} goud`); if (P.buffs.gepompt) bf.push('gepompt');
     rr(o, SW - 470, 14, 450, 36, 10, 'rgba(16,10,6,0.75)');
     o.font = `500 17px ${FONT}`; o.fillStyle = '#e8d8b8'; o.textAlign = 'right';
-    o.fillText(bf.length ? `Bonus voor de volgende missie: ${bf.join(', ')}` : 'Pijltjes of klikken om te lopen · E om iets te doen', SW - 34, 33);
+    o.fillText(bf.length ? `Bonus voor de volgende missie: ${bf.join(', ')}` : 'Nog geen bonus voor de volgende missie', SW - 34, 33);
+    // hulpknop
+    const B = HELP_BTN, hov = this.mouse.x >= B.x && this.mouse.x < B.x + B.w && this.mouse.y >= B.y && this.mouse.y < B.y + B.h;
+    rr(o, B.x, B.y, B.w, B.h, 10, hov ? 'rgba(120,80,20,0.9)' : 'rgba(16,10,6,0.75)', '#e8c46e');
+    o.textAlign = 'center'; o.font = `700 20px ${FONT_TITLE}`; o.fillStyle = '#f0cc6a'; o.fillText('?', B.x + B.w / 2, B.y + B.h / 2 + 1);
     o.restore();
+    // vaste besturingsbalk onderin (niet tijdens een gesprek of minispel)
+    if (!this.game && !this.help && !this.bubble) this.drawControls(o);
     if (this.sit) this.drawSit(o);
     if (this.game) this.game.draw(o);
+    if (this.help && !this.game) this.drawHelp(o);
+  }
+
+  drawControls(o) {
+    const items = this.sit ? [['Esc', 'opstaan']] : [['← ↑ → ↓', 'lopen (of klik)'], ['E', 'doen of praten'], ['H', 'uitleg'], ['Esc', 'naar de kaart']];
+    o.save(); o.textBaseline = 'middle'; o.font = `600 17px ${FONT}`;
+    const parts = items.map(([k, t]) => { o.font = `700 15px ${FONT}`; const kw = o.measureText(k).width + 18; o.font = `600 17px ${FONT}`; return { k, t, kw, w: kw + 8 + o.measureText(t).width }; });
+    const total = parts.reduce((a, p) => a + p.w, 0) + (parts.length - 1) * 26 + 36;
+    let x = (SW - total) / 2; const y = SH - 34;
+    rr(o, x, y - 20, total, 40, 20, 'rgba(16,10,6,0.78)', 'rgba(232,196,110,0.5)');
+    x += 18;
+    for (const p of parts) {
+      rr(o, x, y - 12, p.kw, 24, 5, '#e8c46e'); o.fillStyle = '#2a1a0a'; o.font = `700 15px ${FONT}`; o.textAlign = 'center'; o.fillText(p.k, x + p.kw / 2, y + 1);
+      o.textAlign = 'left'; o.font = `600 17px ${FONT}`; o.fillStyle = '#f4ead4'; o.fillText(p.t, x + p.kw + 8, y + 1);
+      x += p.w + 26;
+    }
+    o.restore();
+  }
+
+  drawHelp(o) {
+    o.save(); o.fillStyle = 'rgba(0,0,0,0.55)'; o.fillRect(0, 0, SW, SH);
+    const W = 860, H = 610, X = (SW - W) / 2, Y = (SH - H) / 2;
+    rr(o, X, Y, W, H, 18, 'rgba(24,15,8,0.96)', '#d0a850', 3);
+    o.textAlign = 'center'; o.textBaseline = 'middle';
+    o.font = `700 34px ${FONT_TITLE}`; o.fillStyle = '#ffe2a0'; o.fillText('Welkom in de burcht', SW / 2, Y + 46);
+    o.font = `italic 500 19px ${FONT}`; o.fillStyle = '#d8c8a8'; o.fillText('Voor je ten strijde trekt, kun je hier nog even op krachten komen.', SW / 2, Y + 82);
+    const keys = [['← ↑ → ↓', 'Lopen. Klikken op een plek kan ook: dan loopt Bommel erheen.'], ['E', 'Iets doen of met iemand praten. Spatie of Enter werkt ook.'], ['Esc', 'Een minispel stoppen, opstaan, of naar de campagnekaart.'], ['H', 'Deze uitleg weer openen (of de ?-knop rechtsboven).']];
+    let y = Y + 132;
+    o.textAlign = 'left';
+    for (const [k, t] of keys) {
+      o.font = `700 17px ${FONT}`; const kw = Math.max(44, o.measureText(k).width + 22);
+      rr(o, X + 150 - kw, y - 15, kw, 30, 6, '#e8c46e'); o.fillStyle = '#2a1a0a'; o.textAlign = 'center'; o.fillText(k, X + 150 - kw / 2, y + 1);
+      o.textAlign = 'left'; o.font = `500 19px ${FONT}`; o.fillStyle = '#f4ead4'; o.fillText(t, X + 170, y + 1);
+      y += 42;
+    }
+    o.fillStyle = 'rgba(232,196,110,0.35)'; o.fillRect(X + 50, y - 6, W - 100, 1.5);
+    y += 26;
+    o.font = `700 20px ${FONT_TITLE}`; o.fillStyle = '#f0cc6a'; o.fillText('Loop naar een gouden pijltje en druk op E:', X + 60, y); y += 36;
+    const spots = [['Koffiebar', 'een goede latte geeft cafeïne: je helden zijn een tijdje sneller'], ['Schatkamer', 'goud tellen levert tot 400 extra startgoud op'], ['Wapenkast', 'kies hamer, zwaard of bijl voor heer Bommel'], ['Gym', 'de workout onder de minuut? Dan krijgen je helden meer levens'], ['Tuinkamer', 'chillen bij het vuur, de spullen van Kees en de intro'], ['Krijgskaart', 'naar de campagne. Bonussen gelden voor de volgende missie']];
+    for (const [a, b] of spots) {
+      o.font = `700 18px ${FONT}`; o.fillStyle = '#ffd890'; o.fillText(a, X + 60, y);
+      o.font = `500 18px ${FONT}`; o.fillStyle = '#e8dcc4'; o.fillText(b, X + 200, y); y += 30;
+    }
+    o.textAlign = 'center'; o.font = `600 18px ${FONT}`; o.fillStyle = `rgba(240,204,106,${0.6 + Math.sin(this.t * 4) * 0.3})`;
+    o.fillText('Druk op E of klik om te beginnen', SW / 2, Y + H - 34);
+    o.restore();
   }
 
   drawNpc(o, n) {
