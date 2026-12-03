@@ -235,6 +235,10 @@ export class Burcht {
       this.say(lines[Math.floor(Math.random() * lines.length)], 4.5, 'De jonkvrouw');
     } else if (n.id === 'knekkenbreut' && !this.p.done.includes('schoenendief')) {
       this.say('Kijk dat rek! Leeg! Die Sluipvoet heeft al mijn schoenen gejat. Op de krijgskaart staat waar hij heen is gerend.', 6, n.name);
+    } else if (n.id === 'koen' && !this.p.done.includes('band')) {
+      this.say('Er staan ork-blijdes op de hellingen boven Wyler. Easy Company staat klaar. Op de krijgskaart, als je zover bent.', 6, n.name);
+    } else if (n.id === 'professor' && !this.p.done.includes('toverproef')) {
+      this.say('De proef van de berg wacht op mij. Ik heb het raadsel al bijna opgelost. Bijna. Kijk op de krijgskaart.', 6, n.name);
     } else if (n.id === 'arend' && !this.p.done.includes('schaduw')) {
       this.say('...Nijmegen. Ik ken een gat in de westmuur. Kijk op de krijgskaart als je wilt dat ik ga.', 6, n.name);
     } else if (n.id === 'wilbo' && !this.p.done.includes('karavaan')) {

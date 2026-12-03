@@ -44,6 +44,10 @@ export const UNITS = {
   grauwoog: { name: 'Grauwoog de Speurder', hp: 300, armor: 2, dmg: 14, range: 1, sight: 8, speed: 3.0, cd: 0.9, food: 0, big: true, scale: 1.25, boss: ['howl'], sprite: 'grauwoog', voice: 'orc' },
   plannen:      { name: 'Krijgsplannen van Gorbak', hp: 1, armor: 99, dmg: 0, range: 1, sight: 0, speed: 0, cd: 1, food: 0, passive: true, scale: 1.3, sprite: 'plannen', voice: 'karavaan' },
   kruitstapel:  { name: 'Kruitmagazijn', hp: 1, armor: 99, dmg: 0, range: 1, sight: 0, speed: 0, cd: 1, food: 0, passive: true, scale: 1.5, sprite: 'kruitstapel', voice: 'karavaan' },
+  orccatapult: { name: 'Ork-blijde', hp: 170, armor: 1, dmg: 26, range: 7, sight: 7, speed: 0, cd: 5, food: 0, ranged: 'boulder', siege: 2, splash: 1.1, minRange: 2, big: true, sprite: 'orccatapult', voice: 'orc' },
+  bonkbaard: { name: 'Bonkbaard de Blijdemeester', hp: 420, armor: 4, dmg: 16, range: 5, sight: 7, speed: 1.9, cd: 2.2, food: 0, ranged: 'boulder', splash: 1, big: true, scale: 1.4, boss: ['warcry', 'call'], call: { at: 0.5, kinds: ['grunt', 'berserker', 'grunt'] }, sprite: 'bonkbaard', voice: 'orc' },
+  steenhart: { name: 'Steenhart de Golem', hp: 650, armor: 8, dmg: 22, range: 1, sight: 7, speed: 1.5, cd: 1.8, food: 0, big: true, scale: 1.6, boss: ['stomp', 'call'], call: { at: 0.5, kinds: ['spiritwolf', 'spiritwolf', 'spiritwolf'] }, sprite: 'steenhart', voice: 'orc' },
+  vuurschaal: { name: 'Vuurschaal', hp: 1, armor: 99, dmg: 0, range: 1, sight: 0, speed: 0, cd: 1, food: 0, passive: true, scale: 2, sprite: 'vuurschaal', voice: 'karavaan' },
   sluipvoet: { name: 'Sluipvoet de Schoenendief', hp: 360, armor: 2, dmg: 13, range: 1, sight: 7, speed: 3.5, cd: 0.8, food: 0, big: true, scale: 1.15, boss: ['warcry'], sprite: 'sluipvoet', voice: 'orc' },
   grijpgraag: { name: 'Grijpgraag de Struikrover', hp: 440, armor: 3, dmg: 15, range: 1, sight: 7, speed: 2.9, cd: 0.9, food: 0, big: true, scale: 1.35, boss: ['warcry', 'call'], call: { at: 0.5, kinds: ['wolf', 'berserker', 'wolf'] }, sprite: 'grijpgraag', voice: 'orc' },
   gorbak:  { name: 'Gorbak Schedelbreker', hp: 600, armor: 6, dmg: 18, range: 1, sight: 6, speed: 2.4, cd: 1.2, food: 0, big: true, scale: 1.35, boss: ['stomp', 'warcry', 'call'], call: { at: 0.25, kinds: ['grunt', 'grunt', 'berserker'] }, sprite: 'gorbak', hero: true, voice: 'orc' },
@@ -171,6 +175,16 @@ export const SCHOENENDIEF = { start: { gold: 2400, wood: 0 }, pairs: 6, gold: 20
 // fuse = lont van het kruitmagazijn. reward: in de grote slag laadt Verkenning sneller op (cd) en gooit de Arend harder (dmg).
 // grace = zo lang na een rookbom of na 'kwijt' merken ze je niet op; cough = zo lang staan orks in de rook te hoesten; hp = levens van de Arend in deze missie.
 export const SCHADUW = { see: 3.0, still: 0.6, fire: 1.8, boss: 1.6, notice: 1.0, lose: 5, light: 3, fuse: 6, bossStab: 13, grace: 5, cough: 3, hp: 220, blast: { radius: 3.2, dmg: 750 }, hunters: 2, reward: { cd: 0.5, dmg: 1.5 } };
+
+// Vriendenmissie van Koen: De band van Aalten. Vier ork-blijdes bestoken Wyler.
+// shellEvery = elke blijde gooit om de zoveel seconden een steen op Wyler (shellDmg schade). captureR = zo ver moeten de orks
+// weg zijn voor je een blijde kunt veroveren. reward = Volg mij! duurt in de grote slag langer (dur) en reikt verder (radius).
+export const BAND = { start: { gold: 400, wood: 300 }, firstShell: 25, shellEvery: 10, shellDmg: 40, captureR: 4, counter: ['grunt', 'berserker', 'spear'], revive: 25, reward: { dur: 6, radius: 3 } };
+
+// Vriendenmissie van The Wizard of Oss: De toverproef. Vier vuurschalen op de Duivelsberg, in de volgorde van het raadsel.
+// cd = herlaadtijd van de vuurbal in deze missie. golemMagic = extra schade van de Wizard tegen de golem.
+// raidEvery = om de zoveel seconden komen er orks uit het noorden. reward = vuurbal in de grote slag (cd-factor, schade-factor).
+export const PROEF = { cd: 9, golemMagic: 2.5, golemGuard: ['spiritwolf', 'spiritwolf'], wizHp: 1.4, raidFirst: 90, raidEvery: 90, revive: 25, reward: { cd: 0.66, dmg: 1.5 } };
 
 // Vriendenmissie van Wilbo: De karavaan uit Dubai.
 // need = hoeveel lastkamelen er minstens in Wyler moeten aankomen. escort = afstand waarbinnen de karavaan een begeleider wil zien.

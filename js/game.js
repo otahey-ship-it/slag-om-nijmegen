@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF, SCHADUW } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF, SCHADUW, BAND, PROEF } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -32,8 +32,10 @@ export class Unit {
   get tx() { return Math.floor(this.x / TILE); }
   get ty() { return Math.floor(this.y / TILE); }
   get rect() { return [this.tx, this.ty, 1, 1]; }
-  get name() { return this.stats.name; }
+  get name() { return this.title || this.stats.name; }
   get sprite() {
+    if (this.look) return this.look;
+    if (this.kind === 'vuurschaal' && this.rune) return `vuurschaal~${this.rune}${this.lit ? '~lit' : ''}`;
     if (this.kind === 'hero' && this.game.weapon && this.game.weapon !== 'hamer') return 'hero~' + this.game.weapon;
     if (this.team === 'human' && UPGRADE_LOOK.includes(this.kind)) {
       const up = this.game.upgrades.human, a = up.armor, w = this.stats.ranged ? up.ranged : up.melee;
@@ -305,14 +307,18 @@ export class Game {
       this.updateFog();
       this.sfx('spell');
     } else if (id === 'volgmij') {
-      for (const v of this.units) if (v.alive && v.team === u.team && !v.stats.worker && Math.hypot(v.x - u.x, v.y - u.y) <= a.radius * TILE) {
-        v.buff = { until: this.time + a.dur, speed: a.speed, dmg: a.dmgMul, color: '#a0ff90' };
+      const R = u.team === 'human' && this.sideDone.includes('band') ? BAND.reward : { dur: 0, radius: 0 }, rad = a.radius + R.radius;
+      for (const v of this.units) if (v.alive && v.team === u.team && !v.stats.worker && Math.hypot(v.x - u.x, v.y - u.y) <= rad * TILE) {
+        v.buff = { until: this.time + a.dur + R.dur, speed: a.speed, dmg: a.dmgMul, color: '#a0ff90' };
       }
-      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: a.radius * TILE * 1.4, life: 0.7, max: 0.7, color: '#a0ff90' });
+      this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: rad * TILE * 1.4, life: 0.7, max: 0.7, color: '#a0ff90' });
       this.sfx('ready');
     } else if (id === 'vuurbal') {
       const x = tx * TILE + 8, y = ty * TILE + 8;
-      this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: { x, y, alive: true, point: true }, tx: x, ty: y, dmg: a.dmg, type: 'fireball', aoe: a.radius, src: u, speed: 150, spin: 0 });
+      if (this.script && this.script.onSpell) this.script.onSpell(u, id, tx, ty, Math.hypot(x - u.x, y - u.y) / 150);
+      const PR = u.team === 'human' && this.sideDone.includes('toverproef') ? PROEF.reward : { dmg: 1, cd: 1 };
+      u.abilityCd = a.cd * PR.cd;
+      this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: { x, y, alive: true, point: true }, tx: x, ty: y, dmg: a.dmg * PR.dmg, type: 'fireball', aoe: a.radius, src: u, speed: 150, spin: 0 });
       this.sfx('spell');
     } else if (id === 'kamelen') {
       const n = a.count + (u.team === 'human' && this.sideDone.includes('karavaan') ? KARAVAAN.reward : 0);

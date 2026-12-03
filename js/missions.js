@@ -1,7 +1,7 @@
 // Campagne: de zes missies, en de scripts die een missie aansturen.
 // Een missiescript vervangt de ork-AI: het regelt golven, doelen, tips en winst/verlies.
 import { TILE } from './util.js';
-import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, SCHOENENDIEF, SCHADUW, BUILDINGS } from './config.js';
+import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, SCHOENENDIEF, SCHADUW, BAND, PROEF, BUILDINGS } from './config.js';
 import { T, CITY } from './map.js';
 
 export const MISSIONS = [
@@ -272,6 +272,7 @@ class Script {
       for (let k = 0; k <= n; k++) this.clearCircle(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, w);
     }
   }
+  ent(id) { return this.g.units.find(u => u.id === id) || this.g.byId(id); }
   near(e, x, y, r) { return Math.hypot(e.x / TILE - x, e.y / TILE - y) <= r; }
   humans() { return this.g.units.filter(u => u.alive && u.team === 'human'); }
   orcs() { return this.g.units.filter(u => u.alive && u.team === 'orc'); }
@@ -1269,6 +1270,272 @@ export class SchaduwScript extends Script {
 }
 const ABILITIES_SMOKE_R = 3;
 
+// ======================================================================
+// Vriendenmissie: De band van Aalten (Koen)
+// Vier ork-blijdes op de hellingen bestoken Wyler. Koen en zijn Easy Company moeten ze uitschakelen.
+// Een blijde zonder bewakers kun je veroveren en omdraaien tegen de volgende.
+// ======================================================================
+const BATTERIES = [[66, 59], [57, 54], [74, 52], [86, 57]];
+const COMMAND = [66, 46];
+export class BandScript extends Script {
+  constructor() {
+    super('Koen: De band van Aalten', { x0: 44, y0: 34, x1: 95, y1: 90 }, { build: [], units: [], abilities: ['volgmij'] });
+    this.taken = 0; this.shellT = BAND.firstShell; this.reviveAt = null; this.bossOut = false; this.camStart = [74, 66];
+    this.objectives = [
+      { text: () => `Schakel de vier ork-blijdes uit (${this.taken}/4)`, done: () => this.taken >= 4 },
+      { text: () => 'Versla Bonkbaard de Blijdemeester', done: () => this.bossU && !this.bossU.alive },
+      { text: () => 'Houd het raadhuis van Wyler overeind', done: g => this.taken >= 4 && this.bossU && !this.bossU.alive && g.townhall && g.townhall.alive },
+    ];
+  }
+  get status() {
+    if (this.reviveAt != null) return `Koen staat op over ${Math.max(0, Math.ceil(this.reviveAt - this.t))} s`;
+    const n = this.blijdes().length; return n ? `${n} blijdes vuren op Wyler` : 'Wyler is veilig';
+  }
+  blijdes() { return this.g.units.filter(u => u.alive && u.kind === 'orccatapult'); }
+
+  setup(g) {
+    g.players.human.gold = BAND.start.gold; g.players.human.wood = BAND.start.wood;
+    this.wylerBase(['barracks', 'church']);
+    this.koen = g.hero = this.units('koen', 'human', [[74, 66]])[0];
+    this.units('footman', 'human', [[72, 66], [73, 67], [71, 67], [72, 68], [75, 68]]);
+    this.units('archer', 'human', [[76, 66], [77, 67]]);
+    this.units('halberd', 'human', [[73, 69]]);
+    this.units('peasant', 'human', [[78, 74], [79, 75]]);
+    for (const u of g.units) if (u.team === 'human') u.noFood = true;
+    // de batterijen: een blijde met een paar bewakers achter een wal
+    BATTERIES.forEach(([x, y], i) => {
+      this.clearCircle(x + 0.5, y + 0.5, 3);
+      this.units('orccatapult', 'orc', [[x, y]]);
+      this.units('grunt', 'orc', [[x - 1, y + 2], [x + 2, y + 1]]);
+      this.units('spear', 'orc', [[x + 1, y - 1]]);
+      if (i >= 2) this.units('berserker', 'orc', [[x - 2, y]]);
+    });
+    // de commandopost van Bonkbaard aan de bosrand
+    this.clearCircle(COMMAND[0], COMMAND[1], 4.5); this.clearPath([COMMAND, [66, 52], BATTERIES[0]], 1.5);
+    this.place('orcbarracks', 'orc', COMMAND[0] - 4, COMMAND[1] - 3);
+    this.bossU = this.units('bonkbaard', 'orc', [COMMAND])[0];
+    this.units('grunt', 'orc', [[COMMAND[0] + 2, COMMAND[1] + 1], [COMMAND[0] - 1, COMMAND[1] + 2]]);
+    this.units('shaman', 'orc', [[COMMAND[0] + 1, COMMAND[1] - 1]]);
+    g.map.renderMinimap();
+  }
+
+  tick(dt) {
+    const g = this.g;
+    this.once('start', () => {
+      this.msg('Koen: "Easy Company! Die blijdes bestoken Wyler. We gaan ze één voor één uitschakelen. Currahee!"', '#b8e0ff');
+      this.tip('Schakel de bewakers uit en loop naar een blijde: dan is hij van jou. Draai hem om tegen de volgende.');
+      this.tip('Je boeren kunnen beschadigde gebouwen in Wyler repareren. Koen: Q = Volg mij!');
+      for (const [x, y] of BATTERIES) g.pings.push({ x, y, t: g.time, color: '#ff7050' });
+    });
+    this.watchHero();
+    // de blijdes bestoken Wyler
+    this.shellT -= dt;
+    if (this.shellT <= 0) {
+      this.shellT = BAND.shellEvery;
+      const targets = g.buildings.filter(b => b.alive && b.team === 'human' && b.built && Math.hypot(b.tx - 76, b.ty - 73) < 12);
+      this.blijdes().forEach((c, i) => {
+        if (!targets.length || (c.order && c.order.type === 'attack' && c.order.target.isUnit)) return;
+        const th = targets.find(b => b.kind === 'townhall'), t = th && Math.random() < 0.5 ? th : targets[Math.floor(Math.random() * targets.length)];
+        this.later(i * 0.7, 'shellNext');
+        (this.shellQ = this.shellQ || []).push({ from: c.id, to: t.id });
+      });
+      if (this.blijdes().length) this.once('firstShell', () => this.msg('BOEM! De ork-blijdes vuren op Wyler!', '#ff9070'));
+    }
+    // veroveren
+    for (const c of this.blijdes()) {
+      const guards = this.orcs().some(o => o !== c && o.kind !== 'orccatapult' && Math.hypot(o.x - c.x, o.y - c.y) / TILE < BAND.captureR);
+      const ours = this.humans().find(u => !u.stats.worker && Math.hypot(u.x - c.x, u.y - c.y) / TILE < 1.8);
+      if (!guards && ours) this.capture(c);
+    }
+    // blijdes die je kapotmaakt, tellen ook
+    this.taken = 4 - this.blijdes().length;
+    if (this.taken >= 4 && this.bossU && this.bossU.alive && !this.bossOut) this.bossCharges();
+  }
+  shellNext() {
+    const g = this.g, q = (this.shellQ || []).shift(); if (!q) return;
+    const c = this.ent(q.from), t = this.ent(q.to);
+    if (!c || !c.alive || !t || !t.alive) return;
+    c.atkAnim = 0.4; g.shoot(c, t, BAND.shellDmg, 'boulder');
+  }
+  capture(c) {
+    const g = this.g, k = c.hp / c.maxHp;
+    c.alive = false;
+    const n = g.addUnit('catapult', 'human', c.tx, c.ty); n.hp = Math.max(30, Math.round(n.maxHp * k)); n.noFood = true; n.guard = [n.x, n.y];
+    g.particles.push({ kind: 'ring', x: n.x, y: n.y, r: 30, life: 0.7, max: 0.7, color: '#b8e0ff' });
+    const left = this.blijdes().length;
+    this.msg(left ? `Blijde veroverd! Nog ${left} te gaan. Draai hem om!` : 'De laatste blijde is van ons!', '#b8e0ff'); g.sfx('done');
+    this.counter(n);
+    this.once('cap1', () => { this.later(4, 'aaltenRiders'); });
+  }
+  // na elke verovering stuurt Bonkbaard een groepje om hem terug te pakken
+  counter(n) {
+    if (!this.bossU || !this.bossU.alive) return;
+    this.wave(BAND.counter, COMMAND[0], COMMAND[1] + 3, n);
+  }
+  aaltenRiders() {
+    const g = this.g;
+    for (const [x, y] of [[78, 70], [79, 70]]) { const r = g.addUnit('knight', 'human', x, y); r.noFood = true; r.guard = [r.x, r.y]; }
+    this.msg('Twee ruiters uit Aalten melden zich: "Koen! We hoorden dat er gevochten werd!"', '#b8e0ff'); g.sfx('friend');
+  }
+  bossCharges() {
+    const g = this.g; this.bossOut = true;
+    const group = [this.bossU, ...this.orcs().filter(o => Math.hypot(o.x / TILE - COMMAND[0], o.y / TILE - COMMAND[1]) < 8 && o !== this.bossU)];
+    for (const u of group) this.attackers.add(u);
+    this.attackWith(group, this.nearestHuman(COMMAND[0], COMMAND[1], false));
+    this.msg('Bonkbaard: "MIJN BLIJDES! Daar zul je voor boeten, Aaltenaar!"', '#ff7060'); g.sfx('alert');
+  }
+  onAttacked(t, src) {
+    // wie de commandopost aanvalt, krijgt Bonkbaard op zijn dak
+    if (!this.bossOut && this.bossU && this.bossU.alive && src && Math.hypot(src.x / TILE - COMMAND[0], src.y / TILE - COMMAND[1]) < 9) this.bossCharges();
+    super.onAttacked(t, src);
+  }
+  focus() { return null; }
+
+  watchHero() {
+    const g = this.g, k = this.koen; if (!k || k.alive) return;
+    if (this.reviveAt == null) { this.reviveAt = this.t + BAND.revive; this.msg(`Koen is gevallen! Over ${BAND.revive} seconden staat hij weer op in Wyler.`, '#ff9070'); return; }
+    if (this.t < this.reviveAt) return;
+    const n = g.addUnit('koen', 'human', 75, 68); n.hp = Math.round(n.maxHp / 2); n.noFood = true; n.guard = [n.x, n.y];
+    this.koen = n; g.hero = n; this.reviveAt = null;
+    this.msg('Koen: "Een Aaltenaar geeft niet op. Verder!"', '#b8e0ff');
+  }
+  lost() { return super.lost() || (!this.koen.alive && !this.humans().some(u => !u.stats.worker && u !== this.koen)); }
+  onWin() { this.msg('Koen: "Goed gedaan, mannen. Dit vergeet Aalten nooit."', '#b8e0ff'); }
+}
+
+// ======================================================================
+// Vriendenmissie: De toverproef (The Wizard of Oss)
+// Op de Duivelsberg staan vier vuurschalen. Steek ze met een vuurbal aan, in de volgorde van het raadsel.
+// Dan ontwaakt Steenhart, de golem die de berg bewaakt.
+// ======================================================================
+const BOWLS = [
+  { rune: 'zon', name: 'Vuurschaal met de zonnerune', at: [71, 33] },
+  { rune: 'water', name: 'Vuurschaal met de golfrune', at: [63, 29] },
+  { rune: 'wolf', name: 'Vuurschaal met de wolfrune', at: [47, 25] },
+  { rune: 'hart', name: 'Vuurschaal met de hartrune', at: [55, 34] },
+];
+const RIDDLE = ['Eerst waar de dag begint, dan waar de vissen slapen,', 'dan waar de wolven huilen. Het laatste vuur brandt in het hart.'];
+export class ProefScript extends Script {
+  constructor() {
+    super('The Wizard of Oss: De toverproef', { x0: 38, y0: 18, x1: 82, y1: 60 }, { build: [], units: [], abilities: ['vuurbal', 'heilig'] });
+    this.lit = []; this.mistakes = 0; this.pending = []; this.raidT = PROEF.raidFirst; this.reviveAt = null; this.awake = false; this.camStart = [56, 53];
+    this.objectives = [
+      { hint: true, text: () => `"${RIDDLE[0]}`, done: () => true },
+      { hint: true, text: () => ` ${RIDDLE[1]}"`, done: () => true },
+      { text: () => `Vuurbal (Q) op de schalen, in de goede volgorde (${this.lit.length}/4)`, done: () => this.lit.length >= 4 },
+      { text: () => this.awake ? 'Versla Steenhart de Golem' : 'Doorsta de proef van de berg', done: () => this.awake && this.golem && !this.golem.alive },
+    ];
+  }
+  get status() {
+    if (this.reviveAt != null) return `de Wizard staat op over ${Math.max(0, Math.ceil(this.reviveAt - this.t))} s`;
+    return this.awake ? 'de golem is wakker' : `${this.lit.length}/4 schalen · ${this.mistakes}x fout`;
+  }
+
+  setup(g) {
+    const W = [56, 52];
+    g.players.human.gold = 0; g.players.human.wood = 0;
+    this.wiz = g.hero = this.units('professor', 'human', [W])[0];
+    this.wiz.maxHp = this.wiz.hp = Math.round(this.wiz.maxHp * PROEF.wizHp);
+    this.units('footman', 'human', [[55, 53], [57, 53], [54, 52]]);
+    this.units('crossbow', 'human', [[58, 52], [55, 54], [59, 53]]);
+    this.units('knight', 'human', [[53, 51]]);
+    this.units('priest', 'human', [[57, 54]]);
+    this.units('halberd', 'human', [[53, 53]]);
+    for (const u of g.units) if (u.team === 'human') u.noFood = true;
+    // paden over de berg naar de schalen
+    this.clearPath([[56, 50], [56, 42], [55, 34]], 1.6);
+    for (const b of BOWLS) { this.clearCircle(b.at[0] + 0.5, b.at[1] + 0.5, 3); this.clearPath([[55, 34], b.at], 1.3); }
+    this.bowls = BOWLS.map(b => { const u = this.units('vuurschaal', 'neutral', [b.at])[0]; u.rune = b.rune; u.title = b.name; u.lit = false; return u; });
+    // orks en geesten op de berg
+    this.units('shaman', 'orc', [[46, 23]]);
+    this.units('wolf', 'orc', [[45, 26], [48, 22]]);
+    this.units('grunt', 'orc', [[64, 28], [70, 35]]);
+    this.units('spear', 'orc', [[72, 31]]);
+    this.units('berserker', 'orc', [[57, 40]]);
+    g.map.renderMinimap();
+    g.explore(50, 48, 62, 56);
+  }
+
+  tick(dt) {
+    const g = this.g;
+    this.once('start', () => {
+      this.msg('The Wizard of Oss: "De proef van de berg! Elke echte tovenaar doet hem. Ik dus ook."', '#e0c8ff');
+      this.msg('Op de steen bij het pad staat een raadsel. Je ziet het bij de doelen.', '#d8c0ff');
+      this.tip('Gooi een vuurbal (Q) op een vuurschaal om hem aan te steken. Kijk goed naar de runen.');
+      for (const b of BOWLS) g.pings.push({ x: b.at[0], y: b.at[1], t: g.time, color: '#c8a0ff' });
+    });
+    this.watchHero();
+    if (this.wiz.alive && this.wiz.abilityCd > PROEF.cd) this.wiz.abilityCd = PROEF.cd;
+    // vuurballen die aankomen
+    for (const p of this.pending.filter(p => p.at <= this.t)) this.hitBowl(p.bowl);
+    this.pending = this.pending.filter(p => p.at > this.t);
+    // vlammen op de brandende schalen
+    for (const b of this.bowls) if (b.lit && Math.random() < dt * 8) g.particles.push({ kind: 'flame', x: b.x + (Math.random() - 0.5) * 8, y: b.y - 26, vx: (Math.random() - 0.5) * 8, vy: -22 - Math.random() * 12, life: 0.5 + Math.random() * 0.3 });
+    // orks uit het noorden
+    if (!this.awake) {
+      this.raidT -= dt;
+      if (this.raidT <= 0) {
+        this.raidT = PROEF.raidEvery; this.raids = (this.raids || 0) + 1;
+        this.wave(this.raids % 2 ? ['grunt', 'spear', 'wolf'] : ['shaman', 'grunt', 'berserker'], 54, 20, this.wiz.alive ? this.wiz : null);
+        this.msg('Orks komen de berg op om de proef te verstoren!', '#ff9070'); g.sfx('alert');
+      }
+    }
+  }
+  // de vuurbal van de Wizard: welke schaal raakt hij?
+  onSpell(u, id, tx, ty, travel) {
+    if (id !== 'vuurbal') return;
+    const b = this.bowls.find(b => Math.hypot(b.tx - tx, b.ty - ty) <= 1.6);
+    if (b) this.pending.push({ bowl: b.id, at: this.t + travel });
+  }
+  hitBowl(id) {
+    const g = this.g, b = this.ent(id); if (!b || b.lit || this.awake) return;
+    const next = BOWLS[this.lit.length].rune;
+    if (b.rune === next) {
+      b.lit = true; this.lit.push(b.rune);
+      g.particles.push({ kind: 'ring', x: b.x, y: b.y - 16, r: 26, life: 0.8, max: 0.8, color: '#ffd870' }); g.sfx('done');
+      const say = ['De eerste schaal brandt! De berg rommelt zachtjes.', 'Twee! Ergens diep in de berg gaat iets open.', 'Drie! De grond trilt onder je voeten.', 'Het hart van de berg brandt!'];
+      this.msg(say[this.lit.length - 1], '#ffd870');
+      if (this.lit.length >= 4) this.later(2.5, 'awaken');
+    } else {
+      // fout: alle schalen gaan uit en de geesten van de berg worden boos
+      this.mistakes++;
+      for (const o of this.bowls) o.lit = false; this.lit = [];
+      g.particles.push({ kind: 'ring', x: b.x, y: b.y - 16, r: 30, life: 0.8, max: 0.8, color: '#8060ff' });
+      this.msg('FOUT! Alle schalen doven. De geesten van de berg zijn boos!', '#c090ff'); g.sfx('alert');
+      for (let i = 0; i < 2; i++) { const w = g.addUnit('spiritwolf', 'orc', b.tx + i, b.ty + 2); this.attackers.add(w); this.attackWith([w], this.wiz.alive ? this.wiz : null); }
+      if (this.mistakes === 2) this.tip('Waar begint de dag? In het oosten. En vissen slapen in het meer...');
+    }
+  }
+  awaken() {
+    const g = this.g, h = this.bowls.find(b => b.rune === 'hart');
+    this.awake = true;
+    this.golem = g.addUnit('steenhart', 'orc', h.tx + 2, h.ty - 2);
+    this.attackers.add(this.golem);
+    for (const [i, k] of g.scaleWave(PROEF.golemGuard).entries()) { const u = g.addUnit(k, 'orc', h.tx - 1 + i, h.ty - 3); this.attackers.add(u); }
+    for (let i = 0; i < 20; i++) { const an = Math.random() * 6.28; g.particles.push({ kind: 'chip', x: this.golem.x + Math.cos(an) * 12, y: this.golem.y, vx: Math.cos(an) * 60, vy: -40 - Math.random() * 50, life: 0.8 }); }
+    g.sfx('collapse');
+    this.msg('De rotsen bewegen... STEENHART DE GOLEM ontwaakt!', '#ff9070');
+    // de orks op de berg zetten het op een lopen
+    for (const o of this.orcs()) if (o !== this.golem && o.kind !== 'spiritwolf') { o.alive = false; g.particles.push({ kind: 'ring', x: o.x, y: o.y, r: 14, life: 0.5, max: 0.5, color: '#c8b8a0' }); }
+    this.msg('De orks schrikken zich een hoedje en rennen de berg af!', '#ffe2a0');
+    this.tip('Gewone wapens doen weinig tegen steen. De magie van de Wizard des te meer.');
+  }
+  // magie doet extra schade tegen de golem
+  attackMul(u, t) { return t.kind === 'steenhart' && u.kind === 'professor' ? PROEF.golemMagic : 1; }
+  focus() { return null; }
+
+  watchHero() {
+    const g = this.g, w = this.wiz; if (!w || w.alive) return;
+    if (this.reviveAt == null) { this.reviveAt = this.t + PROEF.revive; this.msg(`De Wizard is gevallen! Over ${PROEF.revive} seconden staat hij weer op.`, '#ff9070'); return; }
+    if (this.t < this.reviveAt) return;
+    const n = g.addUnit('professor', 'human', 56, 51); n.maxHp = Math.round(n.maxHp * PROEF.wizHp); n.hp = Math.round(n.maxHp / 2); n.noFood = true; n.guard = [n.x, n.y];
+    this.wiz = n; g.hero = n; this.reviveAt = null;
+    this.msg('The Wizard of Oss: "Ik was niet dood. Ik deed een experiment."', '#e0c8ff');
+  }
+  lost() { return !this.wiz.alive && !this.humans().some(u => u !== this.wiz); }
+  onWin() { this.msg('The Wizard of Oss: "Geslaagd! Met lof, uiteraard. Zie je wel, ik zei het toch."', '#e0c8ff'); }
+}
+
 // Vriendenmissies: gaan open zodra die vriend zich bij je heeft gevoegd
 export const SIDE = [
   {
@@ -1280,6 +1547,26 @@ export const SIDE = [
     win: 'Alle schoenen zijn terug! In de grote slag zijn Knekkenbreuts gouden gevechtsschoenen sterker.',
     lose: 'Sluipvoet is ontkomen, met alle schoenen. Knekkenbreut loopt voorlopig op sokken.',
     script: () => new SchoenendiefScript(),
+  },
+  {
+    nr: 'C', side: true, friend: 'koen', after: 'zyfflich', id: 'band', title: 'De band van Aalten', place: 'De batterijen', at: [86, 62], scene: 'polder',
+    kicker: 'VRIENDENMISSIE · KOEN UIT AALTEN',
+    teaser: 'Schakel de ork-blijdes uit die Wyler bestoken.',
+    briefing: 'Op de hellingen boven Wyler hebben de orks vier blijdes neergezet. Om de paar seconden slaat er een steen in het dorp. Koen en zijn Easy Company gaan ze één voor één uitschakelen. Een blijde zonder bewakers kun je veroveren en omdraaien tegen de volgende. Bonkbaard de Blijdemeester zit in zijn commandopost aan de bosrand.',
+    goals: ['Schakel de vier ork-blijdes uit (kapot of veroverd)', 'Houd het raadhuis van Wyler overeind', 'Eindbaas: Bonkbaard de Blijdemeester', 'Je boeren kunnen gebouwen repareren', 'Beloning: Volg mij! duurt in de grote slag langer en reikt verder'],
+    win: 'De blijdes zwijgen. In de grote slag duurt Koens Volg mij! langer en reikt hij verder.',
+    lose: 'Wyler ligt in puin. Bonkbaard poetst trots zijn blijdes.',
+    script: () => new BandScript(),
+  },
+  {
+    nr: 'O', side: true, friend: 'professor', after: 'zyfflich', id: 'toverproef', title: 'De toverproef', place: 'De toverberg', at: [38, 32], scene: 'polder',
+    kicker: 'VRIENDENMISSIE · THE WIZARD OF OSS',
+    teaser: 'Los het raadsel van de vier vuurschalen op.',
+    briefing: 'Elke tovenaar die iets voorstelt, heeft de proef van de berg gedaan, zegt The Wizard of Oss. Op de Duivelsberg staan vier vuurschalen met runen. Steek ze met een vuurbal aan, in de volgorde van het raadsel op de steen. Een fout maakt de geesten van de berg boos. En als het lukt, ontwaakt de bewaker van de berg.',
+    goals: ['Steek de vier vuurschalen aan in de volgorde van het raadsel', 'Gooi met Q een vuurbal op een schaal (laadt hier sneller op)', 'Eindbaas: Steenhart de Golem (magie doet extra schade)', 'Valt de Wizard, dan staat hij na 25 seconden weer op', 'Beloning: de vuurbal laadt in de grote slag sneller op en doet meer schade'],
+    win: 'Geslaagd! In de grote slag laadt de vuurbal van de Wizard sneller op en doet hij meer schade.',
+    lose: 'De proef is mislukt. De Wizard noemt het "een interessant resultaat".',
+    script: () => new ProefScript(),
   },
   {
     nr: 'A', side: true, friend: 'arend', after: 'ooijpolder', id: 'schaduw', title: 'Schaduw over Nijmegen', place: 'De westmuur', at: [3, 34], scene: 'polder',

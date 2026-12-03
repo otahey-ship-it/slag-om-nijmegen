@@ -402,6 +402,8 @@ export class UI {
     this.text(o, 'Doelen', x + 16, y + 22, { size: 20, color: '#f0cc6a', font: FONT_TITLE, bold: true });
     list.forEach((ob, i) => {
       const done = ob.done(g), yy = y + 54 + i * 30;
+      // een regel met hint: true is geen doel maar een aanwijzing (zoals het raadsel van de Wizard)
+      if (ob.hint) { this.text(o, ob.text(g), x + 16, yy, { size: 17, color: '#d8c0ff', italic: true }); return; }
       o.strokeStyle = done ? '#90e070' : '#c8b898'; o.lineWidth = 2; o.strokeRect(x + 16, yy - 8, 16, 16);
       if (done) { o.strokeStyle = '#a0ff80'; o.lineWidth = 3; o.beginPath(); o.moveTo(x + 18, yy); o.lineTo(x + 23, yy + 5); o.lineTo(x + 33, yy - 9); o.stroke(); }
       this.text(o, ob.text(g), x + 42, yy, { size: 18, color: done ? '#a0d890' : '#f0e6d0' });
