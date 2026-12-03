@@ -233,6 +233,8 @@ export class Burcht {
     } else if (n.id === 'jonkvrouw') {
       const lines = ['Pas goed op jezelf, schat. En neem een koffie mee voor onderweg.', 'Kees ligt lekker bij het vuur. Voor zolang het duurt...', 'Ga je weer naar de gym? Je bent al sterk genoeg, hoor.'];
       this.say(lines[Math.floor(Math.random() * lines.length)], 4.5, 'De jonkvrouw');
+    } else if (n.id === 'wilbo' && !this.p.done.includes('karavaan')) {
+      this.say('Schat, mijn kamelen staan nog in het Heumensoord, vol goud en tapijten! Kijk even op de krijgskaart bij de vriendenmissies?', 6, n.name);
     } else this.say(n.line, 5, n.name);
     this.s.play('select');
   }

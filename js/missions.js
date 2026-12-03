@@ -1,7 +1,7 @@
 // Campagne: de zes missies, en de scripts die een missie aansturen.
 // Een missiescript vervangt de ork-AI: het regelt golven, doelen, tips en winst/verlies.
 import { TILE } from './util.js';
-import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, BUILDINGS } from './config.js';
+import { MISSION1, MISSION2, MISSION3, MISSION4, MISSION5, KARAVAAN, BUILDINGS } from './config.js';
 import { T } from './map.js';
 
 export const MISSIONS = [
@@ -56,6 +56,7 @@ export const MISSIONS = [
 
 // Een missie is speelbaar als de vorige gewonnen is. Missie 1 en de grote slag zijn altijd open.
 export function isOpen(m, progress) {
+  if (m.side) return progress.done.includes(m.after);
   if (m.nr === 1 || m.skirmish) return true;
   return progress.done.includes(MISSIONS[m.nr - 2].id);
 }
@@ -719,3 +720,197 @@ export class WaalbrugScript extends Script {
     }
   }
 }
+
+// ======================================================================
+// Vriendenmissie: De karavaan uit Dubai (Wilbo)
+// Een kolonne lastkamelen trekt van het Heumensoord over de oude weg naar Wyler.
+// De karavaan rijdt alleen als er een begeleider in de buurt is en er geen orks vlakbij zijn.
+// ======================================================================
+const ROUTE = [[5, 92], [13, 90], [21, 86], [28, 80], [34, 74], [41, 74], [48, 77], [56, 80], [65, 79], [72, 78], [77, 77]];
+const AMBUSH = { 2: 'ambushWolves', 3: 'roadblockWarn', 5: 'bossComes', 8: 'lastAmbush' };
+// plekken buiten de bossen waar rovers vandaan kunnen komen
+const RAID_FROM = [[30, 90], [30, 62], [44, 66], [24, 58], [50, 60], [62, 68], [66, 88], [10, 60], [40, 86]];
+export class KaravaanScript extends Script {
+  constructor() {
+    super('Wilbo: De karavaan uit Dubai', { x0: 0, y0: 46, x1: 95, y1: 95 },
+      { build: [], units: [], abilities: ['heilig'] });
+    this.wp = 1; this.mode = 'go'; this.arrived = []; this.bossOut = false; this.raidT = KARAVAAN.raidFirst; this.haltMsgT = 0; this.moveT = 0;
+    this.camStart = [8, 89];
+    const total = KARAVAAN.carts;
+    this.objectives = [
+      { text: g => `Breng de karavaan naar Wyler (${this.arrived.length} aangekomen, ${this.alive().length} van ${total} nog over)`, done: () => this.alive().length >= KARAVAAN.need && this.alive().every(c => this.arrived.includes(c.id)) },
+      { text: () => this.bossOut ? 'Versla Grijpgraag de Struikrover' : 'Versla Grijpgraag de Struikrover (die loert ergens langs de weg)', done: g => this.bossOut && !g.units.some(u => u.alive && u.kind === 'grijpgraag') },
+    ];
+  }
+  alive() { return (this.carts || []).filter(c => c.alive); }
+  get status() {
+    const n = this.alive().length;
+    const s = this.mode === 'done' ? 'aangekomen in Wyler' : this.mode === 'danger' ? 'karavaan staat stil' : this.mode === 'wait' ? 'wacht op escorte' : 'karavaan rijdt';
+    return `${s} · ${n}/${KARAVAAN.carts} kamelen`;
+  }
+
+  setup(g) {
+    g.players.human.gold = 0; g.players.human.wood = 0;
+    // de oude karrenweg door het Heumensoord
+    this.clearPath(ROUTE.slice(0, 5), 1.6);
+    for (let i = 0; i < 5; i++) { const [ax, ay] = ROUTE[i], [bx, by] = ROUTE[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 2);
+      for (let k = 0; k <= n; k++) { const x = Math.round(ax + (bx - ax) * k / n), y = Math.round(ay + (by - ay) * k / n);
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (g.map.terrain[idx(x + dx, y + dy)] === T.GRASS) g.map.terrain[idx(x + dx, y + dy)] = T.DIRT; } }
+    g.map.renderMinimap();
+    g.townhall = g.addBuilding('townhall', 'human', 76, 72, true);
+    this.place('farm', 'human', 82, 78); this.place('farm', 'human', 80, 81);
+    g.hero = this.units('wilbo', 'human', [[8, 91]])[0];
+    this.wilbo = g.hero;
+    // in zijn eigen missie draagt Wilbo zijn beste Dubai-harnas
+    this.wilbo.maxHp = this.wilbo.hp = Math.round(this.wilbo.maxHp * KARAVAAN.wilboHp);
+    this.units('camel', 'human', [[9, 89], [10, 90], [7, 89], [10, 92]]);
+    this.units('footman', 'human', [[6, 90], [7, 92], [11, 91]]);
+    this.units('crossbow', 'human', [[5, 90], [6, 93]]);
+    this.units('halberd', 'human', [[9, 93]]);
+    this.units('priest', 'human', [[4, 91], [3, 90]]);
+    this.carts = this.units('karavaan', 'human', [[5, 92], [3, 93], [2, 91], [1, 93]].slice(0, KARAVAAN.carts));
+    for (const u of g.units) if (u.team === 'human') u.noFood = true;
+    // spiesen aan de bosrand
+    this.units('spear', 'orc', [[17, 92], [19, 91], [24, 90]]);
+    // de wegversperring bij de kruising, met een toren
+    this.place('orctower', 'orc', 37, 69);
+    this.units('grunt', 'orc', [[35, 71], [37, 73], [39, 72], [36, 75]]);
+    this.units('spear', 'orc', [[38, 70], [34, 70]]);
+    this.units('shaman', 'orc', [[39, 69]]);
+    // het rovershol ten noorden van de weg: zolang het staat, komen er rovers
+    this.camp = this.place('orcbarracks', 'orc', 47, 66); this.place('pigfarm', 'orc', 52, 65);
+    this.units('grunt', 'orc', [[46, 70], [49, 70], [51, 69]]);
+    this.units('spear', 'orc', [[45, 68], [53, 68]]);
+    this.units('wolf', 'orc', [[50, 71]]);
+    this.campT = KARAVAAN.campFirst;
+    // losse wachtposten verderop
+    this.units('grunt', 'orc', [[60, 74], [61, 75]]);
+    this.units('wolf', 'orc', [[64, 85], [66, 86]]);
+    g.explore(0, 86, 12, 95);
+    g.explore(72, 68, 84, 82);
+  }
+
+  tick(dt) {
+    const g = this.g, K = KARAVAAN;
+    this.once('start', () => {
+      this.msg('Wilbo: "Schatten, deze kamelen dragen goud, dadels en tapijten uit Dubai!"', '#ffd0e8');
+      this.msg('Breng de karavaan over de oude weg naar Wyler. De kamelen lopen alleen als er iemand van jou bij is.');
+      this.tip('Zijn er orks vlakbij, dan blijft de karavaan staan. Ruim de weg eerst op, dan sjokken ze verder.');
+      this.tip('Wilbo kan met Q kamelenruiters laten komen.');
+      g.pings.push({ x: ROUTE[ROUTE.length - 1][0], y: ROUTE[ROUTE.length - 1][1], t: g.time, color: '#ffe080' });
+    });
+    // rovers die op de karavaan afkomen, en uit het rovershol zolang dat staat
+    if (this.mode !== 'done') {
+      this.raidT -= dt;
+      if (this.raidT <= 0) { this.raidT = K.raidEvery; this.raid(); }
+      if (this.camp && this.camp.alive && this.wp >= 4) {
+        this.campT -= dt;
+        if (this.campT <= 0) { this.campT = K.campEvery; this.campRaid(); }
+      } else if (this.camp && !this.camp.alive) this.once('campDown', () => this.msg('Het rovershol is platgebrand! Daar komen geen rovers meer vandaan.', '#a0ff90'));
+    }
+    if (this.wilbo && !this.wilbo.alive && this.reviveAt == null) { this.reviveAt = this.t + KARAVAAN.revive; this.msg(`Wilbo is van zijn kameel gevallen! Over ${KARAVAAN.revive} seconden staat hij weer op.`, '#ff9070'); }
+    if (this.reviveAt != null && this.t >= this.reviveAt) this.reviveWilbo();
+    this.moveT -= dt; if (this.moveT > 0) return; this.moveT = 0.5;
+    const carts = this.alive(); if (!carts.length) return;
+    // aangekomen in Wyler?
+    const end = ROUTE[ROUTE.length - 1];
+    for (const c of carts) if (!this.arrived.includes(c.id) && this.wp >= ROUTE.length - 1 && this.near(c, end[0], end[1], 5)) { this.arrived.push(c.id); g.floaters.push({ x: c.x, y: c.y, text: 'Aangekomen!', color: '#ffe080', life: 1.6 }); g.sfx('done'); }
+    const moving = carts.filter(c => !this.arrived.includes(c.id));
+    if (!moving.length) { this.mode = 'done'; return; }
+    const orcs = this.orcs().filter(u => !u.hidden);
+    const towers = g.buildings.filter(b => b.alive && b.team === 'orc' && b.kind === 'orctower');
+    const danger = orcs.some(o => moving.some(c => Math.hypot(o.x - c.x, o.y - c.y) / TILE < K.danger))
+      || towers.some(b => moving.some(c => Math.hypot(b.tx + 1 - c.x / TILE, b.ty + 1 - c.y / TILE) < K.danger + 2));
+    const lead = moving.reduce((a, c) => Math.hypot(c.x / TILE - ROUTE[this.wp][0], c.y / TILE - ROUTE[this.wp][1]) < Math.hypot(a.x / TILE - ROUTE[this.wp][0], a.y / TILE - ROUTE[this.wp][1]) ? c : a);
+    const cx = moving.reduce((s, c) => s + c.x, 0) / moving.length / TILE, cy = moving.reduce((s, c) => s + c.y, 0) / moving.length / TILE;
+    const escorted = this.humans().some(u => u.kind !== 'karavaan' && Math.hypot(u.x / TILE - cx, u.y / TILE - cy) < K.escort);
+    const mode = danger ? 'danger' : escorted ? 'go' : 'wait';
+    if (mode !== this.mode) {
+      if (mode !== 'go') g.commandStop(moving);
+      if (this.t > this.haltMsgT) {
+        this.haltMsgT = this.t + 12;
+        if (mode === 'danger') { this.msg('De karavaan staat stil: er zijn orks in de buurt!', '#ff9070'); g.pings.push({ x: cx, y: cy, t: g.time, color: '#ff7050' }); }
+        else if (mode === 'wait') { this.msg('De kamelen weigeren verder te lopen zonder begeleiding.', '#ffb080'); g.pings.push({ x: cx, y: cy, t: g.time, color: '#ffe080' }); }
+      }
+      this.mode = mode;
+    }
+    if (mode !== 'go') return;
+    // volgende punt van de route
+    const [wx, wy] = ROUTE[this.wp];
+    if (this.wp < ROUTE.length - 1 && Math.hypot(lead.x / TILE - wx, lead.y / TILE - wy) < 2.5) {
+      this.wp++;
+      if (AMBUSH[this.wp - 1]) this[AMBUSH[this.wp - 1]]();
+    }
+    const [tx, ty] = ROUTE[this.wp];
+    const idle = moving.filter(c => !c.order || c.order.type !== 'move' || c.goalWp !== this.wp);
+    if (idle.length) { g.commandMove(idle, tx, ty); for (const c of idle) c.goalWp = this.wp; }
+  }
+
+  // de rovers gaan altijd op de kamelen af
+  focus() { const c = this.alive().filter(c => !this.arrived.includes(c.id)); return c.length ? c[Math.floor(Math.random() * c.length)] : null; }
+  raid() {
+    const c = this.focus(); if (!c) return;
+    const d = p => Math.hypot(p[0] - c.tx, p[1] - c.ty);
+    const [x, y] = RAID_FROM.filter(p => d(p) >= 10 && d(p) <= 24).sort(() => Math.random() - 0.5)[0] || RAID_FROM.filter(p => d(p) >= 10).sort((a, b) => d(a) - d(b))[0];
+    const kinds = this.t > 300 ? ['wolf', 'wolf', 'berserker', 'grunt'] : ['wolf', 'grunt', 'grunt'];
+    this.wave(kinds, x, y, c);
+    this.msg('Rovers uit het noorden hebben de karavaan gezien!', '#ff9070'); this.g.sfx('alert');
+  }
+  campRaid() {
+    const c = this.focus(); if (!c) return;
+    const n = this.campN = (this.campN || 0) + 1;
+    this.wave(n % 3 === 0 ? ['wolf', 'berserker', 'grunt', 'spear'] : n % 2 ? ['grunt', 'wolf', 'spear'] : ['berserker', 'grunt', 'grunt'], this.camp.tx + 1, this.camp.ty + 4, c);
+    if (n === 1) { this.msg('Uit het rovershol ten noorden van de weg komen rovers! Steek het in brand, anders blijven ze komen.', '#ff9070'); this.g.pings.push({ x: this.camp.tx + 1, y: this.camp.ty + 1, t: this.g.time, color: '#ff7050' }); }
+    this.g.sfx('alert');
+  }
+  ambushWolves() {
+    const c = this.focus();
+    this.wave(['wolf', 'wolf', 'berserker', 'berserker', 'grunt'], 30, 88, c);
+    this.msg('Hinderlaag! Orks springen tussen de bomen van het Heumensoord vandaan!', '#ff7060'); this.g.sfx('alert');
+  }
+  roadblockWarn() {
+    this.msg('Wilbo: "Lieverd, daar bij die kruising staat een wachttoren. Die moet echt even weg."', '#ffd0e8');
+    this.g.pings.push({ x: 37, y: 70, t: this.g.time, color: '#ff7050' });
+  }
+  bossComes() {
+    const g = this.g; this.bossOut = true;
+    const c = this.focus();
+    this.wave(['grijpgraag', 'wolf', 'grunt', 'berserker'], 50, 58, c);
+    this.msg('Grijpgraag de Struikrover: "Kamelen vol goud? Die zijn van MIJ!"', '#ff7060'); g.sfx('alert');
+    g.pings.push({ x: 51, y: 59, t: g.time, color: '#ff7050' });
+    this.tip('Grijpgraag gaat eerst op Wilbo af. Houd hem achter je soldaten; priesters genezen hem.');
+  }
+  lastAmbush() {
+    this.wave(['troll', 'berserker', 'berserker', 'wolf', 'grunt'], 66, 88, this.focus());
+    this.msg('Nog één hinderlaag vlak voor Wyler: een bergtrol!', '#ff7060'); this.g.sfx('alert');
+    this.later(6, 'bommelComes');
+  }
+  bommelComes() { this.g.friendArrives('bommel', [80, 76], [62, 80]); this.msg('Heer Bommel: "Wilbo, ouwe gek! Ik kom je halen!"', '#ffe2a0'); }
+
+  lost() { return this.alive().length < KARAVAAN.need; }
+  // Wilbo valt niet echt: hij krabbelt na een tijdje weer overeind bij de karavaan
+  reviveWilbo() {
+    const g = this.g, c = this.alive()[0] || g.townhall; if (!c) return;
+    const w = g.addUnit('wilbo', 'human', Math.floor(c.x / TILE), Math.floor(c.y / TILE) - 1);
+    w.maxHp = Math.round(w.maxHp * KARAVAAN.wilboHp); w.hp = Math.round(w.maxHp / 2); w.noFood = true; w.guard = [w.x, w.y];
+    this.wilbo = w; g.hero = w; this.reviveAt = null;
+    g.particles.push({ kind: 'ring', x: w.x, y: w.y, r: 26, life: 0.8, max: 0.8, color: '#ff9ac8' });
+    this.msg('Wilbo krabbelt weer overeind: "Ik leef nog, schat! Alleen mijn sjaal is gescheurd."', '#ffd0e8');
+  }
+  onWin() { this.msg('Wilbo: "Wat een reis, schatten! Deze kamelen rijden voortaan met ons mee."', '#ffd0e8'); }
+}
+
+// Vriendenmissies: gaan open zodra die vriend zich bij je heeft gevoegd
+export const SIDE = [
+  {
+    nr: 'W', side: true, friend: 'wilbo', after: 'waalbrug', id: 'karavaan', title: 'De karavaan uit Dubai', place: 'Heumensoord', at: [8, 90], scene: 'polder',
+    kicker: 'VRIENDENMISSIE · WILBO',
+    teaser: 'Begeleid Wilbo\'s kamelen naar Wyler.',
+    briefing: 'Wilbo is niet met lege handen uit Dubai gekomen. Vier lastkamelen vol goud, dadels en tapijten wachten in het Heumensoord. Breng ze veilig naar Wyler. De kamelen lopen alleen als er iemand bij ze is, en bij orks blijven ze stokstijf staan. En Grijpgraag de Struikrover heeft de karavaan al gezien.',
+    goals: ['Breng minstens 2 van de 4 lastkamelen naar Wyler', 'Brand het rovershol langs de weg plat (mag, hoeft niet)', 'Eindbaas: Grijpgraag de Struikrover', 'Je bouwt in deze missie niets', 'Beloning: Wilbo neemt in de grote slag 2 extra kamelenruiters mee'],
+    win: 'De karavaan is in Wyler! In de grote slag neemt Wilbo voortaan 2 extra kamelenruiters mee.',
+    lose: 'De karavaan is verloren. Grijpgraag telt tevreden zijn buit.',
+    script: () => new KaravaanScript(),
+  },
+];
+export const ALL_MISSIONS = [...MISSIONS, ...SIDE];

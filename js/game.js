@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -85,7 +85,7 @@ export class Game {
     // keuzes van de speler: moeilijkheid, voorwerpen van Kees, wapen en bonussen uit de burcht
     this.difficulty = DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal';
     this.items = opts.items || []; this.weapon = opts.weapon || 'hamer'; this.missionId = opts.missionId || null;
-    this.freeBomb = this.items.includes('kruitkist'); this.keesT = 0; this.onFind = () => {};
+    this.freeBomb = this.items.includes('kruitkist'); this.sideDone = opts.sideDone || []; this.keesT = 0; this.onFind = () => {};
     if (this.script) { this.script.g = this; this.script.setup(this); this.ai = this.script; }
     else { this.setup(); this.ai = new OrcAI(this); }
     this.applyStart();
@@ -232,7 +232,8 @@ export class Game {
     const f = SPOTS[id]; if (!f) return;
     const [x, y] = at || f.at;
     const team = [this.addUnit(f.unit, 'human', x, y)];
-    for (const k of f.escort || []) { const u = this.addUnit(k, 'human', x, y); u.noFood = true; team.push(u); }
+    const escort = [...(f.escort || []), ...(id === 'wilbo' && this.sideDone.includes('karavaan') ? Array(KARAVAAN.reward).fill('camel') : [])];
+    for (const k of escort) { const u = this.addUnit(k, 'human', x, y); u.noFood = true; team.push(u); }
     if (id === 'bommel') this.hero2 = team[0];
     if (dest) this.commandMove(team, dest[0], dest[1]); else for (const u of team) u.guard = [u.x, u.y];
     for (const u of team) { this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: 26, life: 0.8, max: 0.8, color: '#ffe080' }); }
@@ -310,7 +311,8 @@ export class Game {
       this.projectiles.push({ x: u.x, y: u.y, ox: u.x, oy: u.y, target: { x, y, alive: true, point: true }, tx: x, ty: y, dmg: a.dmg, type: 'fireball', aoe: a.radius, src: u, speed: 150, spin: 0 });
       this.sfx('spell');
     } else if (id === 'kamelen') {
-      for (let i = 0; i < a.count; i++) {
+      const n = a.count + (u.team === 'human' && this.sideDone.includes('karavaan') ? KARAVAAN.reward : 0);
+      for (let i = 0; i < n; i++) {
         const c = this.addUnit('camel', u.team, u.tx + (i - 1), u.ty + 1); c.noFood = true; c.guard = [c.x, c.y];
         this.particles.push({ kind: 'ring', x: c.x, y: c.y, r: 18, life: 0.6, max: 0.6, color: '#ff9ac8' });
       }

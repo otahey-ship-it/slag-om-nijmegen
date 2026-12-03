@@ -41,6 +41,14 @@ Je speelt de missies op volgorde: win je een missie, dan gaat de volgende open. 
 | 5. De Waalbrug | Sloop de twee torens bij de brug, versla Brugwachter IJzerbuik en verover het bruggenhoofd. Daarna kies je: de brug bezetten of opblazen. | Blijde, kruitvaten (boer, Q), stormrammen van de orks, een keuze die het beleg verandert |
 | 6. Het beleg van Nijmegen | De grote slag met heldenkeuze. Gorbak Schedelbreker moet ook verslagen worden. Bezette brug: nog één grote horde over de Waal. Opgeblazen brug: minder aanvoer voor de orks. | Alles samen |
 
+### Vriendenmissies
+
+Onder de missielijst op de campagnekaart staan de vriendenmissies. Zo'n missie gaat open zodra die vriend zich bij je heeft gevoegd, en winnen maakt hem sterker in de grote slag.
+
+| Vriendenmissie | Wat je doet | Beloning |
+| --- | --- | --- |
+| Wilbo: De karavaan uit Dubai | Begeleid vier lastkamelen van het Heumensoord naar Wyler. Ze lopen alleen met begeleiding en blijven staan als er orks of torens in de buurt zijn. Langs de weg: een hinderlaag in het bos, een wegversperring, een rovershol dat rovers blijft sturen tot je het platbrandt, en Grijpgraag de Struikrover. Valt Wilbo, dan staat hij na 25 seconden weer op. Je verliest als er minder dan twee kamelen over zijn. | Wilbo neemt in de grote slag 2 extra kamelenruiters mee (ook bij Q) |
+
 Elke missie heeft een eindbaas met eigen aanvallen (grondslag, strijdkreet, kettingbliksem, geestwolven, versterking roepen). Als een baas in beeld komt, verschijnt onderin zijn levensbalk.
 
 Orks: peon, grunt, speerwerper, wolfrijder, berserker, bergtrol, stormram en shamaan. Ridders: boer, voetsoldaat, boogschutter, kruisboogschutter (schiet door pantser heen), hellebaardier (extra schade tegen grote vijanden), ridder te paard, priester en blijde.

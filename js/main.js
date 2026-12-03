@@ -8,7 +8,7 @@ import { UI, setPortraits } from './ui.js';
 import { Sound } from './audio.js';
 import { Intro } from './intro.js';
 import { drawIntro, drawTitle, drawSelect, heroCards, heroPortrait, drawCampaign, missionAt, continueAt, burchtBtnAt, drawBriefing, briefingWords, briefingDiffAt } from './cinema.js';
-import { MISSIONS, loadProgress, saveWin, isOpen, saveItem, setDifficulty, takeBuffs } from './missions.js';
+import { MISSIONS, SIDE, loadProgress, saveWin, isOpen, saveItem, setDifficulty, takeBuffs } from './missions.js';
 import { saveGame, savedInfo, restore, clearSave } from './save.js';
 import { Burcht } from './burcht.js';
 import { HEROES } from './config.js';
@@ -36,7 +36,7 @@ function newGame(m = null) {
   mission = m || MISSIONS[5];
   const p = loadProgress();
   wire(new Game({ mission: mission.script ? mission.script() : null, bridge: mission.skirmish ? p.choices.bridge || null : null,
-    difficulty: p.difficulty, items: p.items, weapon: p.weapon, missionId: mission.id }));
+    difficulty: p.difficulty, items: p.items, weapon: p.weapon, missionId: mission.id, sideDone: p.done.filter(id => SIDE.some(m => m.id === id)) }));
 }
 
 function wire(g) {
@@ -96,7 +96,7 @@ function startMission() {
   sound.init(); sound.setMood('battle'); sound.play('friend');
   game.applyBuffs(takeBuffs());
   mode = 'play';
-  rend.centerOn(78, 75);
+  rend.centerOn(...(game.ai && game.ai.camStart || [78, 75]));
   game.selection = [game.hero];
 }
 
@@ -136,7 +136,7 @@ screen.addEventListener('mousedown', e => {
     if (performance.now() - selT < 400) return;
     if (burchtBtnAt(x, y)) { sound.play('click'); toBurcht(); return; }
     if (saved && continueAt(x, y)) { sound.play('click'); continueGame(); return; }
-    const m = missionAt(MISSIONS, x, y);
+    const m = missionAt(MISSIONS, x, y, SIDE);
     if (m && isOpen(m, loadProgress())) { sound.play('click'); briefing(m); }
     return;
   }
@@ -180,7 +180,7 @@ function drawEnd() {
   ctx.save(); ctx.font = `700 76px ${FONT_TITLE}`; ctx.shadowColor = won ? 'rgba(255,200,80,0.9)' : 'rgba(255,60,40,0.9)'; ctx.shadowBlur = 30;
   ctx.fillStyle = won ? '#ffe2a0' : '#ff7a60'; ctx.fillText(won ? (camp ? 'Missie voltooid!' : 'Overwinning!') : (camp ? 'Missie mislukt' : 'Nederlaag'), SW / 2, 200); ctx.restore();
   ctx.font = `italic 500 28px ${FONT}`; ctx.fillStyle = '#f0e6d0';
-  ctx.fillText(won ? mission.win : 'Wyler is gevallen. De orks heersen over het Rijk van Nijmegen.', SW / 2, 270);
+  ctx.fillText(won ? mission.win : mission.lose || 'Wyler is gevallen. De orks heersen over het Rijk van Nijmegen.', SW / 2, 270);
   const m = Math.floor(game.time / 60), sec = Math.floor(game.time % 60);
   const rows = [['Speeltijd', `${m}:${String(sec).padStart(2, '0')}`], ['Units getraind', s.trained], ['Gebouwen gebouwd', s.built], ['Vijanden verslagen', s.killed], ['Eigen verliezen', s.lost], ['Goud verzameld', s.gold], ['Hout verzameld', s.wood]];
   ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.roundRect(SW / 2 - 260, 315, 520, 300, 14); ctx.fill(); ctx.strokeStyle = '#a8844a'; ctx.lineWidth = 2; ctx.stroke();
@@ -197,7 +197,7 @@ function loop(t) {
   if (mode === 'title') { drawTitle(ctx, intro, t / 1000, Math.floor(t / 600) % 2 === 0); rend.work(5); }
   else if (mode === 'intro') { intro.update(dt); drawIntro(ctx, intro); rend.work(5); if (intro.done) toBurcht(); }
   else if (mode === 'burcht') { burcht.update(dt); burcht.draw(ctx); screen.style.cursor = 'default'; rend.work(5); }
-  else if (mode === 'campaign') { const hv = drawCampaign(ctx, t / 1000, game.map.mini, MISSIONS, loadProgress(), mouse.x, mouse.y, saved); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
+  else if (mode === 'campaign') { const hv = drawCampaign(ctx, t / 1000, game.map.mini, MISSIONS, loadProgress(), mouse.x, mouse.y, saved, SIDE, k => heroPortrait(intro, k)); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else if (mode === 'briefing') { briefShown += dt * 9; drawBriefing(ctx, intro, t / 1000, mission, briefShown, loadProgress(), mouse.x, mouse.y); rend.work(8); }
   else if (mode === 'select') { const hv = drawSelect(ctx, intro, t / 1000, mouse.x, mouse.y); screen.style.cursor = hv ? 'pointer' : 'default'; rend.work(5); }
   else {

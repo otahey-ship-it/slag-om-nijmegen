@@ -3,7 +3,7 @@
 // bewaren we als { $e: id } en zetten we bij het laden weer om.
 import { Game, Unit, Building, getNextId, setNextId } from './game.js';
 import { UNITS, BUILDINGS, HEROES } from './config.js';
-import { MISSIONS } from './missions.js';
+import { ALL_MISSIONS } from './missions.js';
 
 const KEY = 'slag-om-nijmegen.opslag';
 const VERSION = 1;
@@ -52,7 +52,7 @@ const ENTITY_SKIP = ['game', 'stats'];
 const AI_SKIP = ['g', 'objectives', 'bounds', 'tech', 'title'];
 const GAME_REFS = ['hero', 'hero2', 'townhall', 'greathall', 'gorbak', 'orcMine'];
 const GAME_FIELDS = ['time', 'players', 'stats', 'trainedKinds', 'heroId', 'friends', 'friendT', 'revealUntil', 'goldAcc', 'state', 'groups',
-  'darkness', 'sightMul', 'orcDmgMul', 'wolfDmgMul', 'bombs', 'choice', 'bridge', 'orcIncome', 'upgrades', 'difficulty', 'items', 'weapon', 'missionId', 'freeBomb', 'startBuffs'];
+  'darkness', 'sightMul', 'orcDmgMul', 'wolfDmgMul', 'bombs', 'choice', 'bridge', 'orcIncome', 'upgrades', 'difficulty', 'items', 'weapon', 'missionId', 'freeBomb', 'startBuffs', 'sideDone'];
 
 export function serialize(game, missionId) {
   const m = game.map;
@@ -68,9 +68,9 @@ export function serialize(game, missionId) {
 }
 
 export function restore(data) {
-  const mission = MISSIONS.find(x => x.id === data.mission) || MISSIONS[5];
+  const mission = ALL_MISSIONS.find(x => x.id === data.mission) || ALL_MISSIONS[5];
   const G = data.game;
-  const g = new Game({ mission: mission.script ? mission.script() : null, bridge: G.bridge || null, difficulty: G.difficulty, items: G.items || [], weapon: G.weapon, missionId: G.missionId });
+  const g = new Game({ mission: mission.script ? mission.script() : null, bridge: G.bridge || null, difficulty: G.difficulty, items: G.items || [], weapon: G.weapon, missionId: G.missionId, sideDone: G.sideDone || [] });
   const byId = new Map();
   const make = (raw, Cls, table) => {
     const e = Object.create(Cls.prototype);
