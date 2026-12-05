@@ -1,5 +1,6 @@
 // Opstarten, game loop, titelscherm, intro en eindscherm.
-import { SW, SH, FONT, FONT_TITLE } from './layout.js';
+import { SW, SH, FONT, FONT_TITLE, VIEW_TOP, VIEW_BOTTOM } from './layout.js';
+import { ZOOM } from './config.js';
 import { buildAll } from './sprites.js';
 import { buildArt } from './art.js';
 import { Game } from './game.js';
@@ -164,6 +165,12 @@ screen.addEventListener('mousedown', e => {
 window.addEventListener('mousemove', e => { const [x, y] = pos(e); mouse.x = x; mouse.y = y; if (ui && mode === 'play') ui.onMouseMove(x, y); if (mode === 'burcht') burcht.onMouseMove(x, y); });
 window.addEventListener('mouseup', e => { const [x, y] = pos(e); if (mode === 'play') ui.onMouseUp(x, y, e.button, e.detail >= 2); if (mode === 'burcht') burcht.onMouseUp(x, y); });
 screen.addEventListener('mouseleave', () => { if (ui) ui.mouse.inside = false; });
+// zoomen met het muiswiel (alleen tijdens het spel, boven het speelveld)
+window.addEventListener('wheel', e => {
+  if (mode !== 'play' || !rend) return;
+  const [x, y] = pos(e); if (y < VIEW_TOP || y > VIEW_BOTTOM) return;
+  e.preventDefault(); rend.zoomAt(e.deltaY < 0 ? ZOOM.step : 1 / ZOOM.step, x, y);
+}, { passive: false });
 window.addEventListener('keydown', e => {
   if (mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { beginIntro(); return; }
   if (mode === 'intro') { if (e.key === 'Escape') intro.skip(); else if (e.key === 'Enter' || e.key === ' ') intro.next(); e.preventDefault(); return; }

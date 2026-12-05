@@ -1,6 +1,6 @@
 // Spelwereld: units, gebouwen, gevecht, grondstoffen, fog of war.
 import { TILE, MAPN, idx, inMap, distToRect, pick } from './util.js';
-import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF, SCHADUW, BAND, PROEF } from './config.js';
+import { UNITS, BUILDINGS, START, GATHER, VOICES, HEROES, ABILITIES, HERO_BONUS, FRIENDS, REPAIR, BOSS, UPGRADES, DIFFICULTY, KEES, ITEMS, BURCHT, KARAVAAN, SCHOENENDIEF, SCHADUW, BAND, PROEF, IMPACT } from './config.js';
 import { GameMap, CITY } from './map.js';
 import { findPath, nearestFree } from './path.js';
 import { OrcAI } from './ai.js';
@@ -74,7 +74,7 @@ export class Game {
     this.tech = this.script ? this.script.tech : null;
     this.trainedKinds = {};
     this.map = new GameMap();
-    this.units = []; this.buildings = []; this.projectiles = []; this.particles = []; this.decals = []; this.floaters = [];
+    this.units = []; this.buildings = []; this.projectiles = []; this.particles = []; this.decals = []; this.floaters = []; this.quakes = [];
     this.players = { human: { gold: START.gold, wood: START.wood }, orc: { gold: 4000, wood: 4000 } };
     this.visible = new Uint8Array(MAPN * MAPN); this.explored = new Uint8Array(MAPN * MAPN);
     this.time = 0; this.fogT = 0; this.messages = []; this.alertT = 0; this.pings = [];
@@ -330,11 +330,16 @@ export class Game {
     }
   }
 
+  // schermschudden: de renderer kijkt hoe dichtbij het is (wordt niet bewaard)
+  quake(amt, x, y) { this.quakes.push({ amt, x, y }); if (this.quakes.length > 12) this.quakes.shift(); }
+  dust(x, y, n, sp = 30) { for (let i = 0; i < n; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'dust', x: x + Math.cos(an) * 6, y: y + Math.sin(an) * 4, vx: Math.cos(an) * sp * (0.4 + Math.random()), vy: Math.sin(an) * sp * 0.5 - 4, life: 0.7 + Math.random() * 0.5, max: 1.2 }); } }
+
   areaDamage(src, x, y, radius, dmg, bldMul = 0.6, team = null) {
     const mine = team || (src ? src.team : 'human'), foe = e => e.team !== mine && e.team !== 'neutral';
     for (const e of this.units) if (e.alive && !e.hidden && foe(e) && Math.hypot(e.x - x, e.y - y) <= radius * TILE) this.damage(src, e, dmg);
     for (const b of this.buildings) if (b.alive && foe(b) && distToRect(x / TILE, y / TILE, b.tx, b.ty, b.size, b.size) <= radius) this.damage(src, b, dmg * bldMul);
     this.particles.push({ kind: 'ring', x, y, r: radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#ffa040' });
+    this.quake(IMPACT.blast, x, y); this.dust(x, y, 6, 40);
     for (let i = 0; i < 18; i++) this.particles.push({ kind: 'flame', x: x + (Math.random() - 0.5) * 20, y: y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 40, life: 0.6 + Math.random() * 0.5 });
     this.sfx('collapse');
   }
@@ -530,7 +535,7 @@ export class Game {
     if (this.state !== 'play' || this.choice) return;
     this.time += dt;
     for (const bm of this.bombs) if (bm.at <= this.time) {
-      bm.done = true;
+      bm.done = true; this.quake(bm.big ? IMPACT.bigBomb : IMPACT.bomb, bm.x, bm.y); this.dust(bm.x, bm.y, bm.big ? 16 : 8, bm.big ? 70 : 45);
       this.areaDamage(null, bm.x, bm.y, bm.radius || ABILITIES.kruitvat.radius, bm.dmg || ABILITIES.kruitvat.dmg, 1.5, bm.team);
       if (bm.big) for (let i = 0; i < 30; i++) { const an = Math.random() * 6.28, sp = 40 + Math.random() * 80; this.particles.push({ kind: 'flame', x: bm.x, y: bm.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp * 0.5 - 30, life: 0.8 + Math.random() * 0.6 }); }
       for (let i = 0; i < 16; i++) this.particles.push({ kind: 'smoke', x: bm.x + (Math.random() - 0.5) * 30, y: bm.y + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 20, life: 1 + Math.random() });
@@ -588,6 +593,7 @@ export class Game {
     const step = u.stats.speed * u.speedMul * TILE * dt;
     if (Math.abs(dx) > 0.5) u.dir = dx > 0 ? 'right' : 'left';
     u.walk += dt;
+    if (u.stats.speed >= 3 && Math.random() < dt * IMPACT.dust) this.particles.push({ kind: 'dust', x: u.x - dx / (d || 1) * 6, y: u.y + 2, vx: -dx / (d || 1) * 10 + (Math.random() - 0.5) * 8, vy: -4 - Math.random() * 4, life: 0.6 + Math.random() * 0.3, max: 0.9 });
     if (d <= step) { u.x = px; u.y = py; u.path.shift(); return u.path.length === 0; }
     u.x += dx / d * step; u.y += dy / d * step;
     return false;
@@ -697,6 +703,7 @@ export class Game {
           if (e.alive && this.map.passable(Math.floor(nx / TILE), Math.floor(ny / TILE))) { e.x = nx; e.y = ny; e.path = null; }
         }
         this.particles.push({ kind: 'ring', x: u.x, y: u.y, r: B.radius * TILE * 1.4, life: 0.5, max: 0.5, color: '#e0c080' });
+        this.quake(IMPACT.stomp, u.x, u.y); this.dust(u.x, u.y, 12, 60);
         for (let i = 0; i < 16; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'chip', x: u.x + Math.cos(an) * 12, y: u.y + Math.sin(an) * 7, vx: Math.cos(an) * 60, vy: -30 - Math.random() * 40, life: 0.6 }); }
         this.sfx('collapse');
       } else if (ab === 'warcry' || ab === 'howl') {
@@ -825,6 +832,11 @@ export class Game {
     if (ss && ss.boss && ss.boss.includes('fire') && !t.isUnit && t.team === 'human' && t.built && !t.burning) { t.burning = true; this.msg(`${src.name} steekt de ${t.name.toLowerCase()} in brand!`, '#ff7060'); }
     t.hp -= dmg; t.flash = 0.12;
     this.floaters.push({ x: t.x + (Math.random() * 6 - 3), y: t.y - 10, text: '-' + dmg, color: t.team === 'human' ? '#ff6050' : '#ffe080', life: 0.9 });
+    // vonken als een klap op metaal of steen landt (melee tegen pantser of een gebouw)
+    if (ss && ss.range <= 1.5 && src.isUnit && (!t.isUnit || this.armorOf(t) > 0)) {
+      const hx = t.x + (src.x - t.x) * 0.3, hy = t.y + (src.y - t.y) * 0.3;
+      for (let i = 0; i < 5; i++) { const an = Math.random() * 6.28; this.particles.push({ kind: 'spark', x: hx, y: hy - (t.isUnit ? 6 : 10), vx: Math.cos(an) * (50 + Math.random() * 60), vy: Math.sin(an) * 40 - 30, life: 0.18 + Math.random() * 0.15 }); }
+    }
     if (t.isUnit) for (let i = 0; i < 4; i++) this.particles.push({ kind: 'blood', x: t.x, y: t.y - 4, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 40, life: 0.5 });
     else for (let i = 0; i < 2; i++) this.particles.push({ kind: 'chip', x: t.x + (Math.random() - 0.5) * t.size * 10, y: t.y, vx: (Math.random() - 0.5) * 30, vy: -Math.random() * 40, life: 0.5 });
     if (t.team === 'human' && this.alertT <= 0 && src && src.team === 'orc') {
@@ -848,7 +860,7 @@ export class Game {
       if (!t.stats.summoned) this.decals.push({ kind: 'corpse', x: t.x, y: t.y, t: this.time, sprite: t.sprite, dir: t.dir, sc: t.stats.scale || 1 });
       this.sfx('die');
       if (t.team === 'human') this.stats.lost++; else this.stats.killed++;
-      if (t.stats.boss) { this.msg(`${t.name} is verslagen!`, '#ffe080'); this.sfx('done'); for (let i = 0; i < 20; i++) this.particles.push({ kind: 'flame', x: t.x + (Math.random() - 0.5) * 24, y: t.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 30, life: 0.6 + Math.random() * 0.5 }); }
+      if (t.stats.boss) { this.msg(`${t.name} is verslagen!`, '#ffe080'); this.sfx('done'); this.quake(IMPACT.bossDie, t.x, t.y); this.dust(t.x, t.y, 14, 50); for (let i = 0; i < 20; i++) this.particles.push({ kind: 'flame', x: t.x + (Math.random() - 0.5) * 24, y: t.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 30, life: 0.6 + Math.random() * 0.5 }); }
       if (t.stats.hero && t.team === 'human') this.msg(`${t.name} is gevallen...`, '#ff7060');
     } else this.destroyBuilding(t, true, src);
   }
@@ -856,7 +868,11 @@ export class Game {
   destroyBuilding(b, rubble = true) {
     b.alive = false;
     this.map.setOcc(b, -1);
-    if (rubble) { this.decals.push({ kind: 'rubble', x: b.tx * TILE, y: b.ty * TILE, size: b.size, t: this.time }); this.sfx('collapse');
+    if (rubble) {
+      // instorten: het gebouw zakt in elkaar, daarna blijft puin liggen
+      const ct = IMPACT.collapseTime;
+      if (b.built && b.stats.size) { this.decals.push({ kind: 'collapse', b: b.kind, tx: b.tx, ty: b.ty, size: b.size, x: b.x, y: b.y, t: this.time }); this.quake(IMPACT.collapse + b.size * 1.5, b.x, b.y); this.dust(b.x, b.y + b.size * 4, 10 + b.size * 4, 30 + b.size * 10); }
+      this.decals.push({ kind: 'rubble', x: b.tx * TILE, y: b.ty * TILE, size: b.size, t: this.time + (b.built ? ct * 0.6 : 0) }); this.sfx('collapse');
       for (let i = 0; i < 14; i++) this.particles.push({ kind: 'smoke', x: b.x + (Math.random() - 0.5) * b.size * 14, y: b.y + (Math.random() - 0.5) * b.size * 10, vx: (Math.random() - 0.5) * 8, vy: -10 - Math.random() * 10, life: 1.5 + Math.random() });
       if (b.team === 'orc') this.stats.killed++;
     }
@@ -1095,6 +1111,7 @@ export class Game {
           if (p.splash && p.src) {
             const mine = p.src.team;
             for (const e of this.units) if (e.alive && e !== p.target && !e.hidden && e.team !== mine && e.team !== 'neutral' && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash * TILE) this.damage(p.src, e, p.dmg * 0.4);
+            this.quake(IMPACT.siege, p.tx, p.ty); this.dust(p.tx, p.ty, 5, 35);
             for (let i = 0; i < 8; i++) this.particles.push({ kind: 'chip', x: p.tx, y: p.ty, vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 40, life: 0.6 });
             this.sfx('collapse');
           }
@@ -1108,11 +1125,13 @@ export class Game {
     for (const p of this.particles) {
       p.life -= dt; p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
       if (p.kind === 'blood' || p.kind === 'chip') p.vy += 160 * dt;
+      else if (p.kind === 'spark') p.vy += 220 * dt;
+      else if (p.kind === 'dust') { p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5; }
     }
     this.particles = this.particles.filter(p => p.life > 0);
     for (const f of this.floaters) { f.life -= dt; f.y -= 14 * dt; }
     this.floaters = this.floaters.filter(f => f.life > 0);
-    this.decals = this.decals.filter(d => this.time - d.t < (d.kind === 'corpse' ? 40 : 180));
+    this.decals = this.decals.filter(d => this.time - d.t < (d.kind === 'corpse' ? 40 : d.kind === 'collapse' ? IMPACT.collapseTime : 180));
   }
 
   // units een beetje uit elkaar duwen zodat ze niet op één pixel staan

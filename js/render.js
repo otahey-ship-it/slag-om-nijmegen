@@ -3,7 +3,7 @@ import { MAPN, TILE, idx, h2 } from './util.js';
 import { SW, VIEW_TOP, VIEW_BOTTOM, VIEW_H } from './layout.js';
 import { iso, fromIso, TW, TH, BUILD, TREES, STUMP, CORPSE, RUBBLE, WALL_BLOCK, WALL_TOWER, UNITS_ART, chunkJob, resetGround, CHUNK_W, CHUNK_H, ORIGIN_X, poly } from './art.js';
 import { T, WALL_TOWERS } from './map.js';
-import { BUILDINGS, ATMOS } from './config.js';
+import { BUILDINGS, ATMOS, ZOOM, IMPACT } from './config.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -11,25 +11,38 @@ export class Renderer {
   constructor(game) {
     this.g = game;
     this.cam = { x: 0, y: 0 };
-    this.chunks = new Map(); this.jobs = new Map(); this.silCache = new Map(); this.maskCache = new Map(); this.face = new WeakMap(); resetGround();
+    this.zoom = 1; this.chunks = new Map(); this.jobs = new Map(); this.silCache = new Map(); this.maskCache = new Map(); this.face = new WeakMap(); resetGround();
     this.fog = mk(MAPN, MAPN); this.fogT = 0;
     this.markers = [];
     this.towerSet = new Set(WALL_TOWERS.map(([x, y]) => y * MAPN + x));
   }
 
   // ---------- camera & coördinaten ----------
+  // Zoomen: de wereld wordt getekend in 'wereldbeeld'-coördinaten (toScreen) en daarna geschaald met this.zoom.
+  // toView geeft de echte plek op het scherm, unzoom rekent een echte schermplek terug naar het wereldbeeld.
+  get vw() { return SW / this.zoom; }
+  get vh() { return VIEW_H / this.zoom; }
   toScreen(tx, ty) { const [X, Y] = iso(tx, ty); return [X - this.cam.x, Y - this.cam.y + VIEW_TOP]; }
-  toTile(sx, sy) { return fromIso(sx + this.cam.x, sy - VIEW_TOP + this.cam.y); }
+  toView(tx, ty) { const [X, Y] = iso(tx, ty); return [(X - this.cam.x) * this.zoom, (Y - this.cam.y) * this.zoom + VIEW_TOP]; }
+  unzoom(sx, sy) { return [sx / this.zoom, (sy - VIEW_TOP) / this.zoom + VIEW_TOP]; }
+  toTile(sx, sy) { return fromIso(sx / this.zoom + this.cam.x, (sy - VIEW_TOP) / this.zoom + this.cam.y); }
+  // inzoomen rond de muis: het punt onder de cursor blijft op zijn plek
+  zoomAt(f, sx, sy) {
+    const z = this.zoom, wx = sx / z + this.cam.x, wy = (sy - VIEW_TOP) / z + this.cam.y;
+    const nz = Math.max(ZOOM.min, Math.min(ZOOM.max, Math.round(z * f * 100) / 100)); if (nz === z) return;
+    this.zoom = nz; this.cam.x = wx - sx / nz; this.cam.y = wy - (sy - VIEW_TOP) / nz; this.clamp();
+  }
   drawNight(o) {
     const g = this.g;
-    if (!this.nightC) { this.nightC = document.createElement('canvas'); this.nightC.width = SW; this.nightC.height = VIEW_H; }
+    const NW = Math.ceil(this.vw), NH = Math.ceil(this.vh);
+    if (!this.nightC || this.nightC.width !== NW || this.nightC.height !== NH) { this.nightC = document.createElement('canvas'); this.nightC.width = NW; this.nightC.height = NH; }
     const c = this.nightC, n = c.getContext('2d');
-    n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, SW, VIEW_H);
-    n.fillStyle = `rgba(6,12,40,${0.78 * g.darkness})`; n.fillRect(0, 0, SW, VIEW_H);
+    n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, NW, NH);
+    n.fillStyle = `rgba(6,12,40,${0.78 * g.darkness})`; n.fillRect(0, 0, NW, NH);
     n.globalCompositeOperation = 'destination-out';
     const hole = (tx, ty, r) => {
       const [sx, sy0] = this.toScreen(tx, ty), sy = sy0 - VIEW_TOP;
-      if (sx < -r || sx > SW + r || sy < -r || sy > VIEW_H + r) return;
+      if (sx < -r || sx > NW + r || sy < -r || sy > NH + r) return;
       const gr = n.createRadialGradient(sx, sy, r * 0.25, sx, sy, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       n.fillStyle = gr; n.beginPath(); n.ellipse(sx, sy, r, r * 0.6, 0, 0, 7); n.fill();
     };
@@ -72,7 +85,7 @@ export class Renderer {
     for (let i = 0; i < 16; i++) {
       const wx = ((i * 1733 + t * 16) % sx0 + sx0) % sx0 - 3400, wy = ((i * 911 + t * 6) % sy0 + sy0) % sy0 - 200;
       const sx = wx - this.cam.x, sy = wy - this.cam.y + VIEW_TOP;
-      if (sx < -420 || sx > SW + 420 || sy < VIEW_TOP - 260 || sy > VIEW_BOTTOM + 260) continue;
+      if (sx < -420 || sx > this.vw + 420 || sy < VIEW_TOP - 260 || sy > VIEW_TOP + this.vh + 260) continue;
       const rx = 240 + (i % 3) * 70; o.drawImage(this.blob('cloud', 'rgba(10,20,40,0.16)'), sx - rx, sy - rx * 0.5, rx * 2, rx);
     }
   }
@@ -125,22 +138,22 @@ export class Renderer {
     return c;
   }
 
-  centerOn(tx, ty) { const [X, Y] = iso(tx, ty); this.cam.x = X - SW / 2; this.cam.y = Y - VIEW_H / 2; this.clamp(); }
-  scroll(dx, dy) { this.cam.x += dx; this.cam.y += dy; this.clamp(); }
+  centerOn(tx, ty) { const [X, Y] = iso(tx, ty); this.cam.x = X - this.vw / 2; this.cam.y = Y - this.vh / 2; this.clamp(); }
+  scroll(dx, dy) { this.cam.x += dx / this.zoom; this.cam.y += dy / this.zoom; this.clamp(); }
   clamp() {
-    const cx = this.cam.x + SW / 2, cy = this.cam.y + VIEW_H / 2;
+    const vw = this.vw, vh = this.vh, cx = this.cam.x + vw / 2, cy = this.cam.y + vh / 2;
     const b = this.g.bounds, left = iso(b.x0, b.y1 + 1)[0], right = iso(b.x1 + 1, b.y0)[0], top = iso(b.x0, b.y0)[1], bottom = iso(b.x1 + 1, b.y1 + 1)[1];
     const mx = (right - left) * 0.04;
     const ncx = Math.max(left + mx, Math.min(right - mx, cx));
-    const ncy = Math.max(top + VIEW_H * 0.25, Math.min(bottom - VIEW_H * 0.25, cy));
-    this.cam.x = Math.round(ncx - SW / 2); this.cam.y = Math.round(ncy - VIEW_H / 2);
+    const ncy = Math.max(top + vh * 0.25, Math.min(bottom - vh * 0.25, cy));
+    this.cam.x = Math.round((ncx - vw / 2) * 4) / 4; this.cam.y = Math.round((ncy - vh / 2) * 4) / 4;
   }
 
   // ---------- grond ----------
   chunkKeysInView(margin = 0) {
     const out = [];
-    const ci0 = Math.floor((this.cam.x + ORIGIN_X - margin) / CHUNK_W), ci1 = Math.floor((this.cam.x + SW + ORIGIN_X + margin) / CHUNK_W);
-    const cj0 = Math.floor((this.cam.y - margin) / CHUNK_H), cj1 = Math.floor((this.cam.y + VIEW_H + margin) / CHUNK_H);
+    const ci0 = Math.floor((this.cam.x + ORIGIN_X - margin) / CHUNK_W), ci1 = Math.floor((this.cam.x + this.vw + ORIGIN_X + margin) / CHUNK_W);
+    const cj0 = Math.floor((this.cam.y - margin) / CHUNK_H), cj1 = Math.floor((this.cam.y + this.vh + margin) / CHUNK_H);
     for (let j = Math.max(0, cj0); j <= Math.min(Math.ceil(MAPN * TH * 2 / CHUNK_H), cj1); j++)
       for (let i = Math.max(0, ci0); i <= Math.min(Math.ceil(ORIGIN_X * 2 / CHUNK_W), ci1); i++) out.push([i, j]);
     return out;
@@ -185,12 +198,22 @@ export class Renderer {
     if (dt > 0) { this.fps = (this.fps || 0.016) * 0.97 + dt * 0.03; if (this.fps > 0.026) this.slowT = (this.slowT || 0) + dt; else this.slowT = Math.max(0, (this.slowT || 0) - dt); if (this.slowT > 3 && !this.lowFx) this.lowFx = true; }
     if (g.camGoal) {
       const [X, Y] = iso(g.camGoal.tx, g.camGoal.ty), k = Math.min(1, dt * 1.2);
-      this.cam.x += (X - SW / 2 - this.cam.x) * k; this.cam.y += (Y - VIEW_H / 2 - this.cam.y) * k; this.clamp();
+      this.cam.x += (X - this.vw / 2 - this.cam.x) * k; this.cam.y += (Y - this.vh / 2 - this.cam.y) * k; this.clamp();
     }
     this.fogT -= dt; if (this.fogT <= 0) { this.fogT = 0.2; this.updateFog(); }
     o.save();
     o.beginPath(); o.rect(0, VIEW_TOP, SW, VIEW_H); o.clip();
     o.fillStyle = '#0c0a08'; o.fillRect(0, VIEW_TOP, SW, VIEW_H);
+    // schermschudden: elke klap telt mee naar hoe dichtbij hij bij het beeld is
+    if (g.quakes.length) {
+      const [cx, cy] = this.toTile(SW / 2, (VIEW_TOP + VIEW_BOTTOM) / 2), reach = 14 / this.zoom + 6;
+      for (const q of g.quakes) { const d = Math.hypot(q.x / TILE - cx, q.y / TILE - cy), k = Math.max(0, 1 - d / reach); this.shakeA = Math.min(IMPACT.max, Math.max(this.shakeA || 0, q.amt * k)); }
+      g.quakes.length = 0;
+    }
+    if (this.shakeA > 0.3) { this.shakeA *= Math.exp(-dt * 7); } else this.shakeA = 0;
+    o.save();
+    if (this.shakeA) { const t = g.time * 60; o.translate(Math.sin(t * 1.7) * this.shakeA, Math.cos(t * 2.3) * this.shakeA * 0.7); }
+    if (this.zoom !== 1) { o.translate(0, VIEW_TOP); o.scale(this.zoom, this.zoom); o.translate(0, -VIEW_TOP); }
     for (const [i, j] of this.chunkKeysInView(0)) {
       const c = this.chunks.get(i + ',' + j);
       if (c) o.drawImage(c, i * CHUNK_W - ORIGIN_X - this.cam.x, j * CHUNK_H - this.cam.y + VIEW_TOP);
@@ -214,7 +237,8 @@ export class Renderer {
     }
     // decals
     for (const d of g.decals) {
-      if (d.kind === 'rubble') { const r = RUBBLE[d.size], [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE); o.drawImage(r.img, sx - r.ax, sy - r.ay); }
+      if (d.kind === 'collapse') continue;
+      if (d.kind === 'rubble') { if (g.time < d.t) continue; const r = RUBBLE[d.size], [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE); o.drawImage(r.img, sx - r.ax, sy - r.ay); }
       else {
         const [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE), age = g.time - d.t, art = d.sprite && UNITS_ART[d.sprite];
         if (art && age < 0.55 && age >= 0) {
@@ -254,6 +278,7 @@ export class Renderer {
       if (b.tx > x1 + 4 || b.ty > y1 + 4 || b.tx + b.size < x0 || b.ty + b.size < y0) continue;
       items.push({ d: b.tx + b.ty + 2 * b.size - 1, b });
     }
+    for (const w of g.decals) if (w.kind === 'collapse' && BUILD[w.b] && (!fog || g.isVisible(w))) items.push({ d: w.tx + w.ty + 2 * w.size - 1, w });
     for (const u of g.units) {
       if (!u.alive || u.hidden || (fog && !g.isVisible(u))) continue;
       const tx = u.x / TILE, ty = u.y / TILE;
@@ -265,6 +290,7 @@ export class Renderer {
     for (const it of items) {
       if (it.u) this.drawUnit(o, it.u);
       else if (it.b) this.drawBuilding(o, it.b);
+      else if (it.w) this.drawCollapse(o, it.w);
       else if (it.k === 0) {
         // bomen wuiven zachtjes in de wind, elk in een eigen ritme
         const tr = TREES[(it.x * 7 + it.y * 3) % TREES.length], [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5);
@@ -332,6 +358,8 @@ export class Renderer {
       const x = sx + (p.x - p.gx) * 1.6, y = sy - 14 - (p.gy - p.y) * 1.6;
       if (p.kind === 'blood') { o.fillStyle = '#b01818'; o.fillRect(x, y, 2, 2); }
       else if (p.kind === 'chip') { o.fillStyle = '#b08050'; o.fillRect(x, y, 2, 2); }
+      else if (p.kind === 'spark') { o.globalCompositeOperation = 'lighter'; o.strokeStyle = p.life > 0.12 ? '#fff4b0' : '#ffa030'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(x, y); o.lineTo(x - (p.vx || 0) * 0.03, y + (p.vy || 0) * 0.03); o.stroke(); o.globalCompositeOperation = 'source-over'; }
+      else if (p.kind === 'dust') { const k = 1 - p.life / (p.max || 1), r = 3 + k * 9; o.fillStyle = `rgba(170,150,115,${Math.max(0, 0.38 * (1 - k))})`; o.beginPath(); o.ellipse(x, y + 12, r, r * 0.6, 0, 0, 7); o.fill(); }
       else if (p.kind === 'smoke') { const r = Math.max(2, 5 + (1.6 - p.life) * 8); o.fillStyle = `rgba(110,110,110,${Math.min(0.5, p.life * 0.4)})`; o.beginPath(); o.arc(x, y - 30, r, 0, 7); o.fill(); }
       else if (p.kind === 'flame') { o.globalCompositeOperation = 'lighter'; o.fillStyle = p.life > 0.5 ? 'rgba(255,230,140,0.9)' : p.life > 0.25 ? 'rgba(255,140,40,0.8)' : 'rgba(200,50,20,0.5)'; o.beginPath(); o.arc(x, y + 6, 3 + p.life * 6, 0, 7); o.fill(); o.globalCompositeOperation = 'source-over'; }
       else if (p.kind === 'heart') { o.fillStyle = `rgba(255,140,190,${Math.min(1, p.life)})`; o.beginPath(); o.arc(x - 2, y, 2.6, 0, 7); o.arc(x + 2, y, 2.6, 0, 7); o.moveTo(x - 4.6, y + 0.6); o.lineTo(x, y + 5); o.lineTo(x + 4.6, y + 0.6); o.fill(); }
@@ -353,7 +381,6 @@ export class Renderer {
 
     // nacht: donker over alles, met licht rond je eigen troepen en de vuurkorven van de orks
     if (g.darkness > 0.01) this.drawNight(o);
-    this.drawAtmo(o, dt);
 
     // levensbalken van de selectie
     for (const e of g.selection) {
@@ -374,6 +401,9 @@ export class Renderer {
     }
 
     if (ui && ui.placing) this.drawGhost(o, ui);
+    o.restore();
+    // vanaf hier weer in echte schermcoördinaten
+    this.drawAtmo(o, dt);
     if (ui && ui.drag && ui.dragging) {
       const x = Math.min(ui.drag.x, ui.mouse.x), y = Math.min(ui.drag.y, ui.mouse.y), w = Math.abs(ui.mouse.x - ui.drag.x), h = Math.abs(ui.mouse.y - ui.drag.y);
       o.fillStyle = 'rgba(255,255,255,0.06)'; o.fillRect(x, y, w, h);
@@ -388,11 +418,30 @@ export class Renderer {
     o.fillRect(x - w / 2, y, Math.max(1, w * Math.max(0, f)), 4);
   }
 
+  // instortend gebouw: zakt schuddend weg in de grond en wordt donkerder, in een stofwolk
+  drawCollapse(o, w) {
+    const art = BUILD[w.b], age = this.g.time - w.t, k = Math.max(0, Math.min(1, age / IMPACT.collapseTime));
+    if (k >= 1) return;
+    const [sx, sy] = this.toScreen(w.tx, w.ty), img = art.img, h = img.height;
+    const ease = k < 0.15 ? 0 : Math.pow((k - 0.15) / 0.85, 1.6), vis = Math.max(1, Math.round(h * (1 - ease * 0.92)));
+    const jit = (1 - k) * 2.5, x = Math.round(sx - art.ax + Math.sin(age * 60) * jit), y = Math.round(sy - art.ay + (h - vis));
+    o.save(); o.globalAlpha = 1 - Math.max(0, (k - 0.75) / 0.25);
+    o.translate(x + img.width / 2, y + vis); o.rotate(Math.sin(w.tx * 3.1 + w.ty) * 0.06 * ease); o.translate(-img.width / 2, -vis);
+    o.drawImage(img, 0, 0, img.width, vis, 0, 0, img.width, vis);
+    o.globalAlpha *= 0.25 + ease * 0.5; o.drawImage(this.silhouette(img, '#1c1008'), 0, 0, img.width, vis, 0, 0, img.width, vis);
+    o.restore();
+    // stof kruipt langs de voet omhoog
+    if (this.g.state === 'play' && Math.random() < 0.6) this.g.particles.push({ kind: 'dust', x: w.x + (Math.random() - 0.5) * w.size * 14, y: w.y + w.size * 4 + (Math.random() - 0.5) * 6, vx: (Math.random() - 0.5) * 20, vy: -6 - Math.random() * 6, life: 0.8 + Math.random() * 0.4, max: 1.2 });
+  }
+
   drawBuilding(o, b) {
     const art = BUILD[b.kind], [sx, sy] = this.toScreen(b.tx, b.ty);
     const x = Math.round(sx - art.ax), y = Math.round(sy - art.ay);
     if (b.built) {
       o.drawImage(art.img, x, y);
+      // zwaar beschadigd: zwartgeblakerd
+      const r = b.hp / b.maxHp;
+      if (r < 0.5 && b.team !== 'neutral') { o.globalAlpha = Math.min(0.55, (0.5 - r) * 1.3); o.drawImage(this.silhouette(art.img, '#1c1008'), x, y); o.globalAlpha = 1; }
       if (b.flash > 0) { o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.25; o.drawImage(art.img, x, y); o.globalAlpha = 1; o.globalCompositeOperation = 'source-over'; }
       return;
     }
@@ -516,6 +565,7 @@ export class Renderer {
   // ---------- selectie-hulp voor de invoer ----------
   // welke unit zit onder de muis? Het klikvlak groeit mee met de grootte van de unit; mis je net, dan telt de dichtstbijzijnde binnen een kleine marge.
   unitAt(sx, sy, filter) {
+    [sx, sy] = this.unzoom(sx, sy);
     let best = null, bd = 1e9, near = null, nd = 1e9;
     for (const u of this.g.units) {
       if (!u.alive || u.hidden || !filter(u)) continue;
@@ -531,6 +581,7 @@ export class Renderer {
     const [tx, ty] = this.toTile(sx, sy);
     const direct = this.g.buildingAt(Math.floor(tx), Math.floor(ty));
     if (direct && filter(direct)) return direct;
+    [sx, sy] = this.unzoom(sx, sy);
     let best = null, bd = -1;
     for (const b of this.g.buildings) {
       if (!b.alive || !filter(b)) continue;

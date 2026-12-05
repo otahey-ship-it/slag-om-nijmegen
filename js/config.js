@@ -192,6 +192,13 @@ export const PROEF = { cd: 9, golemMagic: 2.5, golemGuard: ['spiritwolf', 'spiri
 // Het rovershol langs de weg stuurt elke campEvery seconden rovers, zolang het staat.
 export const KARAVAAN = { carts: 4, need: 2, escort: 7, danger: 6, raidFirst: 60, raidEvery: 80, campFirst: 80, campEvery: 60, wilboHp: 1.5, revive: 25, reward: 2 };
 
+// Impact in gevechten: hoe hard het scherm schudt (in schermpixels) per gebeurtenis,
+// hoe lang een gebouw instort (seconden) en hoeveel stof snelle ruiters opwerpen.
+export const IMPACT = { bomb: 7, bigBomb: 14, blast: 4, siege: 3, collapse: 3, stomp: 9, bossDie: 10, max: 16, collapseTime: 1.1, dust: 9 };
+
+// Zoomen met het muiswiel of + en -: kleinste en grootste zoom, en de stap per wieltik.
+export const ZOOM = { min: 0.6, max: 1.6, step: 1.12 };
+
 // Sfeer per missie: kleurtint (tint = [r, g, b, sterkte], mengwijze blend), donkere randen (vignette 0..1),
 // drijvende mist (mist 0..1), wolkenschaduwen (clouds) en rondzwevende as of vonken (embers).
 export const ATMOS = {

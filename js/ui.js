@@ -1,7 +1,7 @@
 // Interface in RTS-stijl: bovenbalk met grondstoffen, onderpaneel met knoppen, selectie en minimap.
 import { MAPN, TILE, idx, inMap, h2 } from './util.js';
 import { SW, SH, TOP, PANEL_H, VIEW_TOP, VIEW_BOTTOM, FONT, FONT_TITLE } from './layout.js';
-import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT, ABILITIES, UPGRADES } from './config.js';
+import { UNITS, BUILDINGS, BUILD_MENU, MAX_SELECT, ABILITIES, UPGRADES, ZOOM } from './config.js';
 import { UNITS_ART, BUILD, ICONS, poly } from './art.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -202,10 +202,10 @@ export class UI {
       g.voice(pick, c.n >= 5 ? 'annoyed' : 'select'); this.s.play('select');
     } else this.s.play('click');
   }
-  onScreen(e) { const [x, y] = this.r.toScreen(e.x / TILE, e.y / TILE); return x >= 0 && x < SW && y >= VIEW_TOP && y < VIEW_BOTTOM; }
+  onScreen(e) { const [x, y] = this.r.toView(e.x / TILE, e.y / TILE); return x >= 0 && x < SW && y >= VIEW_TOP && y < VIEW_BOTTOM; }
   selectBox(x0, y0, x1, y1, add) {
     const g = this.g, ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1);
-    let list = g.units.filter(u => { if (!u.alive || u.hidden || u.team !== 'human') return false; const [x, y] = this.r.toScreen(u.x / TILE, u.y / TILE); return x >= ax - 6 && x <= bx + 6 && y - 16 >= ay - 14 && y - 16 <= by + 14; });
+    let list = g.units.filter(u => { if (!u.alive || u.hidden || u.team !== 'human') return false; const [x, y] = this.r.toView(u.x / TILE, u.y / TILE), z = this.r.zoom; return x >= ax - 6 && x <= bx + 6 && y - 16 * z >= ay - 14 && y - 16 * z <= by + 14; });
     if (list.some(u => !u.stats.worker)) list = list.filter(u => !u.stats.worker).concat(list.filter(u => u.stats.worker));
     if (!list.length) return;
     g.selection = (add ? [...new Set([...g.selection.filter(e => e.isUnit && e.team === 'human'), ...list])] : list).slice(0, MAX_SELECT);
@@ -288,6 +288,7 @@ export class UI {
     const g = this.g;
     if (k === 'F1' || k === '?') { this.help = !this.help; e.preventDefault(); return; }
     if (k === 'p' || k === 'P' || k === 'Pause') { this.paused = !this.paused; return; }
+    if (k === '+' || k === '=' || k === '-' || k === '_') { this.r.zoomAt(k === '-' || k === '_' ? 1 / ZOOM.step : ZOOM.step, SW / 2, (VIEW_TOP + VIEW_BOTTOM) / 2); e.preventDefault(); return; }
     if (k === 'n' || k === 'N') { const on = this.s.toggle(); g.msg(on ? 'Geluid aan' : 'Geluid uit'); return; }
     if (k === 'Escape') { if (this.help) this.help = false; else if (this.placing || this.targeting || this.menu !== 'main') this.cancelMode(); else g.selection = []; return; }
     if (k === ' ') { const e0 = g.selection[0] || g.townhall; if (e0) this.r.centerOn(e0.x / TILE, e0.y / TILE); e.preventDefault(); return; }
@@ -557,6 +558,7 @@ export class UI {
       'M lopen · S stoppen · A aanvallen (ook naar een plek)',
       'Ctrl+1..9 groep maken, 1..9 groep kiezen (2x: camera erheen)',
       'Pijltjestoetsen, muis aan de rand of klik op de minimap: camera',
+      'Muiswiel of + en -: in- en uitzoomen',
       'Q: vaardigheid van je held (bij meer helden ook E, R, T)',
       'Spatie: naar je selectie springen · P pauze · N geluid · Ctrl+S opslaan',
     ];

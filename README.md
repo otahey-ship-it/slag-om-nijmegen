@@ -99,6 +99,7 @@ Koen neemt drie ridders te paard mee als hij te hulp komt, Wilbo drie kamelenrui
 | Vaardigheid | **Q** (met meer helden geselecteerd ook **E**, **R**, **T**) |
 | Groepen | **Ctrl+1..9** opslaan, **1..9** kiezen (twee keer drukken: camera erheen) |
 | Camera | Pijltjestoetsen, muis aan de rand, of klik op de minimap |
+| Zoomen | Muiswiel, of + en - |
 | Overig | **F1** help, **P** pauze, **N** geluid aan/uit, **Esc** annuleren |
 
 ## De kaart
