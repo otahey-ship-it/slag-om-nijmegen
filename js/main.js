@@ -96,7 +96,9 @@ function startMission() {
   sound.init(); sound.setMood('battle'); sound.play('friend');
   game.applyBuffs(takeBuffs());
   mode = 'play';
-  rend.centerOn(...(game.ai && game.ai.camStart || [78, 75]));
+  // camera: het startpunt van de missie, anders de held, anders Wyler
+  const h = game.hero && game.hero.alive ? [game.hero.x / 16, game.hero.y / 16] : null;
+  rend.centerOn(...(game.ai && game.ai.camStart || h || [78, 75]));
   game.selection = [game.hero];
 }
 

@@ -3,7 +3,7 @@ import { MAPN, TILE, idx, h2 } from './util.js';
 import { SW, VIEW_TOP, VIEW_BOTTOM, VIEW_H } from './layout.js';
 import { iso, fromIso, TW, TH, BUILD, TREES, STUMP, CORPSE, RUBBLE, WALL_BLOCK, WALL_TOWER, UNITS_ART, chunkJob, resetGround, CHUNK_W, CHUNK_H, ORIGIN_X, poly } from './art.js';
 import { T, WALL_TOWERS } from './map.js';
-import { BUILDINGS } from './config.js';
+import { BUILDINGS, ATMOS } from './config.js';
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -11,7 +11,7 @@ export class Renderer {
   constructor(game) {
     this.g = game;
     this.cam = { x: 0, y: 0 };
-    this.chunks = new Map(); this.jobs = new Map(); this.silCache = new Map(); this.maskCache = new Map(); resetGround();
+    this.chunks = new Map(); this.jobs = new Map(); this.silCache = new Map(); this.maskCache = new Map(); this.face = new WeakMap(); resetGround();
     this.fog = mk(MAPN, MAPN); this.fogT = 0;
     this.markers = [];
     this.towerSet = new Set(WALL_TOWERS.map(([x, y]) => y * MAPN + x));
@@ -38,16 +38,91 @@ export class Renderer {
     for (const b of g.buildings) if (b.alive && (b.team === 'human' || (b.brazier && !b.doused))) { hole(b.x / TILE, b.y / TILE, b.brazier ? 230 : 150); if (b.brazier) fires.push(b); }
     // lantaarns van orks (zoals Grauwoog) en gedoofde vuurkorven
     for (const u of g.units) if (u.alive && u.lantern && g.isVisible(u)) hole(u.x / TILE, u.y / TILE, 100);
+    // brandende gebouwen geven licht
+    for (const b of g.buildings) if (b.alive && b.burning && g.isVisible(b)) hole(b.x / TILE, b.y / TILE, 170 * (0.9 + Math.sin(g.time * 11 + b.id) * 0.1));
     o.drawImage(c, 0, VIEW_TOP);
+    // warme ramen in de gebouwen
+    o.save(); o.globalCompositeOperation = 'lighter';
+    for (const b of g.buildings) {
+      if (!b.alive || !b.built || b.team === 'neutral' || b.kind === 'goldmine' || b.kind === 'orctower' || b.kind === 'tower' || !g.isVisible(b)) continue;
+      const [sx, sy] = this.toScreen(b.tx + b.size / 2, b.ty + b.size), n2 = b.size >= 4 ? 3 : 2;
+      for (let i = 0; i < n2; i++) {
+        const wx = sx - 14 * (n2 - 1) / 2 + i * 14 + (b.size - 2) * -4, wy = sy - 18 - b.size * 4, f = 0.75 + 0.25 * Math.sin(g.time * (2 + i) + b.id * 1.7);
+        const gr = o.createRadialGradient(wx, wy, 0, wx, wy, 14); gr.addColorStop(0, `rgba(255,200,110,${0.55 * f})`); gr.addColorStop(1, 'rgba(255,160,60,0)');
+        o.fillStyle = gr; o.beginPath(); o.arc(wx, wy, 14, 0, 7); o.fill();
+      }
+    }
+    o.restore();
     // gloed van de vuurkorven
     o.save(); o.globalCompositeOperation = 'lighter';
     for (const b of fires) {
       if (!g.explored[idx(b.tx + 1, b.ty + 1)]) continue;
-      const [sx, sy] = this.toScreen(b.x / TILE, b.y / TILE), f = 0.85 + Math.sin(g.time * 9 + b.id) * 0.1;
+      const [sx, sy] = this.toScreen(b.x / TILE, b.y / TILE), f = 0.85 + Math.sin(g.time * 9 + b.id) * 0.08 + Math.sin(g.time * 23 + b.id * 3) * 0.05;
       const gr = o.createRadialGradient(sx, sy - 40, 4, sx, sy - 20, 150 * f); gr.addColorStop(0, 'rgba(255,170,70,0.5)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
       o.fillStyle = gr; o.beginPath(); o.ellipse(sx, sy - 20, 150 * f, 90 * f, 0, 0, 7); o.fill();
     }
     o.restore();
+  }
+
+  get atmo() { return ATMOS[this.g.missionId] || ATMOS.default; }
+  // wolkenschaduwen die langzaam over het land drijven (overdag)
+  drawClouds(o) {
+    const g = this.g, A = this.atmo; if (!A.clouds || g.darkness > 0.3 || this.lowFx) return;
+    const sx0 = 6800, sy0 = 3500, t = g.time;
+    for (let i = 0; i < 16; i++) {
+      const wx = ((i * 1733 + t * 16) % sx0 + sx0) % sx0 - 3400, wy = ((i * 911 + t * 6) % sy0 + sy0) % sy0 - 200;
+      const sx = wx - this.cam.x, sy = wy - this.cam.y + VIEW_TOP;
+      if (sx < -420 || sx > SW + 420 || sy < VIEW_TOP - 260 || sy > VIEW_BOTTOM + 260) continue;
+      const rx = 240 + (i % 3) * 70; o.drawImage(this.blob('cloud', 'rgba(10,20,40,0.16)'), sx - rx, sy - rx * 0.5, rx * 2, rx);
+    }
+  }
+  // kleur, mist, as en vogels: de sfeer van de missie, over de wereld maar onder de knoppen
+  drawAtmo(o, dt) {
+    const g = this.g, A = this.atmo, t = g.time;
+    if (A.mist > 0 && !this.lowFx) {
+      for (let i = 0; i < 4; i++) {
+        const x = ((i * 397 + t * (8 + i * 2)) % (SW + 700)) - 350, y = VIEW_TOP + 80 + ((i * 197) % (VIEW_H - 120)) + Math.sin(t * 0.2 + i) * 20, rx = 300 + (i % 2) * 90;
+        o.drawImage(this.blob('mist' + A.mist, `rgba(225,230,240,${0.16 * A.mist})`), x - rx, y - rx * 0.32, rx * 2, rx * 0.64);
+      }
+    }
+    if (A.embers > 0) {
+      o.save(); o.globalCompositeOperation = 'lighter';
+      const n = Math.round(26 * A.embers);
+      for (let i = 0; i < n; i++) {
+        const k = ((t * 0.07 + i * 0.137) % 1), x = ((i * 211.7 + Math.sin(t * 0.6 + i) * 30) % SW + SW) % SW, y = VIEW_BOTTOM - k * (VIEW_H + 40);
+        o.fillStyle = `rgba(255,${140 + (i % 4) * 25},60,${0.65 * Math.sin(k * Math.PI)})`; o.fillRect(x, y, 2, 2);
+      }
+      o.restore();
+    }
+    // vogels die af en toe overvliegen
+    if (g.darkness < 0.3 && !this.lowFx) {
+      if (!this.birds || t > this.birds.end) { const dir = Math.random() < 0.5 ? 1 : -1; this.birds = { t0: t + 18 + Math.random() * 25, dir, y: VIEW_TOP + 60 + Math.random() * (VIEW_H * 0.5), n: 4 + Math.floor(Math.random() * 4) }; this.birds.end = this.birds.t0 + 14; }
+      const B = this.birds;
+      if (t > B.t0) {
+        const k = (t - B.t0) / 14, bx = B.dir > 0 ? -60 + k * (SW + 120) : SW + 60 - k * (SW + 120), by = B.y - k * 40;
+        o.strokeStyle = 'rgba(30,30,36,0.75)'; o.lineWidth = 1.4;
+        for (let i = 0; i < B.n; i++) {
+          const ox = -B.dir * (Math.floor((i + 1) / 2) * 16), oy = (i % 2 ? -1 : 1) * Math.floor((i + 1) / 2) * 7, fl = Math.sin(t * 9 + i * 1.3) * 3;
+          const x = bx + ox, y = by + oy;
+          o.beginPath(); o.moveTo(x - 5, y - fl); o.quadraticCurveTo(x - 2, y - 2, x, y); o.quadraticCurveTo(x + 2, y - 2, x + 5, y - fl); o.stroke();
+        }
+      }
+    }
+    // kleurtint en donkere randen: één vooraf getekende laag per missie
+    const key = this.g.missionId || 'default';
+    if (!this.grade || this.gradeKey !== key) {
+      this.gradeKey = key; this.grade = document.createElement('canvas'); this.grade.width = SW; this.grade.height = VIEW_H;
+      const v = this.grade.getContext('2d');
+      if (A.tint) { const [r, gg, b, a] = A.tint; v.fillStyle = `rgba(${r},${gg},${b},${a * 0.7})`; v.fillRect(0, 0, SW, VIEW_H); }
+      if (A.vignette > 0) { const gr = v.createRadialGradient(SW / 2, VIEW_H / 2, VIEW_H * 0.35, SW / 2, VIEW_H / 2, SW * 0.62); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(8,4,0,${A.vignette})`); v.fillStyle = gr; v.fillRect(0, 0, SW, VIEW_H); }
+    }
+    o.drawImage(this.grade, 0, VIEW_TOP);
+  }
+  // een zachte vlek (voor wolken en mist), één keer getekend en daarna geschaald
+  blob(key, color) {
+    this.blobs = this.blobs || new Map(); let c = this.blobs.get(key);
+    if (!c) { c = document.createElement('canvas'); c.width = 128; c.height = 128; const v = c.getContext('2d'), gr = v.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, color); gr.addColorStop(1, color.replace(/[\d.]+\)$/, '0)')); v.fillStyle = gr; v.fillRect(0, 0, 128, 128); this.blobs.set(key, c); }
+    return c;
   }
 
   centerOn(tx, ty) { const [X, Y] = iso(tx, ty); this.cam.x = X - SW / 2; this.cam.y = Y - VIEW_H / 2; this.clamp(); }
@@ -106,6 +181,8 @@ export class Renderer {
     const g = this.g, map = g.map, fog = !ui || !ui.noFog;
     if (g.mapDirty) { g.mapDirty = false; resetGround(); this.chunks.clear(); this.jobs.clear(); this.warmup(); }
     this.work(dt > 0.03 ? 4 : 7);
+    // vangnet voor trage computers: loopt het spel een paar seconden achter, dan gaan mist, wolken en vogels uit
+    if (dt > 0) { this.fps = (this.fps || 0.016) * 0.97 + dt * 0.03; if (this.fps > 0.026) this.slowT = (this.slowT || 0) + dt; else this.slowT = Math.max(0, (this.slowT || 0) - dt); if (this.slowT > 3 && !this.lowFx) this.lowFx = true; }
     if (g.camGoal) {
       const [X, Y] = iso(g.camGoal.tx, g.camGoal.ty), k = Math.min(1, dt * 1.2);
       this.cam.x += (X - SW / 2 - this.cam.x) * k; this.cam.y += (Y - VIEW_H / 2 - this.cam.y) * k; this.clamp();
@@ -121,18 +198,32 @@ export class Renderer {
     const [x0, y0, x1, y1] = this.tileBounds();
     const visT = (x, y) => !fog || g.explored[idx(x, y)];
 
-    // waterglinsteringen
-    const tq = Math.floor(g.time * 1.5);
-    o.fillStyle = 'rgba(255,255,255,0.75)';
+    // water: golfjes die meedeinen met de stroming, en glinsteringen
+    const tq = Math.floor(g.time * 1.5), wt = g.time;
+    o.lineWidth = 1.2; o.lineCap = 'round';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      if (map.terrain[idx(x, y)] !== T.WATER || h2(x * 31 + y, tq) < 0.93) continue;
-      const [sx, sy] = this.toScreen(x + h2(x, tq), y + h2(y, tq));
-      o.beginPath(); o.ellipse(sx, sy, 5, 1.3, 0, 0, 7); o.fill();
+      if (map.terrain[idx(x, y)] !== T.WATER || !visT(x, y)) continue;
+      const hh = h2(x * 13, y * 7);
+      if (hh > 0.45) {
+        const ph = wt * 0.9 + hh * 6.283, k = (Math.sin(ph) + 1) / 2;
+        const [sx, sy] = this.toScreen(x + 0.2 + 0.5 * ((wt * 0.12 + hh) % 1), y + 0.5);
+        o.strokeStyle = `rgba(220,240,255,${0.12 + 0.22 * k})`;
+        o.beginPath(); o.moveTo(sx - 7, sy); o.quadraticCurveTo(sx - 3, sy - 2.5 * k - 1, sx, sy); o.quadraticCurveTo(sx + 3, sy + 2.5 * k + 1, sx + 7, sy); o.stroke();
+      }
+      if (h2(x * 31 + y, tq) > 0.93) { const [sx, sy] = this.toScreen(x + h2(x, tq), y + h2(y, tq)); o.fillStyle = 'rgba(255,255,255,0.75)'; o.beginPath(); o.ellipse(sx, sy, 5, 1.3, 0, 0, 7); o.fill(); }
     }
     // decals
     for (const d of g.decals) {
       if (d.kind === 'rubble') { const r = RUBBLE[d.size], [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE); o.drawImage(r.img, sx - r.ax, sy - r.ay); }
-      else { const [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE); o.globalAlpha = Math.max(0, 1 - (g.time - d.t) / 40); o.drawImage(CORPSE, sx - 22, sy - 12); o.globalAlpha = 1; }
+      else {
+        const [sx, sy] = this.toScreen(d.x / TILE, d.y / TILE), age = g.time - d.t, art = d.sprite && UNITS_ART[d.sprite];
+        if (art && age < 0.55 && age >= 0) {
+          // omvallen: kantelen rond de voeten en wegzakken
+          const k = Math.min(1, age / 0.45), ease = k * k, img = art[d.dir === 'left' ? 'left' : 'right'][0], sc = d.sc || 1, dir = d.dir === 'left' ? 1 : -1;
+          o.save(); o.translate(sx, sy); o.rotate(dir * ease * 1.45); o.globalAlpha = 1 - Math.max(0, (age - 0.4) / 0.15) * 0.6;
+          o.drawImage(img, -art.ax * sc, -art.ay * sc + ease * 4, img.width * sc, img.height * sc); o.restore(); o.globalAlpha = 1;
+        } else { o.globalAlpha = Math.max(0, Math.min(1, art ? (age - 0.4) / 0.2 : 1)) * Math.max(0, 1 - age / 40); o.drawImage(CORPSE, sx - 22, sy - 12); o.globalAlpha = 1; }
+      }
     }
     // stronken
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (map.stump[idx(x, y)] && visT(x, y)) { const [sx, sy] = this.toScreen(x + 0.5, y + 0.5); o.drawImage(STUMP, sx - 15, sy - 12); }
@@ -170,16 +261,23 @@ export class Renderer {
       items.push({ d: tx + ty + 0.05, u });
     }
     items.sort((a, b) => a.d - b.d);
+    { const m = o.getTransform(); this.k0a = m.a; this.k0e = m.e; this.k0f = m.f; }
     for (const it of items) {
       if (it.u) this.drawUnit(o, it.u);
       else if (it.b) this.drawBuilding(o, it.b);
-      else if (it.k === 0) { const tr = TREES[(it.x * 7 + it.y * 3) % TREES.length], [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5); o.drawImage(tr.img, sx - tr.ax, sy - tr.ay); }
+      else if (it.k === 0) {
+        // bomen wuiven zachtjes in de wind, elk in een eigen ritme
+        const tr = TREES[(it.x * 7 + it.y * 3) % TREES.length], [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5);
+        const sw = Math.sin(g.time * 1.3 + it.x * 0.7 + it.y * 0.45) * 0.035 + Math.sin(g.time * 3.1 + it.x) * 0.008;
+        o.setTransform(this.k0a, 0, -sw * this.k0a, this.k0a, sx * this.k0a + this.k0e, sy * this.k0a + this.k0f); o.drawImage(tr.img, -tr.ax, -tr.ay); o.setTransform(this.k0a, 0, 0, this.k0a, this.k0e, this.k0f);
+      }
       else if (it.k === 1) { const [sx, sy] = this.toScreen(it.x, it.y); o.drawImage(WALL_BLOCK.img, sx - WALL_BLOCK.ax, sy - WALL_BLOCK.ay); }
       else { const tw = WALL_TOWER.orc, [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5); o.drawImage(tw.img, sx - tw.ax, sy - tw.ay); }
     }
     // eigen troepen achter een gebouw, boom of muur: als doorschijnend silhouet zichtbaar, zodat je ze kunt vinden en aanklikken
     for (const it of items) if (it.u && it.u.team === 'human' && this.occluded(it.u)) this.drawXray(o, it.u, g.selection.includes(it.u));
 
+    this.drawClouds(o);
     // kruitvaten met brandend lontje
     for (const bm of g.bombs) {
       const [sx, sy] = this.toScreen(bm.x / TILE, bm.y / TILE);
@@ -255,6 +353,7 @@ export class Renderer {
 
     // nacht: donker over alles, met licht rond je eigen troepen en de vuurkorven van de orks
     if (g.darkness > 0.01) this.drawNight(o);
+    this.drawAtmo(o, dt);
 
     // levensbalken van de selectie
     for (const e of g.selection) {
@@ -310,14 +409,28 @@ export class Renderer {
   }
 
   drawUnit(o, u) {
-    const art = UNITS_ART[u.sprite] || UNITS_ART[u.stats.sprite];
+    const art = UNITS_ART[u.sprite] || UNITS_ART[u.stats.sprite], g = this.g;
     const moving = u.path && u.path.length;
     let f = 0;
     if (u.atkAnim > 0) f = 3;
-    else if (u.chopping) f = Math.floor(this.g.time * 4) % 2 ? 3 : 0;
+    else if (u.chopping) f = Math.floor(g.time * 4) % 2 ? 3 : 0;
     else if (moving) f = 1 + (Math.floor(u.walk * 6) % 2);
-    const img = art[u.dir][f], [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE);
+    // loopt hij van je af (omhoog op het scherm)? Dan van achteren laten zien, als die tekening er is
+    const back = this.facingBack(u, moving) && f !== 3 && art.makeBack;
+    if (back && !art.backRight) art.makeBack();
+    const img = back ? (u.dir === 'left' ? art.backLeft : art.backRight)[f] : art[u.dir][f];
+    let [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE);
     const sc = u.stats.scale || 1;
+    // uitval bij een aanval: even naar het doel toe
+    const tg = u.order && u.order.target;
+    if (u.atkAnim > 0 && tg && tg.alive !== false && !u.stats.ranged && tg.x !== undefined) {
+      const [tx2, ty2] = this.toScreen(tg.x / TILE, tg.y / TILE), d = Math.hypot(tx2 - sx, ty2 - sy) || 1, k = Math.sin(Math.min(1, u.atkAnim / 0.3) * Math.PI) * 3.5;
+      sx += (tx2 - sx) / d * k; sy += (ty2 - sy) / d * k;
+    }
+    // meeveren tijdens het lopen, ademen in rust
+    let sy2 = sy, hk = 1;
+    if (moving && u.stats.speed > 0) sy2 -= Math.abs(Math.sin(u.walk * 9)) * 1.6;
+    else if (u.stats.speed > 0 && !u.stats.passive) hk = 1 + Math.sin(g.time * 2.2 + u.id * 1.7) * 0.018;
     const bf = u.buffed;
     if (bf) {
       o.save(); o.globalCompositeOperation = 'lighter'; o.globalAlpha = 0.45 + 0.2 * Math.sin(this.g.time * 8);
@@ -326,8 +439,25 @@ export class Renderer {
     }
     if (u.stats.hero && u.team === 'human') { o.strokeStyle = 'rgba(255,215,90,0.55)'; o.lineWidth = 1.2; o.beginPath(); o.ellipse(sx, sy, 15, 7, 0, 0, 7); o.stroke(); }
     if (u.sneak) o.globalAlpha = u.team === 'human' ? 0.6 : 0.3;
-    o.drawImage(img, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
+    const dx = Math.round(sx - art.ax * sc), dw = img.width * sc, dh = img.height * sc * hk, dy = Math.round(sy2 - art.ay * sc * hk);
+    o.drawImage(img, dx, dy, dw, dh);
     o.globalAlpha = 1;
+    // even wit oplichten als hij geraakt wordt
+    if (u.hurtT && g.time - u.hurtT < 0.12 && g.time >= u.hurtT) { o.globalAlpha = 0.55 * (1 - (g.time - u.hurtT) / 0.12); o.drawImage(this.silhouette(img, '#ffffff'), dx, dy, dw, dh); o.globalAlpha = 1; }
+  }
+  // kijkrichting met wat traagheid, zodat hij niet heen en weer flipt
+  facingBack(u, moving) {
+    let st = this.face.get(u); if (!st) { st = { x: u.x, y: u.y, back: false }; this.face.set(u, st); }
+    const dx = u.x - st.x, dy = u.y - st.y; st.x = u.x; st.y = u.y;
+    if (!moving) { st.back = false; return false; }
+    if (Math.abs(dx) + Math.abs(dy) > 0.05) { const up = dx + dy, side = Math.abs(dx - dy); st.back = st.back ? up < 0.15 * side : up < -0.45 * side; }
+    return st.back;
+  }
+  silhouette(img, color) {
+    let m = this.silCache.get(img); if (!m) { m = new Map(); this.silCache.set(img, m); }
+    let c = m.get(color);
+    if (!c) { c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); m.set(color, c); }
+    return c;
   }
 
   // staat er iets vóór deze unit? We kijken per pixel of een gebouw, boom of muur die later getekend wordt
@@ -362,12 +492,7 @@ export class Renderer {
   drawXray(o, u, selected) {
     const art = UNITS_ART[u.sprite] || UNITS_ART[u.stats.sprite]; if (!art) return;
     const img = art[u.dir][0], [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE), sc = u.stats.scale || 1;
-    let sil = this.silCache.get(img);
-    if (!sil) {
-      sil = document.createElement('canvas'); sil.width = img.width; sil.height = img.height;
-      const c = sil.getContext('2d'); c.drawImage(img, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#d4eaff'; c.fillRect(0, 0, sil.width, sil.height);
-      this.silCache.set(img, sil);
-    }
+    const sil = this.silhouette(img, '#d4eaff');
     o.globalAlpha = selected ? 0.85 : 0.65;
     o.drawImage(sil, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
     o.globalAlpha = 1;

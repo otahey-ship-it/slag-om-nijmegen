@@ -821,6 +821,7 @@ export class Game {
     if (ss && ss.vsBig && t.stats.big) base *= ss.vsBig;
     const armor = Math.max(0, this.armorOf(t) - ((ss && ss.pierce) || 0));
     const dmg = Math.max(1, Math.round((base - armor) * (0.6 + Math.random() * 0.4)));
+    if (t.isUnit) t.hurtT = this.time;
     if (ss && ss.boss && ss.boss.includes('fire') && !t.isUnit && t.team === 'human' && t.built && !t.burning) { t.burning = true; this.msg(`${src.name} steekt de ${t.name.toLowerCase()} in brand!`, '#ff7060'); }
     t.hp -= dmg; t.flash = 0.12;
     this.floaters.push({ x: t.x + (Math.random() * 6 - 3), y: t.y - 10, text: '-' + dmg, color: t.team === 'human' ? '#ff6050' : '#ffe080', life: 0.9 });
@@ -844,7 +845,7 @@ export class Game {
   kill(t, src) {
     t.alive = false;
     if (t.isUnit) {
-      if (!t.stats.summoned) this.decals.push({ kind: 'corpse', x: t.x, y: t.y, t: this.time });
+      if (!t.stats.summoned) this.decals.push({ kind: 'corpse', x: t.x, y: t.y, t: this.time, sprite: t.sprite, dir: t.dir, sc: t.stats.scale || 1 });
       this.sfx('die');
       if (t.team === 'human') this.stats.lost++; else this.stats.killed++;
       if (t.stats.boss) { this.msg(`${t.name} is verslagen!`, '#ffe080'); this.sfx('done'); for (let i = 0; i < 20; i++) this.particles.push({ kind: 'flame', x: t.x + (Math.random() - 0.5) * 24, y: t.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 30, life: 0.6 + Math.random() * 0.5 }); }

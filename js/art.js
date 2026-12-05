@@ -373,92 +373,14 @@ function buildMisc() {
 // Units (vooraf getekend: 4 frames, 2 richtingen)
 // ======================================================================
 const TEAM = { human: '#2c58c0', orc: '#b0281c' };
-function figure(o, x, y, kind, team, frame, carry, up = null) {
+function figure(o, x, y, kind, team, frame, carry, up = null, back = false) {
   const UA = up ? up.a : 0, UW = up ? up.w : 0;
   const orc = team === 'orc', tc = TEAM[team];
   const villager = kind === 'peasant' || kind === 'peon';
   const skin = orc ? (kind === 'ijzerbuik' ? '#5a7a3a' : '#6a9a34') : '#e8b890', big = kind === 'gorbak' ? 1.25 : orc ? 1.12 : 1;
   const leg = frame === 1 ? 2 : frame === 2 ? -2 : 0;
-  // benen
-  o.fillStyle = '#3a2a1a'; o.fillRect(x - 4 * big + leg, y - 9 * big, 3, 9 * big); o.fillRect(x + 1 * big - leg, y - 9 * big, 3, 9 * big);
-  // lijf
-  const body = villager ? (orc ? '#7a5634' : '#9a7a4a') : kind === 'hero' ? '#f0cc4a' : kind === 'gorbak' ? '#2a2a32'
-    : kind === 'berserker' ? '#6a9a34' : kind === 'grutsnor' ? '#5a2a1a' : kind === 'ijzerbuik' ? '#8a8e98' : kind === 'huilrider' ? '#2a2228'
-    : kind === 'grijpgraag' ? '#3a4a2a' : kind === 'sluipvoet' ? '#5a2e6a' : kind === 'grauwoog' ? '#4a4638' : kind === 'bonkbaard' ? '#6a4628' : kind === 'crossbow' ? '#5a6a8a' : tc;
-  const g = o.createLinearGradient(x - 6, 0, x + 6, 0); g.addColorStop(0, shade(body, 0.18)); g.addColorStop(1, shade(body, -0.32));
-  o.fillStyle = g; o.beginPath(); o.roundRect(x - 6 * big, y - 21 * big, 12 * big, 13 * big, 3); o.fill();
-  if (villager) { o.fillStyle = tc; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 2); }
-  if (kind === 'hero') { o.fillStyle = TEAM.human; o.fillRect(x - 2, y - 20, 4, 11); }
-  if (kind === 'berserker') { o.fillStyle = '#b02010'; o.fillRect(x - 5, y - 18, 3, 1.5); o.fillRect(x + 2, y - 15, 3, 1.5); o.fillStyle = '#4a2a14'; o.fillRect(x - 7, y - 11, 14, 3); }
-  if (kind === 'ijzerbuik') { o.strokeStyle = '#4a4e58'; o.lineWidth = 1; for (let i = 0; i < 3; i++) { o.beginPath(); o.moveTo(x - 7, y - 19 + i * 4); o.lineTo(x + 7, y - 19 + i * 4); o.stroke(); } }
-  if (kind === 'crossbow' || kind === 'halberd') { o.fillStyle = TEAM.human; o.fillRect(x - 6, y - 15, 12, 2); }
-  // pantser uit de smederij: niveau 1 schouderstukken en maliën, niveau 2 een glanzend borstkuras met goud
-  if (UA >= 2) {
-    const pg = o.createLinearGradient(x - 6, 0, x + 6, 0); pg.addColorStop(0, '#f4f6fa'); pg.addColorStop(0.5, '#b8c0cc'); pg.addColorStop(1, '#6a7280');
-    o.fillStyle = pg; o.beginPath(); o.roundRect(x - 5, y - 20, 10, 9, 3); o.fill();
-    o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.beginPath(); o.moveTo(x, y - 20); o.lineTo(x, y - 11); o.stroke(); o.strokeRect(x - 5, y - 20, 10, 9);
-  }
-  if (UA >= 1) {
-    for (const dx of [-6, 6]) { const sg = o.createRadialGradient(x + dx - 1, y - 21, 0, x + dx, y - 20, 4); sg.addColorStop(0, '#f0f2f6'); sg.addColorStop(1, '#6a7280'); o.fillStyle = sg; o.beginPath(); o.ellipse(x + dx, y - 20, 3.6, 2.8, 0, 0, 7); o.fill(); }
-    o.fillStyle = '#8a92a0'; o.fillRect(x - 6, y - 10, 12, 2); o.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = -5; i < 6; i += 2) o.fillRect(x + i, y - 10, 1, 1);
-  }
-  // gestolen schoenen aan een touw over de rug van Sluipvoet
-  if (kind === 'sluipvoet') {
-    o.strokeStyle = '#c8b080'; o.lineWidth = 1; o.beginPath(); o.moveTo(x - 6, y - 21); o.lineTo(x + 6, y - 9); o.stroke();
-    for (const [dx, dy, c] of [[-9, -18, '#b02a1e'], [-10, -12, '#2c58c0'], [-8, -7, '#8a4a1e']]) { o.fillStyle = c; o.beginPath(); o.moveTo(x + dx, y + dy - 4); o.lineTo(x + dx + 2.5, y + dy - 4); o.lineTo(x + dx + 2.5, y + dy); o.lineTo(x + dx + 5, y + dy + 1); o.lineTo(x + dx, y + dy + 1.5); o.closePath(); o.fill(); }
-  }
-  // buitzak van de struikrover, achter het hoofd
-  if (kind === 'grijpgraag') {
-    o.fillStyle = '#8a6a3a'; o.beginPath(); o.ellipse(x - 7, y - 24, 6.5, 7.5, -0.3, 0, 7); o.fill();
-    o.strokeStyle = '#4a3218'; o.lineWidth = 1.2; o.beginPath(); o.moveTo(x - 9, y - 31); o.lineTo(x - 4, y - 30); o.stroke();
-    o.fillStyle = '#ffd860'; for (const [dx, dy] of [[-8, -31], [-5, -32], [-7, -33]]) { o.beginPath(); o.arc(x + dx, y + dy, 1.6, 0, 7); o.fill(); }
-    o.strokeStyle = '#5a3a1a'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(x - 4, y - 21); o.lineTo(x + 5, y - 12); o.stroke();
-  }
-  // hoofd
-  o.fillStyle = skin; o.beginPath(); o.arc(x, y - 25 * big, 4.5 * big, 0, 7); o.fill();
-  if (kind === 'bonkbaard') {
-    // gevlochten baard en een rotsblok boven het hoofd
-    o.fillStyle = '#3a2a1a'; o.beginPath(); o.moveTo(x - 3, y - 22); o.lineTo(x + 3, y - 22); o.lineTo(x + 1, y - 14); o.lineTo(x - 1, y - 14); o.closePath(); o.fill();
-    o.fillStyle = '#c8a040'; o.fillRect(x - 1.5, y - 17, 3, 1.5);
-    const by = frame === 3 ? y - 30 : y - 38;
-    o.strokeStyle = shade('#6a8a3a', -0.1); o.lineWidth = 3; o.beginPath(); o.moveTo(x - 5, y - 20); o.lineTo(x - 5, by + 3); o.moveTo(x + 5, y - 20); o.lineTo(x + 5, by + 3); o.stroke();
-    const rg = o.createRadialGradient(x - 2, by - 2, 1, x, by, 8); rg.addColorStop(0, '#a8a29a'); rg.addColorStop(1, '#5a5650');
-    o.fillStyle = rg; o.beginPath(); o.ellipse(x, by, 8, 6.5, 0.2, 0, 7); o.fill();
-  }
-  if (kind === 'grauwoog') {
-    // kap van wolvenvacht met oren
-    o.fillStyle = '#8a8a90'; o.beginPath(); o.arc(x, y - 26 * big, 5.8 * big, Math.PI * 0.9, Math.PI * 2.1); o.fill();
-    o.beginPath(); o.moveTo(x - 5 * big, y - 29 * big); o.lineTo(x - 3 * big, y - 35 * big); o.lineTo(x - 1 * big, y - 30 * big); o.fill();
-    o.beginPath(); o.moveTo(x + 1 * big, y - 30 * big); o.lineTo(x + 3.5 * big, y - 35 * big); o.lineTo(x + 5 * big, y - 29 * big); o.fill();
-    o.fillStyle = '#5a5a60'; o.fillRect(x - 6 * big, y - 25 * big, 3, 9 * big);
-    // lantaarn aan de linkerhand
-    o.strokeStyle = '#3a3020'; o.lineWidth = 1; o.beginPath(); o.moveTo(x - 7 * big, y - 14 * big); o.lineTo(x - 7 * big, y - 10 * big); o.stroke();
-    o.fillStyle = '#2a2418'; o.fillRect(x - 9.5 * big, y - 10 * big, 5 * big, 6 * big);
-    o.fillStyle = '#ffd060'; o.fillRect(x - 8.5 * big, y - 9 * big, 3 * big, 4 * big);
-    o.fillStyle = 'rgba(255,200,80,0.25)'; o.beginPath(); o.arc(x - 7 * big, y - 7 * big, 7 * big, 0, 7); o.fill();
-  }
-  if (kind === 'sluipvoet') {
-    // een gestolen gouden schoen als hoed
-    o.fillStyle = '#e0b030'; o.beginPath(); o.moveTo(x - 4, y - 29 * big); o.lineTo(x + 1, y - 29 * big); o.lineTo(x + 1, y - 35 * big); o.lineTo(x + 4, y - 35 * big); o.lineTo(x + 4, y - 29 * big); o.lineTo(x + 7, y - 28 * big); o.lineTo(x - 5, y - 27 * big); o.closePath(); o.fill();
-    o.fillStyle = '#fff0a0'; o.fillRect(x + 1.5, y - 34 * big, 1, 3);
-  }
-  if (kind === 'grijpgraag') {
-    o.fillStyle = '#2e3a22'; o.beginPath(); o.arc(x, y - 26 * big, 5.6 * big, Math.PI * 0.85, Math.PI * 2.15); o.lineTo(x + 2, y - 35 * big); o.closePath(); o.fill();
-    o.fillStyle = '#1a1a1a'; o.fillRect(x - 4.5 * big, y - 26.5 * big, 9 * big, 2.2);
-  }
-  if (kind === 'grutsnor') { o.fillStyle = '#c01810'; o.fillRect(x - 5, y - 29 * big, 10, 3); o.fillRect(x + 4, y - 28 * big, 4, 2); }
-  if (kind === 'ijzerbuik') { o.fillStyle = '#6a6e78'; o.beginPath(); o.arc(x, y - 27 * big, 5.6, Math.PI * 0.95, Math.PI * 2.05); o.fill(); o.fillStyle = '#e8dcb8'; for (const dx of [-6, 6]) { o.beginPath(); o.moveTo(x + dx, y - 27 * big); o.lineTo(x + dx * 1.6, y - 34 * big); o.lineTo(x + dx * 0.7, y - 26 * big); o.fill(); } }
-  if (kind === 'huilrider') { o.fillStyle = '#e8dcc0'; for (const dx of [-4, 0, 4]) { o.beginPath(); o.moveTo(x + dx - 1.5, y - 28 * big); o.lineTo(x + dx, y - 34 * big); o.lineTo(x + dx + 1.5, y - 28 * big); o.fill(); } }
-  if (orc) { o.fillStyle = '#f4ecd0'; o.fillRect(x - 3, y - 23 * big, 1.5, 2.5); o.fillRect(x + 2, y - 23 * big, 1.5, 2.5); o.fillStyle = '#ff3010'; o.fillRect(x + 1, y - 26 * big, 1.5, 1.5); }
-  else if (villager) { o.fillStyle = '#7a5a2a'; o.beginPath(); o.ellipse(x, y - 28, 6.5, 2.5, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 29, 3.5, Math.PI, 0); o.fill(); }
-  else if (kind === 'hero') { o.fillStyle = '#4a2e16'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI * 0.9, Math.PI * 2.1); o.fill(); }
-  else if (kind === 'archer') { o.fillStyle = '#2e6a24'; o.beginPath(); o.arc(x, y - 26, 5, Math.PI, 0); o.fill(); }
-  else if (kind === 'crossbow') { o.fillStyle = '#8a8e98'; o.beginPath(); o.ellipse(x, y - 28, 7.5, 2, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 28, 4.6, Math.PI, 0); o.fill(); }
-  else if (kind === 'halberd') { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); o.fillStyle = '#b02020'; o.fillRect(x - 1, y - 34, 2, 4); }
-  else { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); }
-  if (UA >= 2) { o.fillStyle = '#c81818'; o.beginPath(); o.moveTo(x - 1, y - 31); o.quadraticCurveTo(x - 6, y - 38, x - 9, y - 31); o.quadraticCurveTo(x - 5, y - 34, x + 1, y - 30); o.fill(); o.fillStyle = '#f0cc4a'; o.fillRect(x - 1.5, y - 32.5, 3, 2); }
-  if (kind === 'gorbak') { o.fillStyle = '#e8dcb8'; for (const dx of [-7, 7]) { o.beginPath(); o.moveTo(x + dx, y - 22 * big); o.lineTo(x + dx * 1.5, y - 32 * big); o.lineTo(x + dx * 0.6, y - 22 * big); o.fill(); } }
-  // wapens
+  // wapens (van achteren gezien staan ze achter het lijf, dus dan eerst)
+  const weapons = () => {
   const atk = frame === 3;
   o.lineCap = 'round';
   if (kind === 'footman' || kind === 'grunt' || kind === 'hero' || kind === 'gorbak') {
@@ -540,6 +462,95 @@ function figure(o, x, y, kind, team, frame, carry, up = null) {
     if (carry === 'gold') { const gg = o.createRadialGradient(x - 8, y - 22, 1, x - 7, y - 20, 6); gg.addColorStop(0, '#fff6b0'); gg.addColorStop(0.5, '#e0b030'); gg.addColorStop(1, '#8a6010'); o.fillStyle = gg; o.beginPath(); o.arc(x - 7, y - 20, 5.5, 0, 7); o.fill(); }
     if (carry === 'wood') { o.fillStyle = '#8a5a2a'; o.save(); o.translate(x, y - 24); o.rotate(-0.35); o.fillRect(-12, -2.5, 24, 5); o.fillStyle = '#d8b080'; o.beginPath(); o.arc(12, 0, 2.6, 0, 7); o.fill(); o.restore(); }
   }
+  };
+  if (back) weapons();
+  // benen
+  o.fillStyle = '#3a2a1a'; o.fillRect(x - 4 * big + leg, y - 9 * big, 3, 9 * big); o.fillRect(x + 1 * big - leg, y - 9 * big, 3, 9 * big);
+  // lijf
+  const body = villager ? (orc ? '#7a5634' : '#9a7a4a') : kind === 'hero' ? '#f0cc4a' : kind === 'gorbak' ? '#2a2a32'
+    : kind === 'berserker' ? '#6a9a34' : kind === 'grutsnor' ? '#5a2a1a' : kind === 'ijzerbuik' ? '#8a8e98' : kind === 'huilrider' ? '#2a2228'
+    : kind === 'grijpgraag' ? '#3a4a2a' : kind === 'sluipvoet' ? '#5a2e6a' : kind === 'grauwoog' ? '#4a4638' : kind === 'bonkbaard' ? '#6a4628' : kind === 'crossbow' ? '#5a6a8a' : tc;
+  const g = o.createLinearGradient(x - 6, 0, x + 6, 0); g.addColorStop(0, shade(body, 0.18)); g.addColorStop(1, shade(body, -0.32));
+  o.fillStyle = g; o.beginPath(); o.roundRect(x - 6 * big, y - 21 * big, 12 * big, 13 * big, 3); o.fill();
+  if (villager) { o.fillStyle = tc; o.fillRect(x - 6 * big, y - 13 * big, 12 * big, 2); }
+  // van achteren: een korte cape die meezwaait met de pas
+  if (back && !villager) {
+    const cg = o.createLinearGradient(0, y - 21 * big, 0, y - 7 * big); cg.addColorStop(0, shade(body, -0.05)); cg.addColorStop(1, shade(body, -0.4));
+    o.fillStyle = cg; o.beginPath(); o.moveTo(x - 6.5 * big, y - 21 * big); o.lineTo(x + 6.5 * big, y - 21 * big); o.lineTo(x + 7 * big + leg * 0.6, y - 7 * big); o.quadraticCurveTo(x + leg * 0.4, y - 5.5 * big, x - 7 * big + leg * 0.6, y - 7 * big); o.closePath(); o.fill();
+    o.fillStyle = 'rgba(255,255,255,0.18)'; o.fillRect(x - 6.5 * big, y - 21 * big, 13 * big, 1.5);
+  }
+  if (kind === 'hero') { o.fillStyle = TEAM.human; o.fillRect(x - 2, y - 20, 4, 11); }
+  if (kind === 'berserker') { o.fillStyle = '#b02010'; o.fillRect(x - 5, y - 18, 3, 1.5); o.fillRect(x + 2, y - 15, 3, 1.5); o.fillStyle = '#4a2a14'; o.fillRect(x - 7, y - 11, 14, 3); }
+  if (kind === 'ijzerbuik') { o.strokeStyle = '#4a4e58'; o.lineWidth = 1; for (let i = 0; i < 3; i++) { o.beginPath(); o.moveTo(x - 7, y - 19 + i * 4); o.lineTo(x + 7, y - 19 + i * 4); o.stroke(); } }
+  if (kind === 'crossbow' || kind === 'halberd') { o.fillStyle = TEAM.human; o.fillRect(x - 6, y - 15, 12, 2); }
+  // pantser uit de smederij: niveau 1 schouderstukken en maliën, niveau 2 een glanzend borstkuras met goud
+  if (UA >= 2) {
+    const pg = o.createLinearGradient(x - 6, 0, x + 6, 0); pg.addColorStop(0, '#f4f6fa'); pg.addColorStop(0.5, '#b8c0cc'); pg.addColorStop(1, '#6a7280');
+    o.fillStyle = pg; o.beginPath(); o.roundRect(x - 5, y - 20, 10, 9, 3); o.fill();
+    o.strokeStyle = '#f0cc4a'; o.lineWidth = 1; o.beginPath(); o.moveTo(x, y - 20); o.lineTo(x, y - 11); o.stroke(); o.strokeRect(x - 5, y - 20, 10, 9);
+  }
+  if (UA >= 1) {
+    for (const dx of [-6, 6]) { const sg = o.createRadialGradient(x + dx - 1, y - 21, 0, x + dx, y - 20, 4); sg.addColorStop(0, '#f0f2f6'); sg.addColorStop(1, '#6a7280'); o.fillStyle = sg; o.beginPath(); o.ellipse(x + dx, y - 20, 3.6, 2.8, 0, 0, 7); o.fill(); }
+    o.fillStyle = '#8a92a0'; o.fillRect(x - 6, y - 10, 12, 2); o.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = -5; i < 6; i += 2) o.fillRect(x + i, y - 10, 1, 1);
+  }
+  // gestolen schoenen aan een touw over de rug van Sluipvoet
+  if (kind === 'sluipvoet') {
+    o.strokeStyle = '#c8b080'; o.lineWidth = 1; o.beginPath(); o.moveTo(x - 6, y - 21); o.lineTo(x + 6, y - 9); o.stroke();
+    for (const [dx, dy, c] of [[-9, -18, '#b02a1e'], [-10, -12, '#2c58c0'], [-8, -7, '#8a4a1e']]) { o.fillStyle = c; o.beginPath(); o.moveTo(x + dx, y + dy - 4); o.lineTo(x + dx + 2.5, y + dy - 4); o.lineTo(x + dx + 2.5, y + dy); o.lineTo(x + dx + 5, y + dy + 1); o.lineTo(x + dx, y + dy + 1.5); o.closePath(); o.fill(); }
+  }
+  // buitzak van de struikrover, achter het hoofd
+  if (kind === 'grijpgraag') {
+    o.fillStyle = '#8a6a3a'; o.beginPath(); o.ellipse(x - 7, y - 24, 6.5, 7.5, -0.3, 0, 7); o.fill();
+    o.strokeStyle = '#4a3218'; o.lineWidth = 1.2; o.beginPath(); o.moveTo(x - 9, y - 31); o.lineTo(x - 4, y - 30); o.stroke();
+    o.fillStyle = '#ffd860'; for (const [dx, dy] of [[-8, -31], [-5, -32], [-7, -33]]) { o.beginPath(); o.arc(x + dx, y + dy, 1.6, 0, 7); o.fill(); }
+    o.strokeStyle = '#5a3a1a'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(x - 4, y - 21); o.lineTo(x + 5, y - 12); o.stroke();
+  }
+  // hoofd
+  o.fillStyle = skin; o.beginPath(); o.arc(x, y - 25 * big, 4.5 * big, 0, 7); o.fill();
+  if (kind === 'bonkbaard') {
+    // gevlochten baard en een rotsblok boven het hoofd
+    o.fillStyle = '#3a2a1a'; o.beginPath(); o.moveTo(x - 3, y - 22); o.lineTo(x + 3, y - 22); o.lineTo(x + 1, y - 14); o.lineTo(x - 1, y - 14); o.closePath(); o.fill();
+    o.fillStyle = '#c8a040'; o.fillRect(x - 1.5, y - 17, 3, 1.5);
+    const by = frame === 3 ? y - 30 : y - 38;
+    o.strokeStyle = shade('#6a8a3a', -0.1); o.lineWidth = 3; o.beginPath(); o.moveTo(x - 5, y - 20); o.lineTo(x - 5, by + 3); o.moveTo(x + 5, y - 20); o.lineTo(x + 5, by + 3); o.stroke();
+    const rg = o.createRadialGradient(x - 2, by - 2, 1, x, by, 8); rg.addColorStop(0, '#a8a29a'); rg.addColorStop(1, '#5a5650');
+    o.fillStyle = rg; o.beginPath(); o.ellipse(x, by, 8, 6.5, 0.2, 0, 7); o.fill();
+  }
+  if (kind === 'grauwoog') {
+    // kap van wolvenvacht met oren
+    o.fillStyle = '#8a8a90'; o.beginPath(); o.arc(x, y - 26 * big, 5.8 * big, Math.PI * 0.9, Math.PI * 2.1); o.fill();
+    o.beginPath(); o.moveTo(x - 5 * big, y - 29 * big); o.lineTo(x - 3 * big, y - 35 * big); o.lineTo(x - 1 * big, y - 30 * big); o.fill();
+    o.beginPath(); o.moveTo(x + 1 * big, y - 30 * big); o.lineTo(x + 3.5 * big, y - 35 * big); o.lineTo(x + 5 * big, y - 29 * big); o.fill();
+    o.fillStyle = '#5a5a60'; o.fillRect(x - 6 * big, y - 25 * big, 3, 9 * big);
+    // lantaarn aan de linkerhand
+    o.strokeStyle = '#3a3020'; o.lineWidth = 1; o.beginPath(); o.moveTo(x - 7 * big, y - 14 * big); o.lineTo(x - 7 * big, y - 10 * big); o.stroke();
+    o.fillStyle = '#2a2418'; o.fillRect(x - 9.5 * big, y - 10 * big, 5 * big, 6 * big);
+    o.fillStyle = '#ffd060'; o.fillRect(x - 8.5 * big, y - 9 * big, 3 * big, 4 * big);
+    o.fillStyle = 'rgba(255,200,80,0.25)'; o.beginPath(); o.arc(x - 7 * big, y - 7 * big, 7 * big, 0, 7); o.fill();
+  }
+  if (kind === 'sluipvoet') {
+    // een gestolen gouden schoen als hoed
+    o.fillStyle = '#e0b030'; o.beginPath(); o.moveTo(x - 4, y - 29 * big); o.lineTo(x + 1, y - 29 * big); o.lineTo(x + 1, y - 35 * big); o.lineTo(x + 4, y - 35 * big); o.lineTo(x + 4, y - 29 * big); o.lineTo(x + 7, y - 28 * big); o.lineTo(x - 5, y - 27 * big); o.closePath(); o.fill();
+    o.fillStyle = '#fff0a0'; o.fillRect(x + 1.5, y - 34 * big, 1, 3);
+  }
+  if (kind === 'grijpgraag') {
+    o.fillStyle = '#2e3a22'; o.beginPath(); o.arc(x, y - 26 * big, 5.6 * big, Math.PI * 0.85, Math.PI * 2.15); o.lineTo(x + 2, y - 35 * big); o.closePath(); o.fill();
+    o.fillStyle = '#1a1a1a'; o.fillRect(x - 4.5 * big, y - 26.5 * big, 9 * big, 2.2);
+  }
+  if (kind === 'grutsnor') { o.fillStyle = '#c01810'; o.fillRect(x - 5, y - 29 * big, 10, 3); o.fillRect(x + 4, y - 28 * big, 4, 2); }
+  if (kind === 'ijzerbuik') { o.fillStyle = '#6a6e78'; o.beginPath(); o.arc(x, y - 27 * big, 5.6, Math.PI * 0.95, Math.PI * 2.05); o.fill(); o.fillStyle = '#e8dcb8'; for (const dx of [-6, 6]) { o.beginPath(); o.moveTo(x + dx, y - 27 * big); o.lineTo(x + dx * 1.6, y - 34 * big); o.lineTo(x + dx * 0.7, y - 26 * big); o.fill(); } }
+  if (kind === 'huilrider') { o.fillStyle = '#e8dcc0'; for (const dx of [-4, 0, 4]) { o.beginPath(); o.moveTo(x + dx - 1.5, y - 28 * big); o.lineTo(x + dx, y - 34 * big); o.lineTo(x + dx + 1.5, y - 28 * big); o.fill(); } }
+  if (back && !orc) { o.fillStyle = villager ? '#6a4626' : '#5a3a1e'; o.beginPath(); o.arc(x, y - 25 * big, 4.6 * big, 0, 7); o.fill(); o.fillStyle = shade(skin, -0.15); o.fillRect(x - 2, y - 21.5 * big, 4, 1.5); }
+  if (orc) { if (!back) { o.fillStyle = '#f4ecd0'; o.fillRect(x - 3, y - 23 * big, 1.5, 2.5); o.fillRect(x + 2, y - 23 * big, 1.5, 2.5); o.fillStyle = '#ff3010'; o.fillRect(x + 1, y - 26 * big, 1.5, 1.5); } }
+  else if (villager) { o.fillStyle = '#7a5a2a'; o.beginPath(); o.ellipse(x, y - 28, 6.5, 2.5, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 29, 3.5, Math.PI, 0); o.fill(); }
+  else if (kind === 'hero') { o.fillStyle = '#4a2e16'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI * 0.9, Math.PI * 2.1); o.fill(); }
+  else if (kind === 'archer') { o.fillStyle = '#2e6a24'; o.beginPath(); o.arc(x, y - 26, 5, Math.PI, 0); o.fill(); }
+  else if (kind === 'crossbow') { o.fillStyle = '#8a8e98'; o.beginPath(); o.ellipse(x, y - 28, 7.5, 2, 0, 0, 7); o.fill(); o.beginPath(); o.arc(x, y - 28, 4.6, Math.PI, 0); o.fill(); }
+  else if (kind === 'halberd') { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); o.fillStyle = '#b02020'; o.fillRect(x - 1, y - 34, 2, 4); }
+  else { o.fillStyle = '#9ca0aa'; o.beginPath(); o.arc(x, y - 27, 4.8, Math.PI, 0); o.fill(); }
+  if (UA >= 2) { o.fillStyle = '#c81818'; o.beginPath(); o.moveTo(x - 1, y - 31); o.quadraticCurveTo(x - 6, y - 38, x - 9, y - 31); o.quadraticCurveTo(x - 5, y - 34, x + 1, y - 30); o.fill(); o.fillStyle = '#f0cc4a'; o.fillRect(x - 1.5, y - 32.5, 3, 2); }
+  if (kind === 'gorbak') { o.fillStyle = '#e8dcb8'; for (const dx of [-7, 7]) { o.beginPath(); o.moveTo(x + dx, y - 22 * big); o.lineTo(x + dx * 1.5, y - 32 * big); o.lineTo(x + dx * 0.6, y - 22 * big); o.fill(); } }
+  if (!back) weapons();
 }
 
 // Kees, de grijs-witte kat
@@ -868,7 +879,7 @@ function packCamel(o, x, y, frame) {
 
 export const UNITS_ART = {};
 const MOUNTED = ['knight', 'wolf', 'hero', 'koen', 'camel', 'huilbek', 'karavaan'], FRIENDS = ['knekkenbreut', 'arend', 'professor', 'wilbo'], ROBED = ['priest', 'anselm', 'shaman', 'zwartveer'];
-function unitCanvas(kind, team, frame, carry, up = null) {
+function unitCanvas(kind, team, frame, carry, up = null, back = false) {
   const c = mk(80, 84), o = c.getContext('2d');
   o.save(); o.globalAlpha = 0.3; o.fillStyle = '#000'; o.beginPath(); o.ellipse(42, 66, MOUNTED.includes(kind) ? 16 : 10, 4, 0, 0, 7); o.fill(); o.restore();
   if (MOUNTED.includes(kind)) mount(o, 40, 66, kind, team, frame, up);
@@ -888,8 +899,14 @@ function unitCanvas(kind, team, frame, carry, up = null) {
   else if (kind === 'schoenen') shoes(o, 40, 62);
   else if (kind === 'plannen') plans(o, 40, 62);
   else if (kind === 'kruitstapel') powder(o, 40, 64);
-  else figure(o, 40, 66, kind, team, frame, carry, up);
+  else figure(o, 40, 66, kind, team, frame, carry, up, back);
   return c;
+}
+// voetvolk heeft een rugaanzicht; dat wordt pas getekend als het voor het eerst nodig is
+const BACK_KINDS = ['peasant', 'peon', 'footman', 'grunt', 'archer', 'spear', 'crossbow', 'halberd', 'berserker'];
+function withBack(entry, kind, team, carry, up) {
+  if (BACK_KINDS.includes(kind)) entry.makeBack = () => { const r = [0, 1, 2, 3].map(f => unitCanvas(kind, team, f, carry, up, true)); entry.backRight = r; entry.backLeft = r.map(flipped); };
+  return entry;
 }
 function flipped(src) { const c = mk(src.width, src.height), o = c.getContext('2d'); o.translate(src.width, 0); o.scale(-1, 1); o.drawImage(src, 0, 0); return c; }
 
@@ -900,14 +917,14 @@ function buildUnits() {
     for (const carry of carries) {
       const key = carry ? `${kind}_${carry}` : kind;
       const right = [0, 1, 2, 3].map(f => unitCanvas(kind, team, f, carry));
-      UNITS_ART[key] = { right, left: right.map(flipped), ax: 40, ay: 66 };
+      UNITS_ART[key] = withBack({ right, left: right.map(flipped), ax: 40, ay: 66 }, kind, team, carry, null);
     }
   }
   // varianten met upgrades uit de smederij (pantser a, wapen w)
   for (const kind of ['footman', 'archer', 'crossbow', 'halberd', 'knight']) for (let a = 0; a <= 2; a++) for (let w = 0; w <= 2; w++) {
     if (!a && !w) continue;
     const right = [0, 1, 2, 3].map(f => unitCanvas(kind, 'human', f, null, { a, w }));
-    UNITS_ART[`${kind}~${a}${w}`] = { right, left: right.map(flipped), ax: 40, ay: 66 };
+    UNITS_ART[`${kind}~${a}${w}`] = withBack({ right, left: right.map(flipped), ax: 40, ay: 66 }, kind, 'human', null, { a, w });
   }
   // heer Bommel met een ander wapen uit de wapenkast
   for (const weapon of ['zwaard', 'bijl']) { const right = [0, 1, 2, 3].map(f => unitCanvas('hero', 'human', f, null, { a: 0, w: 0, weapon })); UNITS_ART['hero~' + weapon] = { right, left: right.map(flipped), ax: 40, ay: 66 }; }

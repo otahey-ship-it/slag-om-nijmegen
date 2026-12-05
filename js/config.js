@@ -192,6 +192,23 @@ export const PROEF = { cd: 9, golemMagic: 2.5, golemGuard: ['spiritwolf', 'spiri
 // Het rovershol langs de weg stuurt elke campEvery seconden rovers, zolang het staat.
 export const KARAVAAN = { carts: 4, need: 2, escort: 7, danger: 6, raidFirst: 60, raidEvery: 80, campFirst: 80, campEvery: 60, wilboHp: 1.5, revive: 25, reward: 2 };
 
+// Sfeer per missie: kleurtint (tint = [r, g, b, sterkte], mengwijze blend), donkere randen (vignette 0..1),
+// drijvende mist (mist 0..1), wolkenschaduwen (clouds) en rondzwevende as of vonken (embers).
+export const ATMOS = {
+  default:     { tint: [255, 214, 160, 0.08], blend: 'soft-light', vignette: 0.28, mist: 0, clouds: true, embers: 0 },
+  wyler:       { tint: [255, 196, 140, 0.16], blend: 'soft-light', vignette: 0.3, mist: 0.18, clouds: true, embers: 0 },
+  duivelsberg: { tint: [200, 235, 190, 0.12], blend: 'soft-light', vignette: 0.25, mist: 0, clouds: true, embers: 0 },
+  zyfflich:    { tint: [150, 165, 190, 0.18], blend: 'multiply', vignette: 0.32, mist: 0.22, clouds: true, embers: 0 },
+  ooijpolder:  { tint: [140, 170, 230, 0.12], blend: 'soft-light', vignette: 0.4, mist: 0.35, clouds: false, embers: 0 },
+  waalbrug:    { tint: [255, 170, 90, 0.2], blend: 'soft-light', vignette: 0.32, mist: 0.1, clouds: true, embers: 0 },
+  nijmegen:    { tint: [255, 100, 60, 0.18], blend: 'soft-light', vignette: 0.38, mist: 0, clouds: true, embers: 0.6 },
+  karavaan:    { tint: [255, 220, 130, 0.16], blend: 'soft-light', vignette: 0.25, mist: 0, clouds: true, embers: 0 },
+  schoenendief:{ tint: [210, 240, 200, 0.12], blend: 'soft-light', vignette: 0.25, mist: 0.15, clouds: true, embers: 0 },
+  band:        { tint: [220, 160, 120, 0.16], blend: 'soft-light', vignette: 0.34, mist: 0.12, clouds: true, embers: 0.35 },
+  toverproef:  { tint: [170, 130, 255, 0.16], blend: 'soft-light', vignette: 0.36, mist: 0.28, clouds: false, embers: 0 },
+  schaduw:     { tint: [120, 150, 230, 0.1], blend: 'soft-light', vignette: 0.42, mist: 0.18, clouds: false, embers: 0 },
+};
+
 // Repareren: een boer herstelt zoveel keer sneller dan bouwen. Brand kost HP per seconde.
 export const REPAIR = { speed: 1.5, burn: 6 };
 
