@@ -11,7 +11,7 @@ export class Renderer {
   constructor(game) {
     this.g = game;
     this.cam = { x: 0, y: 0 };
-    this.chunks = new Map(); this.jobs = new Map(); resetGround();
+    this.chunks = new Map(); this.jobs = new Map(); this.silCache = new Map(); this.maskCache = new Map(); resetGround();
     this.fog = mk(MAPN, MAPN); this.fogT = 0;
     this.markers = [];
     this.towerSet = new Set(WALL_TOWERS.map(([x, y]) => y * MAPN + x));
@@ -177,6 +177,8 @@ export class Renderer {
       else if (it.k === 1) { const [sx, sy] = this.toScreen(it.x, it.y); o.drawImage(WALL_BLOCK.img, sx - WALL_BLOCK.ax, sy - WALL_BLOCK.ay); }
       else { const tw = WALL_TOWER.orc, [sx, sy] = this.toScreen(it.x + 0.5, it.y + 0.5); o.drawImage(tw.img, sx - tw.ax, sy - tw.ay); }
     }
+    // eigen troepen achter een gebouw, boom of muur: als doorschijnend silhouet zichtbaar, zodat je ze kunt vinden en aanklikken
+    for (const it of items) if (it.u && it.u.team === 'human' && this.occluded(it.u)) this.drawXray(o, it.u, g.selection.includes(it.u));
 
     // kruitvaten met brandend lontje
     for (const bm of g.bombs) {
@@ -328,6 +330,50 @@ export class Renderer {
     o.globalAlpha = 1;
   }
 
+  // staat er iets vóór deze unit? We kijken per pixel of een gebouw, boom of muur die later getekend wordt
+  // over zijn voeten, lijf of hoofd heen valt. Twee van de drie bedekt = verstopt.
+  occluded(u) {
+    const g = this.g, map = g.map, tx = u.x / TILE, ty = u.y / TILE, fx = Math.floor(tx), fy = Math.floor(ty), d = tx + ty + 0.05;
+    const [sx, sy] = this.toScreen(tx, ty), sc = u.stats.scale || 1;
+    const pts = [[sx, sy - 3], [sx, sy - 14 * sc], [sx, sy - 26 * sc]], hit = [0, 0, 0];
+    const test = (img, x, y) => { const m = this.mask(img); pts.forEach(([px, py], k) => { const ix = Math.round(px - x), iy = Math.round(py - y); if (ix >= 0 && iy >= 0 && ix < m.w && iy < m.h && m.a[iy * m.w + ix] > 120) hit[k] = 1; }); };
+    for (let dy = 0; dy <= 3; dy++) for (let dx = 0; dx <= 3; dx++) {
+      const x = fx + dx, y = fy + dy; if (x >= MAPN || y >= MAPN || x + y + 1 <= d) continue;
+      const i = idx(x, y); if (!g.explored[i]) continue;
+      if (map.wood[i] > 0) { const tr = TREES[(x * 7 + y * 3) % TREES.length], [qx, qy] = this.toScreen(x + 0.5, y + 0.5); test(tr.img, qx - tr.ax, qy - tr.ay); }
+      else if (map.terrain[i] === T.WALL) { const [qx, qy] = this.toScreen(x, y); test(WALL_BLOCK.img, qx - WALL_BLOCK.ax, qy - WALL_BLOCK.ay); }
+    }
+    for (const b of g.buildings) {
+      if (!b.alive || !b.built || b.tx + b.ty + 2 * b.size - 1 <= d || b.tx > fx + 6 || b.ty > fy + 6 || b.tx + b.size < fx - 1 || b.ty + b.size < fy - 1) continue;
+      const art = BUILD[b.kind], [qx, qy] = this.toScreen(b.tx, b.ty); test(art.img, Math.round(qx - art.ax), Math.round(qy - art.ay));
+    }
+    return hit[0] + hit[1] + hit[2] >= 2;
+  }
+  // doorzichtigheid van een plaatje, eenmalig uitgelezen
+  mask(img) {
+    let m = this.maskCache.get(img);
+    if (!m) {
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+      m = { w: c.width, h: c.height, a }; this.maskCache.set(img, m);
+    }
+    return m;
+  }
+  drawXray(o, u, selected) {
+    const art = UNITS_ART[u.sprite] || UNITS_ART[u.stats.sprite]; if (!art) return;
+    const img = art[u.dir][0], [sx, sy] = this.toScreen(u.x / TILE, u.y / TILE), sc = u.stats.scale || 1;
+    let sil = this.silCache.get(img);
+    if (!sil) {
+      sil = document.createElement('canvas'); sil.width = img.width; sil.height = img.height;
+      const c = sil.getContext('2d'); c.drawImage(img, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#d4eaff'; c.fillRect(0, 0, sil.width, sil.height);
+      this.silCache.set(img, sil);
+    }
+    o.globalAlpha = selected ? 0.85 : 0.65;
+    o.drawImage(sil, Math.round(sx - art.ax * sc), Math.round(sy - art.ay * sc), img.width * sc, img.height * sc);
+    o.globalAlpha = 1;
+    if (selected) { o.strokeStyle = 'rgba(255,255,255,0.9)'; o.lineWidth = 1.4; o.beginPath(); o.ellipse(sx, sy, 13 * sc, 6 * sc, 0, 0, 7); o.stroke(); }
+  }
+
   drawGhost(o, ui) {
     const s = BUILDINGS[ui.placing], [tx, ty] = this.toTile(ui.mouse.x, ui.mouse.y);
     const bx = Math.floor(tx - s.size / 2 + 0.5), by = Math.floor(ty - s.size / 2 + 0.5);
@@ -343,15 +389,18 @@ export class Renderer {
   }
 
   // ---------- selectie-hulp voor de invoer ----------
+  // welke unit zit onder de muis? Het klikvlak groeit mee met de grootte van de unit; mis je net, dan telt de dichtstbijzijnde binnen een kleine marge.
   unitAt(sx, sy, filter) {
-    let best = null, bd = 1e9;
+    let best = null, bd = 1e9, near = null, nd = 1e9;
     for (const u of this.g.units) {
       if (!u.alive || u.hidden || !filter(u)) continue;
-      const [x, y] = this.toScreen(u.x / TILE, u.y / TILE);
-      const dx = sx - x, dy = sy - (y - 16);
-      if (Math.abs(dx) < 14 && dy > -26 && dy < 18) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = u; } }
+      const [x, y] = this.toScreen(u.x / TILE, u.y / TILE), sc = u.stats.scale || 1, wide = u.stats.speed > 3 || u.stats.hero || u.stats.big ? 1.25 : 1;
+      const cy = y - 18 * sc, dx = sx - x, dy = sy - cy;
+      if (Math.abs(dx) < 15 * sc * wide && dy > -26 * sc && dy < 20) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = u; } }
+      else { const d = dx * dx + dy * dy; if (d < nd) { nd = d; near = u; } }
     }
-    return best;
+    if (best) return best;
+    return nd < 26 * 26 ? near : null;
   }
   buildingAt(sx, sy, filter) {
     const [tx, ty] = this.toTile(sx, sy);
